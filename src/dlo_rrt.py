@@ -47,7 +47,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from implicit_grad_tools import local_dxf_dxb, _boundary_jacobian
+from implicit_grad_tools import local_dxf_dxb
+from SimulatorEnv_3D import boundary_jacobian
 
 
 def _wrap(a):
@@ -381,8 +382,7 @@ class RRTPlanner:
         """d(mid node) / d(right-end control) at ``node``, shape (dim, k)."""
         env = self.env
         dxf_dxb = local_dxf_dxb(node.J, env.free_index, env.fixed_index, 1e-9)
-        B = _boundary_jacobian(node.u, env.deltaL, self.dim, self.twist,
-                               getattr(env, "boundary_rows", None))
+        B = boundary_jacobian(node.u, env.deltaL, getattr(env, "boundary_rows", None))
         return dxf_dxb[self.mid_rows] @ B[:, self.k:2 * self.k]
 
     def _extend_task(self, m_rand, toward_goal=False):

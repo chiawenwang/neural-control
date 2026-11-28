@@ -48,7 +48,8 @@ import time
 
 import numpy as np
 
-from implicit_grad_tools import local_dxf_dxb, _boundary_jacobian
+from implicit_grad_tools import local_dxf_dxb
+from SimulatorEnv_3D import boundary_jacobian
 
 #: The ``greedy:`` block of configs/default.yaml, for callers without a config.
 DEFAULTS = {
@@ -67,8 +68,7 @@ def shape_sensitivity(env, J, u, cols):
     boundary map directly; ``x`` is every node position (no twist DOFs).
     """
     dxf = local_dxf_dxb(J, env.free_index, env.fixed_index, jac_reg=1e-9)
-    B = _boundary_jacobian(u, env.deltaL, env.dim, getattr(env, "twist", False),
-                           getattr(env, "boundary_rows", None))
+    B = boundary_jacobian(u, env.deltaL, getattr(env, "boundary_rows", None))
     G = np.zeros((env.n_dof, len(u)))
     G[env.free_index] = dxf @ B
     G[env.fixed_index] = B

@@ -1,4 +1,4 @@
-from .SimulatorEnv_3D import SimulatorEnv_3D, tangent_from_angles
+from .SimulatorEnv_3D import SimulatorEnv_3D, tangent_from_angles, boundary_jacobian
 from .rodframes import (
     bishop_directors,
     gripper_director,
@@ -11,10 +11,9 @@ from .rodframes import (
 from .implicit_grad_tools import (
     GRAD_METHODS,
     implicit_final_control_grad,
-    boundary_node_jacobian_3d,
-    boundary_node_jacobian_3d_twist,
     local_dxf_dxb,
     multistep_adjoint_gradient,
+    step_pull,
 )
 from .energy import (
     RodEnergy,

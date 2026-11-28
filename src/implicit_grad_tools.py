@@ -1,141 +1,40 @@
+"""Implicit (adjoint) gradients of quasi-static equilibria, NumPy only.
+
+The boundary map ``d(q_b)/d(u)`` is ``SimulatorEnv_3D.boundary_jacobian``; the
+per-step pull :func:`step_pull` is the one piece every gradient method shares
+(the reverse implementation :func:`multistep_adjoint_gradient`, and the online
+accumulation to come).
+"""
+import warnings
+
 import numpy as np
 
-def boundary_node_jacobian_3d(control_10d, deltaL):
-    """
-    Analytically computes J_map = d(q_b)/d(u) for the 3D environment, shape 12x10.
-    - u   = [x_l, y_l, z_l, th_l, ph_l, x_r, y_r, z_r, th_r, ph_r]
-    - q_b = [node_0, node_1, node_{n-2}, node_{n-1}]  (3 coords each, flattened),
-      matching SimulatorEnv_3D._control_node_from_pose:
-
-        node_0     = p_l
-        node_1     = p_l + dL * d(th_l, ph_l)
-        node_{n-2} = p_r - dL * d(th_r, ph_r)
-        node_{n-1} = p_r
-
-      with d(th, ph) = (cos(ph)cos(th), cos(ph)sin(th), sin(ph)).
-
-    Returns:
-      J_map: shape (12, 10)
-    """
-    x_l, y_l, z_l, th_l, ph_l, x_r, y_r, z_r, th_r, ph_r = control_10d
-
-    J = np.zeros((12, 10), dtype=float)
-    I3 = np.eye(3)
-
-    def _dd(th, ph):
-        """d(tangent)/d(th), d(tangent)/d(ph)."""
-        ct, st = np.cos(th), np.sin(th)
-        cp, sp = np.cos(ph), np.sin(ph)
-        d_dth = np.array([-cp * st, cp * ct, 0.0])
-        d_dph = np.array([-sp * ct, -sp * st, cp])
-        return d_dth, d_dph
-
-    # ----- left end: node_0 (rows 0:3), node_1 (rows 3:6); pose cols 0:5 -----
-    J[0:3, 0:3] = I3                                  # node_0 = p_l
-    J[3:6, 0:3] = I3                                  # node_1 = p_l + dL*d_l
-    d_dth, d_dph = _dd(th_l, ph_l)
-    J[3:6, 3] = deltaL * d_dth
-    J[3:6, 4] = deltaL * d_dph
-
-    # ----- right end: node_{n-2} (rows 6:9), node_{n-1} (rows 9:12); cols 5:10 -----
-    J[6:9, 5:8] = I3                                  # node_{n-2} = p_r - dL*d_r
-    J[9:12, 5:8] = I3                                 # node_{n-1} = p_r
-    d_dth, d_dph = _dd(th_r, ph_r)
-    J[6:9, 8] = -deltaL * d_dth
-    J[6:9, 9] = -deltaL * d_dph
-
-    return J
-
-
-def boundary_node_jacobian_3d_twist(control_12d, deltaL):
-    """``d(q_b)/d(u)`` for the twisting 3D rod, shape 14x12.
-
-    - u   = [x_l, y_l, z_l, th_l, ph_l, yaw_l,  x_r, y_r, z_r, th_r, ph_r, yaw_r]
-    - q_b = [node_0, node_1, node_{n-2}, node_{n-1}, yaw_l, yaw_r]
-
-    The 12 position rows are exactly the twist-free map; the two extra rows are
-    the clamped yaws, which the control sets directly -- so each is a single 1.
-    That directness is the point of measuring yaw against a frame built from
-    the gripper's own tangent: no geometry enters here, and the bend/twist
-    coupling is carried entirely by the holonomy inside the energy.
-    """
-    control_12d = np.asarray(control_12d, dtype=float)
-    J = np.zeros((14, 12), dtype=float)
-    I3 = np.eye(3)
-
-    def _dd(th, ph):
-        ct, st = np.cos(th), np.sin(th)
-        cp, sp = np.cos(ph), np.sin(ph)
-        return (np.array([-cp * st, cp * ct, 0.0]),
-                np.array([-sp * ct, -sp * st, cp]))
-
-    th_l, ph_l = control_12d[3], control_12d[4]
-    th_r, ph_r = control_12d[9], control_12d[10]
-
-    # left end: node_0 (rows 0:3), node_1 (rows 3:6); pose cols 0:6
-    J[0:3, 0:3] = I3
-    J[3:6, 0:3] = I3
-    d_dth, d_dph = _dd(th_l, ph_l)
-    J[3:6, 3] = deltaL * d_dth
-    J[3:6, 4] = deltaL * d_dph
-
-    # right end: node_{n-2} (rows 6:9), node_{n-1} (rows 9:12); pose cols 6:12
-    J[6:9, 6:9] = I3
-    J[9:12, 6:9] = I3
-    d_dth, d_dph = _dd(th_r, ph_r)
-    J[6:9, 9] = -deltaL * d_dth
-    J[6:9, 10] = -deltaL * d_dph
-
-    # the two clamped twist angles are the yaw inputs, verbatim
-    J[12, 5] = 1.0
-    J[13, 11] = 1.0
-    return J
-
-
-def _boundary_jacobian(control, deltaL, dim=3, twist=False, rows=None):
-    """The d(q_b)/d(u) map, with or without the twist rows.
-
-    ``rows`` keeps only the boundary DOFs that are actually clamped (the
-    environment's ``boundary_rows``), e.g. just the right end when the left
-    end is a free tip.  None -> all of them, the both-ends-clamped case.
-    """
-    assert dim == 3, f"the rod is 3D only, got dim={dim}"
-    B = (boundary_node_jacobian_3d_twist(control, deltaL) if twist
-         else boundary_node_jacobian_3d(control, deltaL))
-    return B if rows is None else B[rows]
+from SimulatorEnv_3D import boundary_jacobian
 
 
 def implicit_final_control_grad(J, free_index, fixed_index, a_free, control_6d, deltaL,
                                  dim=3, twist=False, boundary_rows=None):
+    """Single-step implicit gradient ``dL/du`` (12,) of a loss on the final
+    equilibrium: :func:`step_pull` with no regularization.  ``dim`` and
+    ``twist`` are accepted for old callers and ignored (3D, always twisting)."""
+    return step_pull(J, free_index, fixed_index, a_free, control_6d, deltaL,
+                     boundary_rows=boundary_rows)
+
+
+def step_pull(J, free_index, fixed_index, a_k, u_k, deltaL, boundary_rows=None, jac_reg=0.0):
+    """``pi_k = B(u_k)^T S_k^T a_k``, shape (12,): step k's loss source pulled onto its pose.
+
+    ``J`` is step k's symmetric equilibrium Hessian (what the stepping
+    returns), ``S_k = -J_ff^{-1} J_fb`` its sensitivity of the free DOFs to
+    the clamped ones, ``a_k`` a vector over the free DOFs (``dL/dq_free`` for
+    the state method, the accumulated future sources for the frozen tangent),
+    ``u_k`` the 12D pose the step was solved under, and ``B`` the boundary map
+    :func:`SimulatorEnv_3D.boundary_jacobian` (``deltaL`` and the environment's
+    ``boundary_rows`` select it).  One adjoint solve with ``J_ff``
+    (:func:`adjoint_pull`), no ``S`` formed.  Pure NumPy.
     """
-    Implicit gradient via the adjoint method (single/final step only).
-    Given:
-      - the Jacobian sub-blocks of the equilibrium residual r_f(q_f, q_b) = 0, J = df/dq
-      - a_free = dL/dq_free  (nonzero only on the free DOFs)
-    Returns:
-      g_u : dL/du — 10D [x_l, y_l, z_l, th_l, ph_l, x_r, y_r, z_r, th_r, ph_r],
-            12D with a yaw per end when twist
-
-    Formula:
-      J_ff^T v = a_free
-      g_qb = - J_fb^T v
-      g_u  = (d q_b / d u)^T g_qb
-    """
-    # Extract sub-blocks
-    J_ff = J[np.ix_(free_index, free_index)]         # shape (nf,nf)
-    J_fb = J[np.ix_(free_index, fixed_index)]        # shape (nf, 4*dim)
-
-    # Adjoint solve
-    v = np.linalg.solve(J_ff.T, a_free)              # shape (nf,)
-
-    # dL/dq_b (4*dim,)
-    g_qb = - (J_fb.T @ v)
-
-    # map boundary DOFs -> end-effector pose DOFs
-    J_map = _boundary_jacobian(control_6d, deltaL, dim, twist, boundary_rows)   # (n_qb, n_u)
-    g_u = J_map.T @ g_qb                                  # (n_u,)
-
-    return g_u
+    g_qb = adjoint_pull(J, free_index, fixed_index, a_k, jac_reg)
+    return boundary_jacobian(u_k, deltaL, boundary_rows).T @ g_qb
 
 
 def local_dxf_dxb(J, free_index, fixed_index, jac_reg=0.0):
@@ -174,13 +73,18 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
     Per-step adjoint vectors of a T-step quasi-static rollout, for either
     gradient method (``train.grad_method``).
 
+    This is the *reverse* implementation (paper Sec. IV-C, (ii)): the rollout
+    keeps the Hessians it needs and the pulls are made after it ends, from
+    the back.  It stays as the reference the online accumulation is checked
+    against and compared with (cost, memory); both use :func:`step_pull`.
+
     Notation, for the steps k = 0..T-1:
       - r_k   the rate the policy outputs; the executed command is
               u_k = u_{k-1} + dlam * r_k (integrated in torch's graph)
-      - B_k   d(q_b)/d(u) at u_k (:func:`_boundary_jacobian`)
-      - S_k   dq_free/dq_b = -J_ff^{-1} J_fb at step k's equilibrium
-              (:func:`local_dxf_dxb`, with its regularization and lstsq
-              fallback)
+      - B_k   d(q_b)/d(u) at u_k (``SimulatorEnv_3D.boundary_jacobian``,
+              computed from u_k when needed, never stored)
+      - S_k   dq_free/dq_b = -J_ff^{-1} J_fb at step k's equilibrium,
+              applied through one adjoint solve (:func:`step_pull`)
       - a_k   dL/dq_free_k; zero on a step that carries no loss term
 
     Both methods take the same forward pass (the states the warm-started
@@ -222,10 +126,10 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
     ----------
     u_seq : np.ndarray, shape (T, n_u)
         The actual accumulated (absolute) control applied at each step:
-        [x_l,y_l,z_l,th_l,ph_l,x_r,y_r,z_r,th_r,ph_r] (n_u=10), or 12 with a
-        yaw per end when ``twist``.
+        [x_l,y_l,z_l,th_l,ph_l,yaw_l, x_r,y_r,z_r,th_r,ph_r,yaw_r] (n_u=12).
     J_list : list[np.ndarray], length T
-        The full equilibrium Jacobian returned by objfun at each step.
+        The symmetric equilibrium Hessian the stepping returned at each step
+        (only the steps with a nonzero source are read).
     free_index, fixed_index : np.ndarray
         Free / boundary DOF indices (consistent with the environment).
     deltaL : float
@@ -235,13 +139,11 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
         rows are zero for steps with no attached loss term (e.g. the
         point-to-point task only has a loss at the final step).
     jac_reg : float
-        Regularization coefficient for the equilibrium Jacobian (numerical
-        stability).
-    dim : int
-        Spatial dimension of the environment; must be 3.
-    twist : bool
-        Whether the rod carries torsion, i.e. whether the control has a yaw
-        per end and the boundary has a clamped twist angle per end.
+        Shift ``jac_reg * I`` added to ``J_ff``; 0 (the paper's) for the exact
+        gradient.
+    dim, twist :
+        Accepted for old callers and ignored: the rod is 3D and always
+        twisting, so the pose is 12D and the boundary has 14 DOFs.
     boundary_rows : np.ndarray or None
         Rows of d(q_b)/d(u) that correspond to ``fixed_index`` (the
         environment's ``boundary_rows``). None -> both ends clamped.
@@ -270,30 +172,29 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
         if not A.any():                     # S_i^T 0 = 0: nothing to solve for
             continue
 
-        # S_i^T A = -J_fb^T eta with J_ff eta = A: one adjoint solve with the
-        # (symmetric) equilibrium Hessian instead of the n_qb solves that
-        # forming S_i would take (paper eq. adjoint).
-        g_qb_i = adjoint_pull(J_list[i], free_index, fixed_index, A, jac_reg)
-        B_i = _boundary_jacobian(u_seq[i], deltaL, dim, twist, boundary_rows)   # (n_qb, n_u)
-        g_seq[i] = B_i.T @ g_qb_i                          # (n_u,)
+        g_seq[i] = step_pull(J_list[i], free_index, fixed_index, A, u_seq[i], deltaL,
+                             boundary_rows, jac_reg)
 
     return g_seq
 
 
 #: How many adjoint solves :func:`adjoint_pull` has made (H1 cost bookkeeping).
 N_ADJOINT_SOLVES = [0]
+#: How many of them fell back to LU because ``J_ff`` was not positive definite.
+N_ADJOINT_FALLBACKS = [0]
 
 
 def adjoint_pull(J, free_index, fixed_index, a_free, jac_reg=0.0):
     """``dL/dq_b = S^T a = -J_fb^T eta`` with ``J_ff eta = a``.
 
-    ``J`` is the Hessian of the total potential at the realized equilibrium
-    (``newton.solve_equilibrium``'s Jacobian: symmetric, and positive definite
-    at a stable equilibrium), so the solve uses its Cholesky factor -- the
-    factorization the stability check makes.  If the factorization fails (an
-    unstable state, which the rollout should have rejected) it falls back to
-    an LU solve, as the old code did.  ``jac_reg`` adds ``jac_reg * I`` to
-    ``J_ff``; keep it 0 for the exact gradient.
+    ``J`` is the symmetric Hessian of the total potential at the realized
+    equilibrium (what the stepping returns), positive definite over the free
+    DOFs at a stable one, so the solve uses its Cholesky factor.  A state
+    where that fails is unstable -- the rollout should have rejected it -- and
+    the solve falls back to LU, counted in :data:`N_ADJOINT_FALLBACKS` and
+    warned about once; a singular ``J_ff`` raises ``LinAlgError``.
+    ``jac_reg`` adds ``jac_reg * I`` to ``J_ff``; keep it 0 for the exact
+    gradient.
     """
     from scipy.linalg import cho_factor, cho_solve, LinAlgError
     J_ff = J[np.ix_(free_index, free_index)]
@@ -302,11 +203,13 @@ def adjoint_pull(J, free_index, fixed_index, a_free, jac_reg=0.0):
         J_ff = J_ff + jac_reg * np.eye(J_ff.shape[0], dtype=J_ff.dtype)
     N_ADJOINT_SOLVES[0] += 1
     try:
-        eta = cho_solve(cho_factor(0.5 * (J_ff + J_ff.T), lower=True, check_finite=False),
-                        a_free, check_finite=False)
+        eta = cho_solve(cho_factor(J_ff, lower=True, check_finite=False), a_free,
+                        check_finite=False)
     except LinAlgError:
-        try:
-            eta = np.linalg.solve(J_ff.T, a_free)
-        except np.linalg.LinAlgError:
-            eta = np.linalg.lstsq(J_ff.T, a_free, rcond=None)[0]
+        N_ADJOINT_FALLBACKS[0] += 1
+        if N_ADJOINT_FALLBACKS[0] == 1:
+            warnings.warn("adjoint_pull: J_ff is not positive definite (an unstable state); "
+                          "solving with LU instead of Cholesky. Counted in N_ADJOINT_FALLBACKS.",
+                          stacklevel=2)
+        eta = np.linalg.solve(J_ff, a_free)          # LinAlgError if singular
     return -(J_fb.T @ eta)

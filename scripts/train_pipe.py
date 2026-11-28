@@ -5,6 +5,15 @@
     python scripts/train_pipe.py --config configs/task_90deg_pipe.yaml --optimizer linesearch
     python scripts/train_pipe.py --config configs/task_90deg_pipe_3d.yaml --optimizer linesearch
 
+Paper figures (IEEE T-RO style, src/tro_style.py) are written next to the run:
+``pipe_result`` (the rod in the pipe), ``pipe_metrics`` (tip progress, contact
+force, penetration per step) and ``loss_curve``, each as .pdf/.svg with
+editable text plus a .png preview, and ``pipe_figure_data.npz`` to re-render
+them without training (view angle, snapshots, workspace, title):
+
+    python scripts/train_pipe.py --config C --figure-from RUN_DIR/pipe_figure_data.npz \
+        --view 18 -70 --snapshots 3 --workspace off --no-title
+
 In 3D (configs/task_90deg_pipe_3d.yaml) the pipe is two cylindrical bores
 meeting at a right angle (contact.LPipe3D) and the target sits on the far
 wall of the corner: once the tip touches that wall it cannot leave it again,
@@ -81,7 +90,8 @@ from neural_control import (
     LineSearch, trial_rule, flat_gradient, get_parameters, set_parameters,
 )
 from runlog import RunLogger
-from utils import maybe_save_trajectory_gif, visualize_pipe_task
+from utils import maybe_save_trajectory_gif, visualize_pipe_task, paper_scene, _positions
+import tro_style as ts
 
 
 # --------------------------------------------------------------- setup checks
@@ -403,6 +413,142 @@ def train_linesearch(env, checkpoint, net, u0, N, dlam, device, cfg, pipe, tip, 
 
 # --------------------------------------------------------------- main
 
+# --------------------------------------------------------------- figures
+
+def figure_data(env, pipe, q_init, q_list, u_list, u0_np, tip, target, s0, s_ref,
+                losses, tp, m, success):
+    """Everything the paper figures need, as plain arrays (saved with the run).
+
+    Node positions instead of DOF vectors, and the per-step pipe quantities,
+    so a re-render (``--figure-from``) rebuilds the environment only to draw
+    the pipe.  Row 0 is the initial state, rows 1.. the final rollout's steps.
+    """
+    dim = env.dim
+    k = end_control_dim(dim)
+    pos = lambda q: np.asarray(_positions(q, env, dim), dtype=float)          # noqa: E731
+    qs = [q_init] + list(q_list)
+    U = np.stack([np.asarray(u0_np, dtype=float)]
+                 + [u.detach().cpu().numpy() for u in u_list[:len(q_list)]])
+    tips = np.array([node_position(q, dim, tip) for q in qs], dtype=float)
+    acting = pipe in env.obstacles
+    pen, force = [], []
+    for q in qs:
+        pen.append(float(pipe.detect_dlo_pipe_contact(q)["max_penetration"]))
+        force.append(float(np.linalg.norm(pipe.compute_contact_force(q).reshape(-1, dim),
+                                          axis=1).max()) if acting else np.nan)
+    return {
+        "dim": dim, "tip": tip,
+        "X_init": pos(q_init), "X_traj": np.stack([pos(q) for q in q_list]),
+        "q_final": np.asarray(q_list[-1], dtype=float),         # for the gripper frame
+        "tips": tips, "gripper": U[:, k:k + dim],
+        "target": np.asarray(target, dtype=float),
+        "reference": np.array([pipe.centerline_point(v) for v in np.concatenate([[s0], s_ref])],
+                              dtype=float),
+        "s_tip": np.array([pipe.arclength(p)[0] for p in tips], dtype=float),
+        "s_ref": np.concatenate([[s0], s_ref]),
+        "s_bend": np.array([pipe.s_bend_start, pipe.s_bend_end], dtype=float),
+        "penetration": np.array(pen), "pen_limit": float(tp.max_penetration),
+        "contact_force": np.array(force),
+        "losses": np.asarray(losses, dtype=float),
+        "tip_error": float(m["tip_error"]), "success": bool(success),
+    }
+
+
+def plot_pipe_scene(D, path, env=None, title=None, view=(22, -58), snapshots=0,
+                    workspace="auto"):
+    """The rod in the pipe (paper figure): initial and final rod, the tip path
+    against the centerline reference, the gripper path and frame, the target.
+
+    Drawn by ``utils.paper_scene`` (pipe, obstacles, workspace from ``env``)
+    in the IEEE T-RO style of every task figure.  ``snapshots`` intermediate
+    rods are off by default: inside the pipe they lie on the final rod, only
+    the free span outside differs.  ``workspace``: auto / fit / clip / off.
+    Writes ``path`` .pdf/.svg + .png; returns the paths.
+    """
+    X = D["X_traj"]
+    snaps = []
+    if snapshots > 0 and len(X) > 2:
+        idx = np.linspace(0, len(X) - 1, snapshots + 2)[1:-1].round().astype(int)
+        snaps = [X[i] for i in idx]
+    frames_q = D["q_final"] if ("q_final" in D and env is not None) else None
+    points = [(D["tips"][0], "start", "Tip start"), (D["target"], "goal", "Target")]
+    if frames_q is None:                                 # no frame to show where the gripper is
+        points.insert(0, (D["gripper"][-1], "gripper", None))
+    return paper_scene(
+        path, env, dim=int(D["dim"]), rod_init=D["X_init"], rod_final=X[-1], rod_snaps=snaps,
+        curves=[(D["gripper"], "gripper_path", "Gripper path"), (D["tips"], "achieved", "Tip"),
+                (D["reference"], "reference", "Reference")],
+        points=points, frames_q=frames_q, title=title, view=view, workspace=workspace)
+
+
+def plot_pipe_metrics(D, path, title=None):
+    """Per step k: tip arc length against the reference (bend shaded), the
+    largest contact force (when the pipe acts) and the largest penetration
+    against its limit.  Single column, shared step axis; returns the paths."""
+    import matplotlib.pyplot as plt
+    k = np.arange(len(D["s_tip"]))
+    kr = np.arange(len(D["s_ref"]))
+    force = np.asarray(D["contact_force"], dtype=float)
+    rows = ["s"] + (["force"] if np.isfinite(force).any() else []) + ["pen"]
+    with ts.style():
+        fig, axes = plt.subplots(len(rows), 1, sharex=True,
+                                 figsize=(ts.COL_W, 1.0 * len(rows) + 0.3),
+                                 gridspec_kw=dict(hspace=0.12))
+        axes = np.atleast_1d(axes)
+        for ax, r in zip(axes, rows):
+            if r == "s":
+                ax.axhspan(*D["s_bend"], color=ts.SHADE, linewidth=0, label="Bend")
+                ax.plot(kr, D["s_ref"], **ts.ROLE["reference"], label="Reference")
+                ax.plot(k, D["s_tip"], **ts.ROLE["achieved"], label="Tip")
+                ax.set_ylabel("Arc length (m)")
+                ax.legend(loc="upper left", ncol=3)      # s rises: upper left stays free
+            elif r == "force":
+                ax.plot(k, force, color=ts.BLUE, linewidth=1.0)
+                ax.set_ylim(bottom=0)
+                ax.set_ylabel("Contact force (N)")
+            else:
+                pen = 1e3 * np.asarray(D["penetration"], dtype=float)
+                lim = 1e3 * float(D["pen_limit"])
+                ax.plot(k, pen, color=ts.BLACK, linewidth=1.0)
+                ax.axhline(lim, **ts.ROLE["reference"])
+                ax.text(0.99, lim, "Limit", transform=ax.get_yaxis_transform(),
+                        ha="right", va="bottom", fontsize=ts.FS_TICK)
+                ax.set_ylim(0, 1.25 * max(lim, float(np.nanmax(pen)), 1e-6))
+                ax.set_ylabel("Penetration (mm)")
+            ts.style_2d(ax, nticks=4)
+        axes[-1].set_xlabel(r"Step $k$")
+        axes[-1].set_xlim(0, max(k[-1], kr[-1]))
+        fig.align_ylabels(axes)
+        if title:
+            axes[0].set_title(title)
+        paths = ts.save(fig, path, width=ts.COL_W)
+        plt.close(fig)
+    return paths
+
+
+def write_figures(D, out_dir, env=None, view=(22, -58), snapshots=0, workspace="auto",
+                  titles=True):
+    """All paper figures of a run into ``out_dir``."""
+    out = Path(out_dir)
+    t = (lambda x: x) if titles else (lambda x: None)        # noqa: E731
+    err = 1e3 * float(D["tip_error"])
+    plot_pipe_scene(D, out / "pipe_result", env, view=view, snapshots=snapshots,
+                    workspace=workspace, title=t(f"Pipe insertion: tip error {err:.1f} mm"))
+    plot_pipe_metrics(D, out / "pipe_metrics")
+    if np.size(D["losses"]):
+        ts.loss_curve(D["losses"], out / "loss_curve", ylabel="Loss", title=t("Training loss"))
+
+
+def figures_from_file(args, cfg):
+    """``--figure-from``: re-render a run's figures from its saved data."""
+    npz = Path(args.figure_from)
+    D = dict(np.load(npz))
+    env = build_env(cfg)                 # only for the pipe geometry
+    reset_env(env, cfg)
+    write_figures(D, npz.parent, env, view=tuple(args.view), snapshots=args.snapshots,
+                  workspace=args.workspace, titles=not args.no_title)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=str, default=None,
@@ -413,8 +559,23 @@ def main():
     parser.add_argument("--optimizer", choices=OPTIMIZERS, default=None,
                         help="adam (fixed lr, every step accepted) or linesearch (the paper's "
                              "Algorithm 1); default: train.optimizer")
+    fig = parser.add_argument_group("figures")
+    fig.add_argument("--figure-from", default=None, metavar="NPZ",
+                     help="re-render the figures from a run's pipe_figure_data.npz and exit "
+                          "(no training); pass the run's --config")
+    fig.add_argument("--view", type=float, nargs=2, default=(22.0, -58.0),
+                     metavar=("ELEV", "AZIM"), help="3D view angles [deg]")
+    fig.add_argument("--snapshots", type=int, default=0,
+                     help="intermediate rod states in pipe_result (0: none)")
+    fig.add_argument("--workspace", choices=("auto", "fit", "clip", "off"), default="auto",
+                     help="gripper workspace in pipe_result (auto: whole box if it is not "
+                          "much larger than the scene, else left out)")
+    fig.add_argument("--no-title", action="store_true")
     args = parser.parse_args()
     cfg = load_config(args.config)
+    if args.figure_from:
+        figures_from_file(args, cfg)
+        return
     if args.grad_method is not None:        # the command line wins over the YAML
         cfg["train"]["grad_method"] = args.grad_method
     if args.optimizer is not None:
@@ -606,6 +767,18 @@ def main():
                  "ws_viol": f"{m['workspace_violation']:.2g}",
                  "result": "SUCCESS" if success else "FAILURE"},
         save_path=out_dir)
+    # Paper figures and the data to re-render them (--figure-from). A plotting
+    # error must not cost the run its log, so it is reported, not raised.
+    try:
+        D = figure_data(env, pipe, q_init, q_list, u_list, u0_np, tip, target, s0, s_ref,
+                        losses, tp, m, success)
+        np.savez_compressed(os.path.join(out_dir, "pipe_figure_data.npz"), **D)
+        write_figures(D, out_dir, env, view=tuple(args.view), snapshots=args.snapshots,
+                      workspace=args.workspace, titles=not args.no_title)
+    except Exception:                                    # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print("WARNING: paper figures failed (traceback above); the run is still logged")
     maybe_save_trajectory_gif(cfg, q_list, env, target, save_path=out_dir,
                               filename='pipe_task_animation.gif',
                               title='90-degree pipe insertion',

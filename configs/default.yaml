@@ -541,7 +541,7 @@ train:
   hidden: 64
   seed: 42
   device: auto                 # auto | cpu | cuda | mps
-  jac_reg: 1.0e-6               # equilibrium-Jacobian regularization for numerical stability
+  jac_reg: 0.0                  # shift of J_ff in the adjoint; 0 = the exact gradient (the paper's)
   # How the multi-step adjoint turns the per-step losses into the policy's
   # gradient (src/implicit_grad_tools.py: multistep_adjoint_gradient). All
   # three task scripts read it; their --grad-method flag overrides it.

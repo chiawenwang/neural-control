@@ -64,6 +64,45 @@ def tangent_from_angles(theta, phi):
     return np.array([cp * np.cos(theta), cp * np.sin(theta), np.sin(phi)], dtype=float)
 
 
+def boundary_jacobian(u, deltaL, rows=None):
+    """``d(q_b)/d(u)``, shape (14, 12), of :meth:`SimulatorEnv_3D.pose_to_boundary`.
+
+    A function of the 12D pose ``u`` and the rod's edge length alone -- no frame
+    state.  Position rows: ``node_1 = p_l + dL t_l``, ``node_{n-2} = p_r - dL t_r``
+    with ``t = (cos ph cos th, cos ph sin th, sin ph)``.  Angle rows (each end):
+    ``dtheta/dyaw = 1``, ``dtheta/dth = sin(ph)`` (how fast the yaw reference
+    ``R(th, ph) e_z`` spins about ``t`` as the gripper turns), ``dtheta/dph = 0``;
+    exact at the accepted state's end tangents, where the frame was committed,
+    which is where the adjoint evaluates it.  ``rows`` keeps the clamped rows
+    only (the environment's ``boundary_rows``; None = both ends).
+    """
+    u = np.asarray(u, dtype=float).reshape(-1)
+    if u.size != 12:
+        raise ValueError(f"boundary_jacobian needs the 12D pose, got {u.size} values")
+
+    def dt(th, ph):
+        """d t / d th, d t / d ph."""
+        ct, st, cp, sp = np.cos(th), np.sin(th), np.cos(ph), np.sin(ph)
+        return np.array([-cp * st, cp * ct, 0.0]), np.array([-sp * ct, -sp * st, cp])
+
+    th_l, ph_l, th_r, ph_r = u[3], u[4], u[9], u[10]
+    B = np.zeros((14, 12))
+    I3 = np.eye(3)
+    B[0:3, 0:3] = I3
+    B[3:6, 0:3] = I3
+    d_th, d_ph = dt(th_l, ph_l)
+    B[3:6, 3] = deltaL * d_th
+    B[3:6, 4] = deltaL * d_ph
+    B[6:9, 6:9] = I3
+    B[9:12, 6:9] = I3
+    d_th, d_ph = dt(th_r, ph_r)
+    B[6:9, 9] = -deltaL * d_th
+    B[6:9, 10] = -deltaL * d_ph
+    B[12, 3], B[12, 5] = np.sin(ph_l), 1.0
+    B[13, 9], B[13, 11] = np.sin(ph_r), 1.0
+    return B if rows is None else B[rows]
+
+
 def objfun_3d(q_old, u_old, dt, tol, maximum_iter,
               m, mMat, energy, W, deltaL, free_index,
               control_node=None,
@@ -344,11 +383,11 @@ class SimulatorEnv_3D:
         that edge's reference director, carried in time to ``t``, to ``g``.
         ``g`` comes from the angles, never back from ``t``.
 
-        ``B``'s angle rows are ``dtheta/dyaw = 1``, ``dtheta/dth = sin(ph)``
-        (how fast ``g`` spins about ``t`` as the gripper turns), ``dtheta/dph
-        = 0``.  They are exact at the accepted state's end tangent, where the
-        frame was last committed; away from it the carried director adds a
-        term of the order of the angle between the two tangents.
+        ``B`` is :func:`boundary_jacobian` (angle rows ``dtheta/dyaw = 1``,
+        ``dtheta/dth = sin(ph)``, ``dtheta/dph = 0``).  They are exact at the
+        accepted state's end tangent, where the frame was last committed; away
+        from it the carried director adds a term of the order of the angle
+        between the two tangents.
 
         A 10-value pose (no yaw) is padded with ``yaw = 0``.
         """
@@ -368,27 +407,7 @@ class SimulatorEnv_3D:
                             self.energy.boundary_theta("right", t_r, g_r, yaw_r)])
         if not need_jac:
             return nodes, theta_b, None
-
-        def dt(th, ph):
-            """d t / d th, d t / d ph."""
-            ct, st, cp, sp = np.cos(th), np.sin(th), np.cos(ph), np.sin(ph)
-            return np.array([-cp * st, cp * ct, 0.0]), np.array([-sp * ct, -sp * st, cp])
-
-        B = np.zeros((14, 12))
-        I3 = np.eye(3)
-        B[0:3, 0:3] = I3
-        B[3:6, 0:3] = I3
-        d_th, d_ph = dt(th_l, ph_l)
-        B[3:6, 3] = dL * d_th
-        B[3:6, 4] = dL * d_ph
-        B[6:9, 6:9] = I3
-        B[9:12, 6:9] = I3
-        d_th, d_ph = dt(th_r, ph_r)
-        B[6:9, 9] = -dL * d_th
-        B[6:9, 10] = -dL * d_ph
-        B[12, 3], B[12, 5] = np.sin(ph_l), 1.0
-        B[13, 9], B[13, 11] = np.sin(ph_r), 1.0
-        return nodes, theta_b, B
+        return nodes, theta_b, boundary_jacobian(u, dL)
 
     def _control_node_from_pose(self, control_vec):
         """The 14 boundary DOFs ``[node_0, node_1, node_{n-2}, node_{n-1}, theta^0, theta^{ne-1}]``.

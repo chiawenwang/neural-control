@@ -64,6 +64,7 @@ from env_factory import (build_env, reset_env, settle_initial, env_dim, env_twis
                          end_control_dim, initial_control, task_target, dloss_dq_free_node,
                          node_position)
 from neural_control import BoundaryVelocityNet, rollout, adjoint_gradient, surrogate_loss
+from SimulatorEnv_3D import boundary_jacobian
 
 TOL_FD = 1e-6        # state vs central differences, relative (typically ~1e-9)
 TOL_FORMULA = 1e-10  # proxy vs its own formula assembled by hand, relative
@@ -75,8 +76,7 @@ TOL_FACTOR = 1e-5
 H_FD = 1e-5          # step along a unit direction of the weights
 JAC_REG = 0.0        # see the module docstring
 N_STEPS, NV, HIDDEN = 8, 21, 8
-CASES = {"3d": ("configs/example_3d.yaml", 3),
-         "3d_twist": ("configs/example_3d_twist.yaml", 3)}
+CASES = {"3d": ("configs/example_3d_twist.yaml", 3)}
 LOSSES = ("terminal", "tracking")
 CPU = torch.device("cpu")
 
@@ -157,9 +157,8 @@ def proxy_by_hand(env, net, u_list, J_list, a, dlam, jac_reg):
         J = J_list[j]
         S = -np.linalg.inv(J[np.ix_(free, free)] + jac_reg * np.eye(len(free))) \
             @ J[np.ix_(free, fixed)]
-        B = implicit_grad_tools._boundary_jacobian(
-            u_list[j].detach().numpy(), env.deltaL, env.dim, getattr(env, "twist", False),
-            getattr(env, "boundary_rows", None))
+        B = boundary_jacobian(u_list[j].detach().numpy(), env.deltaL,
+                              getattr(env, "boundary_rows", None))
         g = B.T @ (S.T @ A[j])                            # dL/dr_j / dlam, all n_u entries
         y = net(torch.tensor([[j / N]], dtype=torch.float64)).squeeze(0)
         for c in range(y.numel()):                        # right end only: the left is held
@@ -177,16 +176,16 @@ def loss_at(env, checkpoint, net, u0, theta, target, kind):
 
 def count_solves(fn):
     """Call ``fn`` and count the per-step equilibrium solves it makes."""
-    orig, n = implicit_grad_tools.local_dxf_dxb, [0]
+    orig, n = implicit_grad_tools.adjoint_pull, [0]
 
     def counted(*a, **kw):
         n[0] += 1
         return orig(*a, **kw)
-    implicit_grad_tools.local_dxf_dxb = counted
+    implicit_grad_tools.adjoint_pull = counted
     try:
         fn()
     finally:
-        implicit_grad_tools.local_dxf_dxb = orig
+        implicit_grad_tools.adjoint_pull = orig
     return n[0]
 
 
@@ -211,7 +210,7 @@ POLICY_SCALE = 0.1      # the policy's rate is scaled down so the script sets th
 
 
 def setup_scripted(case, n_steps):
-    cfg = load_config(_ROOT / CASES["3d_twist"][0])
+    cfg = load_config(_ROOT / CASES["3d"][0])
     cfg["rod"]["nv"] = NV
     cfg["rod"]["total_time"] = n_steps * cfg["rod"]["dt"]
     cfg["workspace"]["enabled"] = False
