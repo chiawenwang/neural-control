@@ -7,8 +7,11 @@ right clamp (``theta_r = lambda theta_max``) tilts its energy landscape
 ``E(s; lambda)`` -- the energy minimized with the midpoint height pinned at
 ``s``. The realized equilibrium follows the floor of the valley it started in
 until that valley ends at a fold, then snaps into the other one.
-The physics is in :mod:`landscape_compute`, cached by a hash of the settings
-(``--force`` recomputes).
+The physics (``landscape_compute.py``, on the 2D simulator) was removed with
+the 2D code; it is in the git tag ``before-remove-2d`` (check it out with
+``git worktree add``).  This module renders the cached computation
+(``cache/fig01_landscape_<hash>.pkl``, keyed by a hash of the settings) and
+stops when there is none for the current settings.
 
 Components (``out/fig01/components``), every plot as ``*_bare`` (graphics only)
 and ``*_axes`` (axis lines and ticks, no text where marked below); text lives in
@@ -38,6 +41,7 @@ import paper_figures  # noqa: F401  (src/ on sys.path, BLAS threads)
 
 import argparse
 import csv
+import hashlib
 import json
 import pickle
 from pathlib import Path
@@ -54,7 +58,6 @@ from paper_figures import style                                 # noqa: E402
 from paper_figures.common import draw                           # noqa: E402
 from paper_figures.common.export import Exporter, data_to_inches  # noqa: E402
 from paper_figures.common.paths import CACHE_DIR, rel           # noqa: E402
-from paper_figures.fig01 import landscape_compute as lcm        # noqa: E402
 
 CONFIG_PATH = Path(__file__).with_name("config.yaml")
 
@@ -63,21 +66,35 @@ def load_cfg(path=CONFIG_PATH):
     return yaml.safe_load(Path(path).read_text())
 
 
+#: Cache key version of the removed landscape_compute.py; the cache files on
+#: disk were written under it.
+CACHE_VERSION = "fig01-landscape-v3"
+
+
+def physics_spec(cfg):
+    """The settings the computation depends on (hashed into the cache key)."""
+    lcfg = {k: v for k, v in cfg["landscape"].items() if k != "workers"}
+    return {"version": CACHE_VERSION, "model": cfg["model"], "homotopy": cfg["homotopy"],
+            "landscape": lcfg, "obstacle": cfg["obstacle"]}
+
+
+def spec_hash(spec) -> str:
+    return hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def load_or_compute(cfg, force=False, workers=None):
-    spec = lcm.physics_spec(cfg)
-    h = lcm.spec_hash(spec)
+    """The cached computation for ``cfg``; there is no computing it any more."""
+    spec = physics_spec(cfg)
+    h = spec_hash(spec)
     path = CACHE_DIR / f"fig01_landscape_{h}.pkl"
     if path.exists() and not force:
         print(f"cached computation: {rel(path)}")
         with open(path, "rb") as f:
             return pickle.load(f)
-    res = lcm.compute(cfg, workers)
-    res["_hash"], res["_spec"] = h, spec
-    CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    with open(path, "wb") as f:
-        pickle.dump(res, f)
-    print(f"cached to {rel(path)}")
-    return res
+    raise SystemExit(
+        f"no cached landscape for these settings ({rel(path)}{', --force' if force else ''}): "
+        "the computation ran on the removed 2D simulator; check out the git tag "
+        "before-remove-2d (git worktree add) to recompute it")
 
 
 def lam_tags(lams):
@@ -972,8 +989,11 @@ def print_report(summary):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--force", action="store_true", help="recompute instead of using the cache")
-    ap.add_argument("--workers", type=int, default=None, help="processes for the landscape sweeps")
+    ap.add_argument("--force", action="store_true",
+                    help="recompute instead of using the cache (not possible any more: "
+                         "the computation is in the git tag before-remove-2d)")
+    ap.add_argument("--workers", type=int, default=None,
+                    help="processes for the landscape sweeps (unused, see --force)")
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
     cfg = load_cfg(args.config)

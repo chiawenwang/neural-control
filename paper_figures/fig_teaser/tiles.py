@@ -1,8 +1,11 @@
 """Panel (b): four square task tiles rendered from standard rollouts.
 
     python -m paper_figures.fig01.tiles                    # data/rollouts/<task>/, placeholders if missing
-    python -m paper_figures.fig01.tiles --provisional      # also build + render *_provisional stand-ins
-    python -m paper_figures.fig01.tiles --provisional --force   # rebuild the stand-ins
+    python -m paper_figures.fig01.tiles --provisional      # also render the *_provisional stand-ins on disk
+
+The stand-ins in ``data/rollouts/<task>_provisional/`` were built by
+``fig_teaser/provisional.py`` on the 2D simulator, both removed; they are in
+the git tag ``before-remove-2d`` (check it out with ``git worktree add``).
 
 Each task in ``panel_b.tasks`` is read from ``data/rollouts/<task>/`` (format:
 :mod:`paper_figures.common.rollout_io`). A missing task becomes a placeholder
@@ -327,8 +330,7 @@ def export_placeholder(ex, cfg, task, slot):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--provisional", action="store_true",
-                    help="build and render the *_provisional stand-ins")
-    ap.add_argument("--force", action="store_true", help="rebuild provisional rollouts")
+                    help="also render the *_provisional stand-ins already on disk")
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
     cfg = load_cfg(args.config)
@@ -343,13 +345,11 @@ def main(argv=None):
         else:
             export_placeholder(ex, cfg, task, slot)
     if args.provisional:
-        from paper_figures.fig01 import provisional
-        tol = cfg["panel_b"]["contact_tol"]
         for slot, task in enumerate(tasks):
-            if task not in provisional.BUILDERS:
-                print(f"  {task}: no provisional source (placeholder only)")
+            d = ROLLOUTS_DIR / f"{task}_provisional"
+            if not (d / "rollout.npz").exists():
+                print(f"  {task}: no provisional rollout on disk (placeholder only)")
                 continue
-            d = provisional.BUILDERS[task](cfg["provisional"][task], tol, force=args.force)
             export_tile(ex, cfg, f"{task}_provisional", task, slot, d, "provisional")
     print(f"{len(ex.saved)} components written to {rel(ex.dirs['components'])}")
 

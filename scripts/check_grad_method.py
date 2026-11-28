@@ -6,7 +6,7 @@ src/neural_control.py::
     python scripts/check_grad_method.py
     python scripts/check_grad_method.py --refine     # also the step-refinement sweep
 
-For each of 2D, 3D and 3D + twist (the example configs' soft strip, nv = 21,
+For each of 3D and 3D + twist (the example configs' soft strip, nv = 21,
 N = 8 steps, a small float64 policy), with a terminal loss (point-to-point)
 and a loss on every step (tracking):
 
@@ -75,7 +75,7 @@ TOL_FACTOR = 1e-5
 H_FD = 1e-5          # step along a unit direction of the weights
 JAC_REG = 0.0        # see the module docstring
 N_STEPS, NV, HIDDEN = 8, 21, 8
-CASES = {"2d": (None, 2), "3d": ("configs/example_3d.yaml", 3),
+CASES = {"3d": ("configs/example_3d.yaml", 3),
          "3d_twist": ("configs/example_3d_twist.yaml", 3)}
 LOSSES = ("terminal", "tracking")
 CPU = torch.device("cpu")

@@ -23,9 +23,9 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 
 
 def visualize_results(results, env, target_pos, save_path='img'):
-    """Visualize results (works for both SimulatorEnv_2D and SimulatorEnv_3D)."""
+    """Final shape against the target, and the loss curve."""
     final_q = results['final_q']
-    dim = getattr(env, 'dim', 2)
+    dim = getattr(env, 'dim', 3)
     pts = _positions(final_q, env, dim)
     mid_idx = env.mid_node
     mid = pts[mid_idx]
@@ -33,38 +33,24 @@ def visualize_results(results, env, target_pos, save_path='img'):
     fig = plt.figure(figsize=(14, 5))
 
     # ---- Configuration plot ----
-    if dim == 2:
-        ax1 = fig.add_subplot(1, 2, 1)
-        ax1.plot(pts[:, 0], pts[:, 1], 'ko-', linewidth=2, markersize=6,
-                 label='Final config', alpha=0.7)
-        ax1.plot(pts[0, 0], pts[0, 1], 'gs', markersize=10, label='Left boundary')
-        ax1.plot(pts[-1, 0], pts[-1, 1], 'gs', markersize=10)
-        ax1.plot(mid[0], mid[1], 'ro', markersize=12, label='Midpoint', zorder=10)
-        ax1.plot(target_pos[0], target_pos[1], 'bx', markersize=15, markeredgewidth=3,
-                 label='Target', zorder=10)
-        ax1.plot([mid[0], target_pos[0]], [mid[1], target_pos[1]], 'r--',
-                 alpha=0.5, linewidth=1,
-                 label=f'Error: {results["final_error"]:.4f}')
-        ax1.axis('equal')
-    else:
-        ax1 = fig.add_subplot(1, 2, 1, projection='3d')
-        ax1.plot(pts[:, 0], pts[:, 1], pts[:, 2], 'ko-', linewidth=2, markersize=4,
-                 label='Final config', alpha=0.7)
-        ax1.plot([pts[0, 0]], [pts[0, 1]], [pts[0, 2]], 'gs', markersize=9,
-                 label='Left boundary')
-        ax1.plot([pts[-1, 0]], [pts[-1, 1]], [pts[-1, 2]], 'gs', markersize=9)
-        ax1.plot([mid[0]], [mid[1]], [mid[2]], 'ro', markersize=10,
-                 label='Midpoint', zorder=10)
-        ax1.plot([target_pos[0]], [target_pos[1]], [target_pos[2]], 'bx',
-                 markersize=13, markeredgewidth=3, label='Target', zorder=10)
-        ax1.plot([mid[0], target_pos[0]], [mid[1], target_pos[1]],
-                 [mid[2], target_pos[2]], 'r--', alpha=0.5, linewidth=1,
-                 label=f'Error: {results["final_error"]:.4f}')
-        ax1.set_zlabel('z (m)', fontsize=11)
-        try:
-            ax1.set_box_aspect((1, 1, 1))
-        except AttributeError:      # matplotlib < 3.3
-            pass
+    ax1 = fig.add_subplot(1, 2, 1, projection='3d')
+    ax1.plot(pts[:, 0], pts[:, 1], pts[:, 2], 'ko-', linewidth=2, markersize=4,
+             label='Final config', alpha=0.7)
+    ax1.plot([pts[0, 0]], [pts[0, 1]], [pts[0, 2]], 'gs', markersize=9,
+             label='Left boundary')
+    ax1.plot([pts[-1, 0]], [pts[-1, 1]], [pts[-1, 2]], 'gs', markersize=9)
+    ax1.plot([mid[0]], [mid[1]], [mid[2]], 'ro', markersize=10,
+             label='Midpoint', zorder=10)
+    ax1.plot([target_pos[0]], [target_pos[1]], [target_pos[2]], 'bx',
+             markersize=13, markeredgewidth=3, label='Target', zorder=10)
+    ax1.plot([mid[0], target_pos[0]], [mid[1], target_pos[1]],
+             [mid[2], target_pos[2]], 'r--', alpha=0.5, linewidth=1,
+             label=f'Error: {results["final_error"]:.4f}')
+    ax1.set_zlabel('z (m)', fontsize=11)
+    try:
+        ax1.set_box_aspect((1, 1, 1))
+    except AttributeError:      # matplotlib < 3.3
+        pass
 
     draw_obstacles(ax1, env)
     draw_workspace(ax1, env)
@@ -139,11 +125,11 @@ _GRIPPER_AXIS_LABELS = ("gripper x (tangent)", "gripper y (yaw director)", "grip
 def draw_obstacles(ax, env, alpha=0.35, color="steelblue"):
     """Draw the environment's rigid obstacles translucently.
 
-    Circles (2D) and spheres (3D) from ``env.obstacles``; whole-rod geometry
+    Spheres and pegs from ``env.obstacles``; whole-rod geometry
     with its own ``draw`` (the pipe) is drawn through ``env.pipe`` by the
     callers, so it is skipped here.  Returns the artists.
     """
-    dim = getattr(env, "dim", 2)
+    dim = getattr(env, "dim", 3)
     artists = []
     for obs in getattr(env, "obstacles", []) or []:
         if hasattr(obs, "draw_surface"):                   # the peg (a cylinder)
@@ -151,27 +137,20 @@ def draw_obstacles(ax, env, alpha=0.35, color="steelblue"):
             continue
         if hasattr(obs, "draw") or not hasattr(obs, "radius"):
             continue
-        if dim == 2:
-            from matplotlib.patches import Circle
-            patch = Circle((obs.cx, obs.cy), obs.radius, color=color, alpha=alpha, zorder=2,
-                           label="obstacle" if not artists else None)
-            ax.add_patch(patch)
-            artists.append(patch)
-        else:
-            u = np.linspace(0, 2 * np.pi, 24)
-            v = np.linspace(0, np.pi, 16)
-            xs = obs.cx + obs.radius * np.outer(np.cos(u), np.sin(v))
-            ys = obs.cy + obs.radius * np.outer(np.sin(u), np.sin(v))
-            zs = obs.cz + obs.radius * np.outer(np.ones_like(u), np.cos(v))
-            artists.append(ax.plot_surface(xs, ys, zs, color=color, alpha=alpha, linewidth=0,
-                                           shade=True))
+        u = np.linspace(0, 2 * np.pi, 24)
+        v = np.linspace(0, np.pi, 16)
+        xs = obs.cx + obs.radius * np.outer(np.cos(u), np.sin(v))
+        ys = obs.cy + obs.radius * np.outer(np.sin(u), np.sin(v))
+        zs = obs.cz + obs.radius * np.outer(np.ones_like(u), np.cos(v))
+        artists.append(ax.plot_surface(xs, ys, zs, color=color, alpha=alpha, linewidth=0,
+                                       shade=True))
     return artists
 
 
 def draw_workspace(ax, env, color="darkorange"):
     """Draw the gripper workspace (``env.workspace_box``, set by ``build_env``).
 
-    A dashed rectangle (2D) or wireframe box (3D) over the allowed gripper
+    A wireframe box over the allowed gripper
     positions; nothing when the workspace is off.  Returns the artists.
     """
     box = getattr(env, "workspace_box", None)
@@ -179,12 +158,6 @@ def draw_workspace(ax, env, color="darkorange"):
         return []
     lo, hi = box
     label = "gripper workspace"
-    if getattr(env, "dim", 2) == 2:
-        from matplotlib.patches import Rectangle
-        patch = Rectangle(lo[:2], *(hi[:2] - lo[:2]), fill=False, ec=color, lw=1.4, ls="--",
-                          zorder=3, label=label)
-        ax.add_patch(patch)
-        return [patch]
     corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1])
                         for z in (lo[2], hi[2])])
     artists = []
@@ -200,17 +173,17 @@ def draw_workspace(ax, env, color="darkorange"):
 def gripper_frames(env, q, u=None):
     """``[(origin, axes), ...]`` of every gripped end.
 
-    ``axes`` is ``(dim, dim)`` with the rows x, y(, z): x is the clamped
-    edge's tangent, y the yaw director -- in 3D the gripper's ``R e_z`` with
-    ``R = Rz(th) Ry(-ph) Rx(yaw)`` (``rodframes.gripper_rotation``), in 2D
-    the in-plane normal -- and z = x cross y.
+    ``axes`` is ``(3, 3)`` with the rows x, y, z: x is the clamped edge's
+    tangent, y the yaw director -- the gripper's ``R e_z`` with
+    ``R = Rz(th) Ry(-ph) Rx(yaw)`` (``rodframes.gripper_rotation``) -- and
+    z = x cross y.
 
-    In 3D the gripper's orientation is set by its control, so with the 3D
-    control ``u`` (10 or 12 values) the axes come from it.  Without ``u`` they
+    The gripper's orientation is set by its control, so with the control
+    ``u`` (10 or 12 values) the axes come from it.  Without ``u`` they
     are rebuilt from ``q`` with yaw = 0: the clamped angle in ``q`` is measured
     from a reference frame carried in time, which ``q`` alone does not give.
     """
-    dim = getattr(env, "dim", 2)
+    dim = getattr(env, "dim", 3)
     pos = _positions(q, env, dim)
     nv = pos.shape[0]
     ends = []
@@ -227,9 +200,6 @@ def gripper_frames(env, q, u=None):
     out = []
     for node, t in ends:
         t = t / max(np.linalg.norm(t), 1e-12)
-        if dim == 2:
-            out.append((pos[node], np.array([t, [-t[1], t[0]]])))
-            continue
         if poses is not None:
             from rodframes import gripper_rotation
             R = gripper_rotation(*poses[node])
@@ -251,19 +221,14 @@ def draw_gripper_frames(ax, env, q, length, linewidth=2.0, u=None):
     ``u``: the control ``q`` was solved under, which sets the 3D gripper's
     yaw (see :func:`gripper_frames`); without it the yaw is drawn as 0.
     """
-    dim = getattr(env, "dim", 2)
+    dim = getattr(env, "dim", 3)
     artists = []
     for origin, axes in gripper_frames(env, q, u):
         for a, color in zip(axes, _GRIPPER_AXIS_COLORS):
             d = a * length
-            if dim == 2:
-                artists.append(ax.quiver(origin[0], origin[1], d[0], d[1], color=color,
-                                         angles="xy", scale_units="xy", scale=1, width=0.006,
-                                         zorder=11))
-            else:
-                artists.append(ax.quiver(origin[0], origin[1], origin[2], d[0], d[1], d[2],
-                                         color=color, linewidth=linewidth,
-                                         arrow_length_ratio=0.25, zorder=11))
+            artists.append(ax.quiver(origin[0], origin[1], origin[2], d[0], d[1], d[2],
+                                     color=color, linewidth=linewidth,
+                                     arrow_length_ratio=0.25, zorder=11))
     return artists
 
 
@@ -328,7 +293,7 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
         print("No trajectory recorded - skipping GIF.")
         return None
 
-    dim = getattr(env, 'dim', 2)
+    dim = getattr(env, 'dim', 3)
     frames, src_idx = _as_frames(q_traj, dim, max_frames, env)
     n_frames = len(frames)
     mid_idx = env.mid_node if track_node is None else int(track_node)
@@ -348,7 +313,7 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
         if hasattr(obs, 'bounds'):
             extra.append(np.stack(obs.bounds()))
         elif hasattr(obs, 'radius') and not hasattr(obs, 'draw'):
-            c = np.array([obs.cx, obs.cy] + ([obs.cz] if dim == 3 else []), dtype=float)
+            c = np.array([obs.cx, obs.cy, obs.cz], dtype=float)
             extra.append(np.stack([c - obs.radius, c + obs.radius]))
     ws_box = getattr(env, 'workspace_box', None)
     if ws_box is not None:
@@ -361,20 +326,15 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
     lims = np.stack([ctr - 0.5 * span - pad, ctr + 0.5 * span + pad], axis=1)
 
     fig = plt.figure(figsize=(8, 6))
-    if dim == 2:
-        ax = fig.add_subplot(111)
-    else:
-        ax = fig.add_subplot(111, projection='3d')
-        ax.set_zlabel('z (m)', fontsize=11)
-        ax.set_zlim(*lims[2])
-        try:
-            ax.set_box_aspect((1, 1, 1))
-        except AttributeError:      # matplotlib < 3.3
-            pass
+    ax = fig.add_subplot(111, projection='3d')
+    ax.set_zlabel('z (m)', fontsize=11)
+    ax.set_zlim(*lims[2])
+    try:
+        ax.set_box_aspect((1, 1, 1))
+    except AttributeError:      # matplotlib < 3.3
+        pass
     ax.set_xlim(*lims[0])
     ax.set_ylim(*lims[1])
-    if dim == 2:
-        ax.set_aspect('equal')
     ax.set_xlabel('x (m)', fontsize=11)
     ax.set_ylabel('y (m)', fontsize=11)
     ax.grid(True, alpha=0.3)
@@ -396,17 +356,17 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
         ax.plot(*[[v] for v in target], 'bx', markersize=13, markeredgewidth=3,
                 label='Target', zorder=10)
 
-    rod, = ax.plot([], [], *([[]] if dim == 3 else []), 'ko-', linewidth=2,
-                   markersize=4 if dim == 3 else 5, alpha=0.75, label='Rod')
-    ends, = ax.plot([], [], *([[]] if dim == 3 else []), 'gs', markersize=9,
+    rod, = ax.plot([], [], [], 'ko-', linewidth=2,
+                   markersize=4, alpha=0.75, label='Rod')
+    ends, = ax.plot([], [], [], 'gs', markersize=9,
                     linestyle='None', label='Boundary')
-    mid, = ax.plot([], [], *([[]] if dim == 3 else []), 'ro', markersize=9,
+    mid, = ax.plot([], [], [], 'ro', markersize=9,
                    linestyle='None', label=track_label, zorder=10)
-    trail, = ax.plot([], [], *([[]] if dim == 3 else []), 'r-', linewidth=1,
+    trail, = ax.plot([], [], [], 'r-', linewidth=1,
                      alpha=0.5, label=f'{track_label} path')
     grip_trail = None
     if gripper_node is not None:
-        grip_trail, = ax.plot([], [], *([[]] if dim == 3 else []), 'g-', linewidth=1.5,
+        grip_trail, = ax.plot([], [], [], 'g-', linewidth=1.5,
                               alpha=0.7, label='Gripper path')
     # Cross-section orientation at the midpoint (the ends are the gripper
     # frames). Only a twisting rod has one: without torsion the material frame
@@ -420,7 +380,7 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
 
     tgt_now = None
     if is_traj_target:
-        tgt_now, = ax.plot([], [], *([[]] if dim == 3 else []), 'bx', markersize=11,
+        tgt_now, = ax.plot([], [], [], 'bx', markersize=11,
                            markeredgewidth=2.5, linestyle='None', label='Target now',
                            zorder=10)
     # The gripper frames, rebuilt every frame (quiver has no in-place update).
@@ -560,80 +520,22 @@ def visualize_pipe_task_3d(q_traj, env, target_pos, losses, tip_node=0, q_init=N
 def visualize_pipe_task(q_traj, env, target_pos, losses, tip_node=0, q_init=None,
                         reference=None, metrics=None, save_path='outputs',
                         filename='pipe_task_result.png', n_snapshots=6):
-    if getattr(env, 'dim', 2) == 3:
-        return visualize_pipe_task_3d(q_traj, env, target_pos, losses, tip_node=tip_node,
-                                      q_init=q_init, reference=reference, metrics=metrics,
-                                      save_path=save_path, filename=filename,
-                                      n_snapshots=n_snapshots)
-    """Pipe-insertion summary figure (2D).
+    """Pipe-insertion summary figure: :func:`visualize_pipe_task_3d` (the name the scripts use)."""
+    return visualize_pipe_task_3d(q_traj, env, target_pos, losses, tip_node=tip_node,
+                                  q_init=q_init, reference=reference, metrics=metrics,
+                                  save_path=save_path, filename=filename,
+                                  n_snapshots=n_snapshots)
 
-    Left: the pipe, the initial rod, a few intermediate shapes, the final
-    shape, the gripper path, the tip trajectory, the reference path and the
-    target.  Right: the training loss.  ``metrics`` (a dict) is printed into
-    the title of the left panel.
-    """
-    pts = np.asarray([_positions(q, env, 2) for q in q_traj])
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6),
-                                   gridspec_kw={'width_ratios': [1.3, 1]})
-    if getattr(env, 'pipe', None) is not None:
-        env.pipe.draw(ax1)
-    draw_workspace(ax1, env)
-    if q_init is not None:
-        p0 = _positions(q_init, env, 2)
-        ax1.plot(p0[:, 0], p0[:, 1], '-', color='0.6', lw=2, label='Initial rod')
-    snap = np.unique(np.linspace(0, len(pts) - 1, n_snapshots + 2).round().astype(int))[1:-1]
-    for j, k in enumerate(snap):
-        ax1.plot(pts[k, :, 0], pts[k, :, 1], '-', color='tab:purple', lw=1,
-                 alpha=0.25 + 0.5 * j / max(len(snap), 1),
-                 label='Intermediate rods' if j == 0 else None)
-    ax1.plot(pts[-1, :, 0], pts[-1, :, 1], 'k.-', lw=2, ms=4, label='Final rod')
-    grip = pts[:, -1]
-    ax1.plot(grip[:, 0], grip[:, 1], 'g-', lw=2.5, label='Gripper path')
-    ax1.plot(grip[-1, 0], grip[-1, 1], 'gs', ms=9)
-    tip = pts[:, tip_node]
-    ax1.plot(tip[:, 0], tip[:, 1], 'r-', lw=1.5, label='Tip trajectory')
-    ax1.plot(tip[-1, 0], tip[-1, 1], 'ro', ms=7)
-    if reference is not None:
-        ref = np.asarray(reference)
-        ax1.plot(ref[:, 0], ref[:, 1], 'b:', lw=1.2, label='Reference path')
-    ax1.plot(target_pos[0], target_pos[1], 'bx', ms=14, mew=3, label='Target', zorder=10)
-    ax1.set_aspect('equal')
-    ax1.set_xlabel('x (m)')
-    ax1.set_ylabel('y (m)')
-    ax1.grid(True, alpha=0.3)
-    ax1.legend(fontsize=8, loc='lower right')
-    if metrics:
-        ax1.set_title('  '.join(f'{k}={v}' for k, v in metrics.items()), fontsize=9)
-
-    if losses:
-        ax2.semilogy(losses, lw=2, color='steelblue')
-    ax2.set_xlabel('Epoch')
-    ax2.set_ylabel('Loss (log scale)')
-    ax2.set_title('Training Progress', fontweight='bold')
-    ax2.grid(True, alpha=0.3)
-
-    plt.tight_layout()
-    os.makedirs(save_path, exist_ok=True)
-    out = os.path.join(save_path, filename)
-    plt.savefig(out, dpi=150, bbox_inches='tight')
-    plt.close(fig)
-    print(f"Saved to {out}")
-    return out
-
-
-# ---------------------------------------------------------------------------
-# Paper figures (IEEE T-RO style)
-# ---------------------------------------------------------------------------
 
 def obstacle_bounds(env):
     """``[(2, dim) array of lo/hi], ...`` of the obstacles ``draw_obstacles`` draws."""
-    dim = getattr(env, "dim", 2)
+    dim = getattr(env, "dim", 3)
     out = []
     for obs in getattr(env, "obstacles", []) or []:
         if hasattr(obs, "bounds"):
             out.append(np.stack(obs.bounds()).astype(float)[:, :dim])
         elif hasattr(obs, "radius") and not hasattr(obs, "draw"):
-            c = np.array([obs.cx, obs.cy] + ([obs.cz] if dim == 3 else []), dtype=float)
+            c = np.array([obs.cx, obs.cy, obs.cz], dtype=float)
             out.append(np.stack([c - obs.radius, c + obs.radius]))
     return out
 
@@ -677,21 +579,16 @@ def paper_scene(path, env, *, dim=None, rod_init=None, rod_final=None, rod_snaps
         not clip lines.
     """
     import tro_style as ts
-    dim = int(dim or getattr(env, "dim", 2))
+    dim = int(dim or getattr(env, "dim", 3))
+    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     pos = lambda x: (np.asarray(x, dtype=float) if np.ndim(x) == 2    # noqa: E731
                      else np.asarray(_positions(x, env, dim), dtype=float))
     co = lambda A: [np.asarray(A, dtype=float).reshape(-1, dim)[:, i] for i in range(dim)]  # noqa: E731
     style = lambda r: dict(ts.ROLE[r]) if isinstance(r, str) else dict(r)                   # noqa: E731
     with ts.style():
         fig = plt.figure(figsize=(ts.COL_W, height))
-        if dim == 3:
-            ax = fig.add_subplot(111, projection="3d")
-            ts.style_3d(ax, view=view)
-        else:
-            ax = fig.add_subplot(111)
-            ts.style_2d(ax)
-            ax.set_xlabel(r"$x$ (m)")
-            ax.set_ylabel(r"$y$ (m)")
+        ax = fig.add_subplot(111, projection="3d")
+        ts.style_3d(ax, view=view)
         ext = [np.asarray(e, dtype=float).reshape(-1, dim) for e in extent if np.size(e)]
         scene = []                                    # legend entries that are not plain lines
         # ---- rigid geometry, restyled to one quiet tone; always under the rod
@@ -705,12 +602,8 @@ def paper_scene(path, env, *, dim=None, rod_init=None, rod_final=None, rod_snaps
             for a in list(ax.lines):
                 if id(a) not in before and a.get_linestyle() == ":":
                     a.remove()
-            if dim == 3:                              # translucent bores, shaded
-                if ts.restyle_scene(ax, before, alpha=0.3):
-                    scene.append(ts.scene_handle("Pipe", alpha=0.3))
-            elif ts.restyle_scene(ax, before, alpha=0.6, line_width=0.8):   # channel + walls
-                scene.append(ts.scene_handle("Pipe", alpha=0.6, edgecolor=ts.GRAY,
-                                             linewidth=0.8))
+            if ts.restyle_scene(ax, before, alpha=0.3):   # translucent bores, shaded
+                scene.append(ts.scene_handle("Pipe", alpha=0.3))
             if lo is not None:
                 ext.append(np.stack([lo, hi]))
         if env is not None:

@@ -4,8 +4,8 @@
 Why this exists
 ---------------
 Every Newton iteration and every adjoint step solves a small dense system:
-``(n_free x n_free)``, with ``n_free = dim*nv - 4*dim`` — 94 for the 2D
-default (nv=51) and 141 for the 3D one.
+``(n_free x n_free)``; for the twist-free 3D rod with nv = 51 that was
+``3*nv - 12 = 141``.
 
 OpenBLAS switches from its serial kernel to a threaded one at about n = 100,
 and for matrices this small the thread spawn/synchronise overhead is far
@@ -17,10 +17,11 @@ larger than the factorization itself.  Measured on a 16-core machine:
     141 x 141      260.8   ms             0.127 ms
     256 x 256      604.8   ms             0.615 ms
 
-So the 2D default (94) lands just under the threshold and is fast, while the
+So a 94 x 94 system lands just under the threshold and is fast, while the
 3D default (141) lands just over it and pays a ~2000x penalty — which is why
-3D looked dramatically slower than the 1.5x DOF increase can explain.  The
-matrices are identical in structure; only their size changed.
+3D looked dramatically slower than the DOF increase from the old 2D model
+(94) can explain.  The matrices are identical in structure; only their size
+changed.
 
 This module must be imported *before* NumPy, because the BLAS backend reads
 these variables when its shared library is loaded.  ``setdefault`` is used so

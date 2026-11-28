@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Quasi-static stepping that follows the boundary path (paper, Sec. III-A).
 
-The equilibrium simulators (SimulatorEnv_2D / SimulatorEnv_3D) call
+The equilibrium simulator (SimulatorEnv_3D) calls
 :func:`quasistatic_step` for every command.  What it adds to a plain Newton
 solve is the three assumptions the state-based gradient rests on:
 

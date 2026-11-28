@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Pluggable elastic-energy models for the rod simulator.
 
-The simulator solves a quasi-static equilibrium every step (see ``objfun`` in
-SimulatorEnv_2D.py).  The *only* place the material model enters that solve is
+The simulator solves a quasi-static equilibrium every step (see ``objfun_3d``
+in SimulatorEnv_3D.py).  The *only* place the material model enters that solve is
 the elastic term::
 
     F_elastic, J_elastic = energy.force_and_jacobian(q)
@@ -51,12 +51,11 @@ class RodEnergy:
     #: model also sets ``n_twist``, how many angles it appends to them.
     has_twist = False
 
-    #: Spatial dimension the model is written for (2 or 3).  The DOF vector q
-    #: is laid out node-major, i.e. ``q = [x0, y0, (z0), x1, y1, (z1), ...]``
-    #: with ``dim`` entries per node.  Set it to ``None`` if the model works in
-    #: any dimension; ``build_energy`` then accepts it for both 2D and 3D and
-    #: passes the environment's ``dim`` to the constructor.
-    dim = 2
+    #: Spatial dimension the model is written for (the rod is 3D).  The DOF
+    #: vector q is laid out node-major, ``q = [x0, y0, z0, x1, y1, z1, ...]``,
+    #: then any angles.  ``None`` marks a model that works in any dimension;
+    #: ``build_energy`` then passes the environment's ``dim`` to the constructor.
+    dim = 3
 
     # ---------- to be implemented by subclasses ----------
 
@@ -154,66 +153,6 @@ def register_energy(name: str):
 
 
 ############################
-# Built-in: the existing DER model
-############################
-
-@register_energy("der")
-class DERElasticEnergy(RodEnergy):
-    """The repository's original Discrete Elastic Rod energy (stretching + bending).
-
-    Wraps the existing ``getFs``/``getFb`` verbatim — no formula is rewritten.
-    Those two already return ``(-dE/dq, -d2E/dq2)``, so this class overrides
-    ``force_and_jacobian`` directly instead of going through
-    ``gradient``/``hessian`` (which would need pointless sign flips).
-    """
-
-    def __init__(self, EI: float, EA: float, deltaL: float, **_ignored):
-        self.EI = EI
-        self.EA = EA
-        self.deltaL = deltaL
-
-    def force_and_jacobian(self, q):
-        # Imported lazily: SimulatorEnv_2D imports this module at load time.
-        from SimulatorEnv_2D import getFs, getFb
-        Fs, Js = getFs(q, self.EA, self.deltaL)
-        Fb, Jb = getFb(q, self.EI, self.deltaL)
-        return Fs + Fb, Js + Jb
-
-    def energy(self, q):
-        """The same stretching and bending energies getFs/getFb differentiate.
-
-        Reported as a diagnostic (how hard a rollout is working the rod); the
-        solve itself only ever needs the force and its Jacobian above.
-        """
-        x = np.asarray(q, dtype=float).reshape(-1, 2)
-        e = np.diff(x, axis=0)
-        ne = np.linalg.norm(e, axis=1)
-        E = 0.5 * (self.EA / self.deltaL) * float(np.sum((ne - self.deltaL) ** 2))
-        t = e / np.maximum(ne, 1e-30)[:, None]
-        c = np.clip(np.sum(t[:-1] * t[1:], axis=1), -1.0 + 1e-14, 1.0)
-        # |kb|^2 = 4 (1 - c) / (1 + c) for the curvature binormal at each node
-        E += (self.EI / (2.0 * self.deltaL)) * float(np.sum(4.0 * (1.0 - c) / (1.0 + c)))
-        return float(E)
-
-    def gradient(self, q):
-        F, _ = self.force_and_jacobian(q)
-        return -F
-
-    def hessian(self, q):
-        _, J = self.force_and_jacobian(q)
-        return -J
-
-    def force(self, q):
-        # getFs/getFb build force and Jacobian together, so there is no
-        # cheaper force-only path here; just avoid the double sign flip.
-        return self.force_and_jacobian(q)[0]
-
-    @property
-    def stiffness_scale(self):
-        return self.EI
-
-
-############################
 # Example custom energy (template)
 ############################
 
@@ -227,13 +166,14 @@ class LinearSpringEnergy(RodEnergy):
 
         E = sum_k  0.5 * k_spring * (|x_{k+1} - x_k| - deltaL)^2
 
-    Dimension-generic: ``dim = None`` at class level marks it usable from both
-    the 2D and the 3D environment, which pass their own ``dim`` in.
+    Dimension-generic (``dim = None`` at class level): the environment passes
+    its own ``dim`` in.  It carries no torsion, so the 3D environment cannot
+    use it any more; it stays as a template.
     """
 
     dim = None
 
-    def __init__(self, deltaL: float, k_spring: float = 1.0e4, dim: int = 2, **_ignored):
+    def __init__(self, deltaL: float, k_spring: float = 1.0e4, dim: int = 3, **_ignored):
         self.deltaL = deltaL
         self.k_spring = k_spring
         self.dim = int(dim)
@@ -1008,7 +948,7 @@ class DERElasticEnergy3DTwist(RodEnergy):
 ############################
 
 def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
-                 dim: int = 2, poisson: float = 0.3) -> RodEnergy:
+                 dim: int = 3, poisson: float = 0.3) -> RodEnergy:
     """Build the energy model selected by the ``energy:`` block of the config.
 
     ``energy_cfg`` may be None or a dict like::
@@ -1019,12 +959,8 @@ def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
                                  # null means "the built-in one"
           params: {}             # extra kwargs forwarded to the subclass
 
-    Which model is built in depends on the dimension, not on ``type``:
-
-    ====================  ===============
-    2D                    ``der``
-    3D                    ``der3d_twist``  (the 3D rod always carries torsion)
-    ====================  ===============
+    The built-in model is ``der3d_twist`` (the rod is 3D and always carries
+    torsion); ``type`` does not change that.
 
     With ``custom: false`` (the default) ``type`` is never read at all, so
     leaving it ``null`` is honest: naming a model there would suggest it is in
@@ -1035,12 +971,10 @@ def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
     silently misused.  ``der3d`` stays registered but cannot drive the 3D
     environment.
     """
+    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     cfg = dict(energy_cfg or {})
-    twist = dim == 3
-    if dim == 2:
-        default_cls, default_name = DERElasticEnergy, "der"
-    else:
-        default_cls, default_name = DERElasticEnergy3DTwist, "der3d_twist"
+    twist = True
+    default_cls, default_name = DERElasticEnergy3DTwist, "der3d_twist"
 
     if not cfg.get("custom", False):
         return default_cls(EI=EI, EA=EA, deltaL=deltaL, nv=nv,
@@ -1069,7 +1003,7 @@ def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
         raise ValueError(
             f"energy.type={type_name!r} is written for dim={cls.dim}, but the "
             f"environment is {dim}D. Pick a {dim}D energy (registered: "
-            f"{sorted(k for k, v in ENERGY_REGISTRY.items() if getattr(v, 'dim', 2) in (dim, None))})."
+            f"{sorted(k for k, v in ENERGY_REGISTRY.items() if getattr(v, 'dim', 3) in (dim, None))})."
         )
 
     params = dict(cfg.get("params") or {})

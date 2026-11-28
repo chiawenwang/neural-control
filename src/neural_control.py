@@ -69,9 +69,8 @@ def _audit_step(k):
 class BoundaryVelocityNet(nn.Module):
     """Maps the continuation parameter lambda to the right end's control rate.
 
-    ``out_dim`` is 3 in 2D ((x, y, theta) rate), 5 in 3D
-    ((x, y, z, theta, phi) rate) and 6 in 3D with twist (plus the gripper's
-    yaw rate); the left end is held fixed.
+    ``out_dim`` is 6: the (x, y, z, theta, phi, yaw) rate of the right end;
+    the left end is held fixed.
     """
 
     def __init__(self, hidden=64, out_dim=3):
@@ -400,16 +399,16 @@ class LineSearch:
 def workspace_bounds(cfg, dim, k):
     """``(lo, hi)`` over the right gripper's ``k`` controls, or None when off.
 
-    3D reads the ``*_3d`` keys (x, y, z, theta, phi), 2D the plain ones
-    (x, y, theta); a control neither lists (the twist yaw) is unbounded.
+    Reads the ``*_3d`` keys (x, y, z, theta, phi); a control they do not list
+    (the yaw) is unbounded.
     """
     ws = cfg.get("workspace") or {}
     if not ws.get("enabled", False):
         return None
-    sfx = "_3d" if dim == 3 else ""
-    ang = np.array(ws[f"orientation_limits{sfx}"], dtype=float).reshape(-1, 2)
+    assert dim == 3, f"the rod is 3D only, got dim={dim}"
+    ang = np.array(ws["orientation_limits_3d"], dtype=float).reshape(-1, 2)
     lo, hi = np.full(k, -np.inf), np.full(k, np.inf)
-    lo[:dim], hi[:dim] = ws[f"position_min{sfx}"], ws[f"position_max{sfx}"]
+    lo[:dim], hi[:dim] = ws["position_min_3d"], ws["position_max_3d"]
     lo[dim:dim + len(ang)], hi[dim:dim + len(ang)] = ang[:, 0], ang[:, 1]
     return lo, hi
 

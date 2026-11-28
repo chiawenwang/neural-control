@@ -1,21 +1,18 @@
 # -*- coding: utf-8 -*-
 """3D elastic-rod simulation environment.
 
-This is the 3D counterpart of :mod:`SimulatorEnv_2D`.  The API is identical
-(``reset`` / ``step`` / ``get_state`` / ``set_state`` / ``render``) so the
-training scripts can drive either one; only the dimensions change:
+API: ``reset`` / ``step`` / ``settle`` / ``get_state`` / ``set_state`` /
+``render``.
 
-=====================  ==========================  ==========================
-                       SimulatorEnv_2D             SimulatorEnv_3D
-=====================  ==========================  ==========================
-DOF vector ``q``       ``2*nv``  [x0,y0,x1,y1,…]   ``3*nv + ne``  [x0,y0,z0,… | θ^0…]
-control ``u``          6   [x,y,th] per end        12  [x,y,z,th,ph,yaw] per end
-boundary DOFs ``q_b``  8   (2 nodes per end)       14  (2 nodes + 1 angle per end)
-elastic energy         ``der``                     ``der3d_twist``
-obstacles              ``CircleObstacle``          ``SphereObstacle``
-=====================  ==========================  ==========================
+=====================  ==========================================
+DOF vector ``q``       ``3*nv + ne``  [x0,y0,z0,… | θ^0…θ^{ne-1}]
+control ``u``          12  [x,y,z,th,ph,yaw] per end
+boundary DOFs ``q_b``  14  (2 nodes + 1 angle per end)
+elastic energy         ``der3d_twist``
+obstacles              ``SphereObstacle``, ``PegObstacle``, ``LPipe3D``
+=====================  ==========================================
 
-The 3D rod always carries torsion: one material angle per edge behind the
+The rod always carries torsion: one material angle per edge behind the
 positions, with reference frames carried in time (energy.DERElasticEnergy3DTwist,
 src/rodframes.py).  A 5-value pose per end (no yaw) is accepted and gets
 ``yaw = 0``.
@@ -23,15 +20,14 @@ src/rodframes.py).  A 5-value pose per end (no yaw) is accepted and gets
 End-effector pose
 -----------------
 Each end is clamped: its position *and* its tangent direction are prescribed.
-In 2D the tangent needed one angle; in 3D it needs two, so each end's control
-is ``(x, y, z, theta, phi)``::
+The tangent takes two angles, so each end's pose starts ``(x, y, z, theta,
+phi)``::
 
     d(theta, phi) = ( cos(phi) * cos(theta),
                       cos(phi) * sin(theta),
                       sin(phi) )
 
-``theta`` is the azimuth in the x-y plane and ``phi`` the elevation out of it,
-so ``phi = 0`` reproduces the 2D convention ``d = (cos th, sin th)`` exactly.
+``theta`` is the azimuth in the x-y plane and ``phi`` the elevation out of it.
 The two clamped nodes at each end are then::
 
     node_0     = (x_l, y_l, z_l)
@@ -47,12 +43,6 @@ Gravity
 -------
 ``gravity`` is a full 3-vector and defaults to ``(0, 0, -9.81)``: z is up, the
 usual convention and the one a real manipulator works in.
-
-The 2D environment has gravity along -y instead, so the two are different
-physical setups and a 3D run does not reduce to a 2D one under the default.
-Setting ``gravity=(0, -9.81, 0)`` restores that correspondence exactly -- with
-it, a 3D run confined to z = 0 with ``phi = 0`` reproduces the 2D run node for
-node (to ~1e-17), which is useful for cross-checking the two simulators.
 """
 import warnings
 
@@ -407,9 +397,6 @@ class SimulatorEnv_3D:
         """
         nodes, theta_b, _ = self.pose_to_boundary(control_vec)
         return np.concatenate([nodes, theta_b])
-
-    # Alias, so 2D code paths calling the 2D name keep working.
-    _control_node_from_xytheta = _control_node_from_pose
 
     def _yaw_directors(self, control_vec):
         """``(g_l, g_r)``: the grippers' yaw references ``R(th, ph) e_z`` for a pose."""

@@ -17,9 +17,8 @@ simulated), the same multi-step adjoint gradient through the equilibrium
 Jacobians (train.grad_method, or --grad-method, picks the exact `state`
 gradient or the frozen-tangent `proxy`). What this script adds is the task:
 
-  * the rod is gripped at the right end only (env.grasp_mode: right, 2D or 3D
-    without twist); node 0 is a free tip that moves only through the rod's
-    response;
+  * the rod is gripped at the right end only (env.grasp_mode: right); node 0
+    is a free tip that moves only through the rod's response;
   * the pipe (pipe:, contact:) acts inside every equilibrium solve, so it shapes
     both the rollout and -- through the same Jacobian -- the gradient;
   * the loss is over the whole trajectory, not just the final pose:
@@ -248,10 +247,7 @@ def max_bending_strain(env, q):
     X = np.asarray(q[:dim * env.nv]).reshape(-1, dim)
     e = np.diff(X, axis=0)
     t = e / np.linalg.norm(e, axis=1, keepdims=True)
-    if dim == 2:
-        cross = t[:-1, 0] * t[1:, 1] - t[:-1, 1] * t[1:, 0]
-    else:
-        cross = np.linalg.norm(np.cross(t[:-1], t[1:]), axis=1)
+    cross = np.linalg.norm(np.cross(t[:-1], t[1:]), axis=1)
     dot = np.sum(t[:-1] * t[1:], axis=1)
     kappa = 2.0 * np.abs(cross) / (1.0 + dot) / env.deltaL      # 2 tan(phi/2) / l
     return float(env.R_outer * kappa.max())

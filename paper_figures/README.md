@@ -10,6 +10,16 @@ transparent background.
 Nothing in `src/`, `scripts/` or `configs/` is modified; the package imports
 `src/` the way the scripts do.
 
+**2D generation code removed (2026-11-28).** The project is 3D only now. The
+code that generated Fig. 1 on the 2D simulator -- `fig_teaser/landscape_compute.py`
+(panel (a)), `fig_teaser/provisional.py` (the provisional tiles) and the 2D
+parts of `common/sim_adapters.py` -- is in the git tag `before-remove-2d`; check
+it out with `git worktree add <dir> before-remove-2d` when it is needed. What
+remains reads and draws recorded data: `landscape.py` renders the cached
+computation in `cache/`, `tiles.py --provisional` renders the stand-ins already
+in `data/rollouts/*_provisional/`. The sections below that describe the
+computation and the provisional builders refer to that tag.
+
 ## Commands
 
 Run from the repository root (`neural-control/`):

@@ -7,24 +7,16 @@
 # to override — everything else falls back to the defaults below.
 # =============================================================================
 
-# Which simulator to use.
-#
-# dim: 2 -> src/SimulatorEnv_2D.py
-#           DOFs are (x, y) per node; each end is controlled by
-#           (x, y, theta)         -> 6D control vector.
-# dim: 3 -> src/SimulatorEnv_3D.py
-#           DOFs are (x, y, z) per node; each end is controlled by
-#           (x, y, z, theta, phi) -> 10D control vector, where theta is the
-#           tangent azimuth in the x-y plane and phi its elevation out of it
-#           (phi = 0 reproduces the 2D convention exactly).
-#
-# Switching dim also switches which keys below are read: the `*_3d` variants
-# of start.u_left/u_right and task.target_xyz are used in 3D, the plain ones
-# in 2D. Everything else (rod, energy, rhc, train, output) is shared.
+# The simulator: src/SimulatorEnv_3D.py (the rod is 3D only).
+#   DOFs are (x, y, z) per node plus one material angle per edge; each end is
+#   controlled by (x, y, z, theta, phi, yaw) -> 12D control vector, where theta
+#   is the tangent azimuth in the x-y plane, phi its elevation out of it and
+#   yaw the gripper's spin about the tangent.
+# The 2D simulator was removed; it is in the git tag before-remove-2d.
 env:
-  dim: 3                   # 2: 2D environment | 3: 3D environment
+  dim: 3                   # must be 3
   # Which rod ends the robot holds.
-  #   both   both ends clamped: the left at start.u_left (fixed), the right
+  #   both   both ends clamped: the left at start.u_left_3d (fixed), the right
   #          driven by the policy. The original setup.
   #   right  Only the right end is gripped (always the same material
   #          point, the last two nodes); the left end is free, so node 0 is a
@@ -113,7 +105,7 @@ materials:
   # deformable linear object such as a cable. EI = 2.45e-3 N*m^2, so gravity
   # dominates and the rod hangs in a large-deflection shape. That regime is
   # harder for the equilibrium solve than soft_strip is, not easier.
-  # (Nominal values; only smoke-tested with a short 2D run.)
+  # (Nominal values; only smoke-tested with a short run of the old 2D model.)
   silicone_cord:
     R_outer: 0.005
     r_inner: 0.0
@@ -150,15 +142,7 @@ rod:
   total_time: 2.0          # horizon length [s] -> N = total_time / dt control steps
   rod_length: 1.0          # undeformed rod length [m]
   max_newton_iter: 1000    # max Newton-Raphson iterations per equilibrium solve
-  gravity: [0.0, 0.0, -9.81]  # 3D only: gravity vector [gx, gy, gz]. z is up.
-                              # The 2D environment has gravity along -y, so the
-                              # two are different physical setups;
-                              # [0.0, -9.81, 0.0] puts 3D's gravity back on 2D's
-                              # axis and makes a planar 3D run reproduce a 2D one
-                              # node for node. See README, "Which way is down".
-  gravity_2d: null            # 2D only: in-plane gravity [gx, gy]. null -> the
-                              # original [0.0, -9.81]. [0.0, 0.0] is a rod lying
-                              # on a table, gravity normal to the plane.
+  gravity: [0.0, 0.0, -9.81]  # gravity vector [gx, gy, gz]. z is up.
 
   # DEPRECATED, ignored: the 3D rod always carries torsion (one material angle
   # per edge, DOFs 3*nv + (nv-1); each gripper has 6 control DOFs
@@ -176,21 +160,17 @@ rod:
 # custom: true   -> use the energy registered under `type` in src/energy.py
 #                   (register your own subclass with @register_energy("name")).
 #
-# The built-in default follows env.dim: `der` in 2D, `der3d_twist` in 3D (3D
-# DER with torsion: stretching, bending and twisting, as in MAE 263F).
-# A custom `type` must match env.dim or loading fails with a clear error.
+# The built-in model is `der3d_twist` (3D DER with torsion: stretching,
+# bending and twisting, as in MAE 263F). A custom `type` must carry torsion
+# or loading fails with a clear error.
 energy:
-  custom: false            # false -> use the built-in model for this rod, chosen
-                           # from env.dim:
-                           #   2D  -> der
-                           #   3D  -> der3d_twist
+  custom: false            # false -> use the built-in der3d_twist;
                            # `type` below is NOT read in this case.
   type: null               # only consulted when custom is true. null keeps the
                            # built-in default above; otherwise name a registered
-                           # model:  2D: der | linear_spring
-                           #         3D: der3d_twist (must carry torsion)
-                           # A model that does not match env.dim is rejected
-                           # with an explicit error, not used silently.
+                           # model that carries torsion (der3d_twist). One that
+                           # does not is rejected with an explicit error, not
+                           # used silently.
   params: {}               # extra keyword arguments forwarded to the subclass
 
 # Initial boundary configuration (both rod ends).
@@ -203,11 +183,7 @@ start:
   init_yaw: 0.0           # 3D only: initial material angle of every edge
                           # (a uniform angle is twist-free; only differences cost energy)
 
-  # --- used when env.dim == 2 ---
-  u_left: [0.0, 0.0, 0.0]     # left-end pose (x, y, theta) — held fixed throughout
-  u_right: [1.0, 0.0, 0.0]    # right-end initial pose (x, y, theta), i.e. u0[3:]
-
-  # --- used when env.dim == 3 (5 entries: yaw = 0; 6: x, y, z, theta, phi, yaw) ---
+  # --- end poses (5 entries: yaw = 0; 6: x, y, z, theta, phi, yaw) ---
   u_left_3d: [0.0, 0.0, 0.0, 0.0, 0.0]   # left-end pose (x, y, z, theta, phi) — held fixed
   u_right_3d: [1.0, 0.0, 0.0, 0.0, 0.0]  # right-end initial pose (x, y, z, theta, phi)
 
@@ -228,8 +204,7 @@ start:
 # default tracking path (`segment`) ends there. Keys that only one task reads
 # are nested under it, so it is clear at a glance what applies.
 task:
-  target_xy: [0.2, 0.4]          # 2D: target position for the mid node
-  target_xyz: [0.35, 0.1, 0.1]   # 3D: target position for the mid node
+  target_xyz: [0.35, 0.1, 0.1]   # target position for the mid node
   # Read only by scripts/train_tracking.py; inert for the other tasks.
   tracking:
     # Which path the mid node should follow.
@@ -238,8 +213,8 @@ task:
     #               measures following rather than a gap the rod was never
     #               given a chance to close -- and sharing its endpoint with
     #               point-to-point makes the two directly comparable.
-    #   circle | figure8 | line   fixed curves in the vertical plane (x-y in
-    #               2D, x-z in 3D). They sit where they are defined regardless
+    #   circle | figure8 | line   fixed curves in the vertical x-z plane.
+    #               They sit where they are defined regardless
     #               of the rod, so the run starts by travelling to reach step 0.
     # Lines, sine waves and arcs that start at the mid node are named presets
     # in scripts/train_tracking.py (--path), which is also what its RRT
@@ -261,11 +236,11 @@ task:
       bow: 0.0                 # x additionally follows the bowed rod's surface,
                                # x -= bow * ((y^2 + z^2) - (m0_y^2 + m0_z^2));
                                # ~1.43 for the 1 m soft_strip. 0 -> off
-  # Read only by scripts/train_pipe.py: drive the free tip (2D, grasp_mode:
-  # right) through `pipe` to target_xy.
+  # Read only by scripts/train_pipe.py: drive the free tip (grasp_mode:
+  # right) through `pipe` to target_xyz.
   pipe:
     tip_node: 0                # the free end
-    success_tolerance: 0.01    # [m] final |tip - target_xy|
+    success_tolerance: 0.01    # [m] final |tip - target_xyz|
     max_penetration: 5.0e-4    # [m] deepest allowed wall penetration, any step
     contact_margin: 2.5e-4     # [m] penetration the contact loss tolerates
     workspace_tolerance: 1.0e-4   # [m]/[rad] allowed workspace violation
@@ -340,27 +315,24 @@ task:
     turns: 1.0
     handedness: right          # right | left
 
-# Rigid 90-degree L-shaped pipe (src/contact.py: LPipe2D). 2D only.
+# Rigid 90-degree corner pipe (src/contact.py: LPipe3D).
 #
-# A channel cut into a solid block: everything past the entry face is wall
-# except the channel itself, and in front of the face is free space for the
-# gripper and the not yet inserted rod. The centerline is
-#   straight (first_segment_length, along entry_direction)
-#   -> quarter arc of radius bend_radius
-#   -> straight (second_segment_length, along exit_direction), closed at the end.
+# Two cylindrical bores cut into a solid block: everything past the entry face
+# is wall except the bores, and in front of the face is free space for the
+# gripper and the not yet inserted rod. Bore A runs first_segment_length along
+# entry_direction to the far wall of bore C; bore C runs second_segment_length
+# along exit_direction and is closed at the end (a sharp corner only).
 # The geometry is built once, at environment construction. With
 # `contact.enabled: false` the pipe is still built -- for the penetration
 # diagnostics and the drawing -- but exerts no force on the rod.
 pipe:
   enabled: false
-  geometry_type: l_bend_2d       # l_bend_2d: rounded elbow of radius bend_radius
-                                 # l_corner_2d: sharp right-angle corner, two straight
-                                 #   bores meeting square (bend_radius unused)
-  entry_position: [0.45, 0.0]    # center of the opening in the entry face [m]
-  entry_direction: [-1.0, 0.0]   # into the pipe, along the first segment
-  exit_direction: [0.0, 1.0]     # along the second segment; must be perpendicular
-  inner_radius: 0.015            # half-width of the channel [m]; > rod radius
-  bend_radius: 0.15              # centerline radius of the bend [m]; > inner_radius
+  geometry_type: l_corner_3d     # the only geometry: two bores meeting square
+  entry_position: [0.45, 0.0, 0.0]    # center of the opening in the entry face [m]
+  entry_direction: [-1.0, 0.0, 0.0]   # into the pipe, along the first segment
+  exit_direction: [0.0, 0.0, -1.0]    # along the second segment; must be perpendicular
+  inner_radius: 0.015            # radius of the bores [m]; > rod radius
+  bend_radius: 0.15              # not used by the sharp corner (kept for the old key)
   first_segment_length: 0.6      # entry face -> start of the bend [m]
   second_segment_length: 0.3     # end of the bend -> closed far end [m]
 
@@ -419,8 +391,8 @@ friction:
   mu_dynamic: 0.0
   velocity_regularization: 1.0e-3   # [m/s]
 
-# Gripper workspace (2D: limits on the right end's x, y, theta; 3D: the *_3d
-# keys, limits on its x, y, z and tangent angles theta, phi).
+# Gripper workspace: the *_3d keys, limits on the right end's x, y, z and
+# tangent angles theta, phi.
 # scripts/train_pipe.py projects every gripper command onto it before it is
 # executed (the robot cannot leave it), penalizes what the policy asks for
 # beyond it, and checks the executed trajectory against
@@ -433,9 +405,6 @@ friction:
 # turns it off (configs/no_workspace.yaml).
 workspace:
   enabled: true
-  position_min: [0.48, -0.05]    # [m]
-  position_max: [1.05, 0.05]     # [m]
-  orientation_limits: [-0.35, 0.35]   # gripper theta [rad]
   position_min_3d: [0.2, -0.4, -0.4]  # [m] x, y, z
   position_max_3d: [1.0, 0.4, 0.4]    # [m]; the start pose (1, 0, 0) is inside
   orientation_limits_3d: [[-1.5708, 1.5708], [-1.0472, 1.0472]]  # [rad] theta (+-90 deg), phi (+-60 deg)
@@ -477,8 +446,8 @@ greedy:
 # Equilibrium (Newton-Raphson) solver.
 #
 # A compressed rod is post-buckled: the equilibrium Jacobian picks up negative
-# eigenvalues (one pair per buckling mode, and 3D has twice as many as 2D
-# because each mode exists in both the y and the z direction). An undamped
+# eigenvalues (one pair per buckling mode, because each mode exists in both
+# the y and the z direction). An undamped
 # full Newton step on such an indefinite system can diverge — the residual
 # blows up, every iteration is burned, and you get a stream of
 # "Maximum number of iterations reached."
@@ -506,8 +475,8 @@ newton:
   # the number of control steps, (3) keep only stable equilibria, and (4) fall
   # into a definite neighbouring valley when the path crosses a fold. The
   # four switches below are on by default; with all of them off a step is the
-  # single warm-started Newton solve it used to be, bit for bit. They apply to
-  # both environments, 2D and 3D, and only to quasi-static steps.
+  # single warm-started Newton solve it used to be, bit for bit. They apply
+  # only to quasi-static steps.
   initial_equilibrium: true   # scripts solve the equilibrium at the initial
                               # control u0 (and require it to be stable) before
                               # taking the rollout checkpoint, so the rollout

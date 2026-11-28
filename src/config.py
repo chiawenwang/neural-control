@@ -4,7 +4,7 @@ Usage
 -----
     from config import load_config
     cfg = load_config(args.config)   # args.config may be None
-    cfg.rod.nv, cfg.task.target_xy, cfg.rhc.enabled, ...
+    cfg.rod.nv, cfg.task.target_xyz, cfg.rhc.enabled, ...
 
 A custom config file only needs to specify the fields it wants to override;
 it is deep-merged on top of configs/default.yaml.

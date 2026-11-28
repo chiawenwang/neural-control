@@ -310,7 +310,7 @@ class RunLogger:
         rod = cfg.get("rod") or {}
         train = cfg.get("train") or {}
         hp = {
-            "dim": int(getattr(env, "dim", (cfg.get("env") or {}).get("dim", 2))),
+            "dim": int(getattr(env, "dim", (cfg.get("env") or {}).get("dim", 3))),
             "twist": bool(getattr(env, "twist", rod.get("twist", False))),
             "nv": int(rod.get("nv", getattr(env, "nv", 0) or 0)),
             "material": str(rod.get("material", "custom")),

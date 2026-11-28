@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Globalized Newton solver for the quasi-static equilibrium, shared by 2D and 3D.
+"""Globalized Newton solver for the quasi-static equilibrium of the 3D rod.
 
 Why this exists
 ---------------
@@ -10,9 +10,8 @@ looks for ``f(q_free) = 0``.  A plain full-step Newton iteration
 
 is only reliable while ``J_ff`` is positive definite.  A compressed rod is
 *post-buckled*: the straight configuration is still an exact equilibrium, but
-``J_ff`` picks up negative eigenvalues (one pair per buckling mode), and in 3D
-there are twice as many as in 2D because each mode exists in both the y and
-the z direction.  On such an indefinite system an undamped Newton step can
+``J_ff`` picks up negative eigenvalues -- one pair per buckling mode, since
+each mode exists in both the y and the z direction.  On such an indefinite system an undamped Newton step can
 increase the residual without bound — in practice it blows up from ~1e0 to
 ~1e21 within a handful of iterations, burns all ``max_newton_iter``
 iterations, and prints "Maximum number of iterations reached."
@@ -239,7 +238,7 @@ def is_stable(J, free_index):
     return True
 
 
-def total_potential(q, *, energy, W, obstacles=(), dim=2, n_pos=None):
+def total_potential(q, *, energy, W, obstacles=(), dim=3, n_pos=None):
     """``Pi(q) = E(q) + E_contact(q) - W . q`` -- the potential whose gradient
     is the quasi-static residual and whose Hessian is ``J``."""
     q = np.asarray(q, dtype=float)

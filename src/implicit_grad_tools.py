@@ -47,58 +47,6 @@ def boundary_node_jacobian_3d(control_10d, deltaL):
     return J
 
 
-def boundary_node_jacobian(control_6d, deltaL):
-    """
-    Analytically computes J_map = d(q_b)/d(u), shape 8x6.
-    - u = [x_l, y_l, th_l, x_r, y_r, th_r]
-    - q_b = [X0,Y0,X1,Y1,Xn_2,Yn_2,Xn_1,Yn_1]  (matches env._control_node_from_xytheta)
-
-    Returns:
-      J_map: shape (8,6)
-    """
-    x_l, y_l, th_l, x_r, y_r, th_r = control_6d
-
-    J = np.zeros((8, 6), dtype=float)
-
-    # -----------------------------
-    # Left end:
-    # node0 = (x_l, y_l)
-    # node1 = (x_l + cos(th_l)*dL, y_l + sin(th_l)*dL)
-    # -----------------------------
-    # X0, Y0
-    J[0, 0] = 1.0  # dX0/dx_l
-    J[1, 1] = 1.0  # dY0/dy_l
-
-    # X1, Y1 w.r.t x_l, y_l
-    J[2, 0] = 1.0
-    J[3, 1] = 1.0
-
-    # X1, Y1 w.r.t th_l
-    J[2, 2] = -np.sin(th_l) * deltaL
-    J[3, 2] =  np.cos(th_l) * deltaL
-
-    # -----------------------------
-    # Right end:
-    # node_{n-2} = (x_r - cos(th_r)*dL, y_r - sin(th_r)*dL)
-    # node_{n-1} = (x_r, y_r)
-    # -----------------------------
-    # Xn_2, Yn_2 w.r.t x_r, y_r
-    J[4, 3] = 1.0
-    J[5, 4] = 1.0
-
-    # Xn_2, Yn_2 w.r.t th_r
-    # Xn_2 = x_r - cos(th_r)*dL  -> d/dth = +sin(th_r)*dL
-    # Yn_2 = y_r - sin(th_r)*dL  -> d/dth = -cos(th_r)*dL
-    J[4, 5] =  np.sin(th_r) * deltaL
-    J[5, 5] = -np.cos(th_r) * deltaL
-
-    # Xn_1, Yn_1
-    J[6, 3] = 1.0
-    J[7, 4] = 1.0
-
-    return J
-
-
 def boundary_node_jacobian_3d_twist(control_12d, deltaL):
     """``d(q_b)/d(u)`` for the twisting 3D rod, shape 14x12.
 
@@ -144,35 +92,29 @@ def boundary_node_jacobian_3d_twist(control_12d, deltaL):
     return J
 
 
-def _boundary_jacobian(control, deltaL, dim=2, twist=False, rows=None):
-    """Dimension dispatch for the d(q_b)/d(u) map.
+def _boundary_jacobian(control, deltaL, dim=3, twist=False, rows=None):
+    """The d(q_b)/d(u) map, with or without the twist rows.
 
     ``rows`` keeps only the boundary DOFs that are actually clamped (the
     environment's ``boundary_rows``), e.g. just the right end when the left
     end is a free tip.  None -> all of them, the both-ends-clamped case.
     """
-    if dim == 2:
-        if twist:
-            raise ValueError("twist requires dim=3")
-        B = boundary_node_jacobian(control, deltaL)
-    elif dim == 3:
-        B = (boundary_node_jacobian_3d_twist(control, deltaL) if twist
-             else boundary_node_jacobian_3d(control, deltaL))
-    else:
-        raise ValueError(f"dim must be 2 or 3, got {dim}")
+    assert dim == 3, f"the rod is 3D only, got dim={dim}"
+    B = (boundary_node_jacobian_3d_twist(control, deltaL) if twist
+         else boundary_node_jacobian_3d(control, deltaL))
     return B if rows is None else B[rows]
 
 
 def implicit_final_control_grad(J, free_index, fixed_index, a_free, control_6d, deltaL,
-                                 dim=2, twist=False, boundary_rows=None):
+                                 dim=3, twist=False, boundary_rows=None):
     """
     Implicit gradient via the adjoint method (single/final step only).
     Given:
       - the Jacobian sub-blocks of the equilibrium residual r_f(q_f, q_b) = 0, J = df/dq
       - a_free = dL/dq_free  (nonzero only on the free DOFs)
     Returns:
-      g_u : dL/du — 6D [x_l, y_l, th_l, x_r, y_r, th_r] when dim=2,
-            10D [x_l, y_l, z_l, th_l, ph_l, x_r, y_r, z_r, th_r, ph_r] when dim=3
+      g_u : dL/du — 10D [x_l, y_l, z_l, th_l, ph_l, x_r, y_r, z_r, th_r, ph_r],
+            12D with a yaw per end when twist
 
     Formula:
       J_ff^T v = a_free
@@ -226,7 +168,7 @@ GRAD_METHODS = ("state", "proxy")
 
 
 def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
-                                a_free_per_step, jac_reg=0.0, dim=2, twist=False,
+                                a_free_per_step, jac_reg=0.0, dim=3, twist=False,
                                 boundary_rows=None, *, grad_method):
     """
     Per-step adjoint vectors of a T-step quasi-static rollout, for either
@@ -280,8 +222,8 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
     ----------
     u_seq : np.ndarray, shape (T, n_u)
         The actual accumulated (absolute) control applied at each step:
-        [x_l,y_l,th_l,x_r,y_r,th_r] in 2D (n_u=6), or
-        [x_l,y_l,z_l,th_l,ph_l,x_r,y_r,z_r,th_r,ph_r] in 3D (n_u=10).
+        [x_l,y_l,z_l,th_l,ph_l,x_r,y_r,z_r,th_r,ph_r] (n_u=10), or 12 with a
+        yaw per end when ``twist``.
     J_list : list[np.ndarray], length T
         The full equilibrium Jacobian returned by objfun at each step.
     free_index, fixed_index : np.ndarray
@@ -296,8 +238,7 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
         Regularization coefficient for the equilibrium Jacobian (numerical
         stability).
     dim : int
-        Spatial dimension of the environment, 2 or 3. Selects the
-        d(q_b)/d(u) map.
+        Spatial dimension of the environment; must be 3.
     twist : bool
         Whether the rod carries torsion, i.e. whether the control has a yaw
         per end and the boundary has a clamped twist angle per end.

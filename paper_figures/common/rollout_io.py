@@ -28,7 +28,7 @@ Experiment scripts write one folder per task::
 Obstacle entries (all lengths in m)::
 
     {"type": "circle",   "center": [x, y], "radius": r}                   2D
-    {"type": "pipe",     LPipe2D parameters (entry_position, entry_direction,
+    {"type": "pipe",     the old 2D pipe's parameters (entry_position, entry_direction,
                          exit_direction, inner_radius, bend_radius,
                          first_segment_length, second_segment_length,
                          geometry_type), "wall": drawn wall thickness}       2D

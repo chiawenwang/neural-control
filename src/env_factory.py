@@ -1,21 +1,17 @@
 # -*- coding: utf-8 -*-
-"""Dimension-aware construction of the simulator, controls, and task targets.
+"""Construction of the simulator, controls, and task targets from a config.
 
-The training scripts (``scripts/train_*.py``) are written once and work with
-either environment; everything that differs between 2D and 3D is funnelled
-through this module, selected by ``env.dim`` in the YAML config.
+The training scripts (``scripts/train_*.py``) build everything through this
+module.  The rod is 3D only (``env.dim`` must be 3):
 
-=========================  ==================  ==================
-                           dim = 2             dim = 3
-=========================  ==================  ==================
-environment                SimulatorEnv_2D     SimulatorEnv_3D
-DOFs per node              2                   3
-control vector ``u``       6                   10
-  per end                  (x, y, theta)       (x, y, z, theta, phi)
-policy output (right end)  3                   5
-task target                (x, y)              (x, y, z)
-obstacles                  CircleObstacle      SphereObstacle
-=========================  ==================  ==================
+=========================  ==========================================
+environment                SimulatorEnv_3D
+DOFs                       3 per node, plus one material angle per edge
+control vector ``u``       12, per end (x, y, z, theta, phi, yaw)
+policy output (right end)  6
+task target                (x, y, z)
+obstacles                  SphereObstacle, PegObstacle, LPipe3D
+=========================  ==========================================
 """
 from __future__ import annotations
 
@@ -25,10 +21,10 @@ import numpy as np
 # ---------------------------------------------------------------- dimensions
 
 def env_dim(cfg) -> int:
-    """Spatial dimension requested by the config (``env.dim``, default 2)."""
-    dim = int((cfg.get("env") or {}).get("dim", 2))
-    if dim not in (2, 3):
-        raise ValueError(f"env.dim must be 2 or 3, got {dim}")
+    """Spatial dimension of the config (``env.dim``); only 3 is allowed."""
+    dim = int((cfg.get("env") or {}).get("dim", 3))
+    if dim != 3:
+        raise ValueError(f"env.dim must be 3 (the rod is 3D only), got {dim}")
     return dim
 
 
@@ -36,18 +32,14 @@ _warned_twist_flag = False
 
 
 def env_twist(cfg) -> bool:
-    """Whether the rod carries torsion: always in 3D, never in 2D.
+    """Whether the rod carries torsion: always.
 
-    ``rod.twist`` is deprecated and ignored in 3D (a ``false`` there is
-    reported once); in 2D ``true`` is still an error.
+    ``rod.twist`` is deprecated and ignored (a ``false`` there is reported
+    once).
     """
     global _warned_twist_flag
-    dim = env_dim(cfg)
+    env_dim(cfg)
     flag = (cfg.get("rod") or {}).get("twist")
-    if dim == 2:
-        if flag:
-            raise ValueError("rod.twist: true requires env.dim: 3")
-        return False
     if flag is False and not _warned_twist_flag:
         _warned_twist_flag = True
         import warnings
@@ -59,15 +51,12 @@ def env_twist(cfg) -> bool:
 def end_control_dim(dim: int, twist=None) -> int:
     """Control DOFs for a single rod end — what the policy net outputs.
 
-    ================  ==========================================
-    2D                3   (x, y, theta)
-    3D                6   (x, y, z, theta, phi, yaw)
-    ================  ==========================================
-
-    ``theta``/``phi`` aim the tangent; ``yaw`` is the spin about it, the third
-    rotational freedom.  ``twist`` is ignored (the 3D rod always twists).
+    6: ``(x, y, z, theta, phi, yaw)``.  ``theta``/``phi`` aim the tangent;
+    ``yaw`` is the spin about it, the third rotational freedom.  ``twist`` is
+    ignored (the rod always twists).
     """
-    return 3 if dim == 2 else 6
+    assert dim == 3, f"the rod is 3D only, got dim={dim}"
+    return 6
 
 
 def control_dim(dim: int, twist=None) -> int:
@@ -189,8 +178,7 @@ def build_env(cfg, **overrides):
     dim = env_dim(cfg)
 
     material = resolve_material(cfg)
-    # Only the 3D environment has a use for the Poisson ratio (it sets GJ);
-    # the 2D one would reject the keyword.
+    # The Poisson ratio sets GJ; the environment takes it on its own.
     poisson = material.pop("poisson")
 
     kwargs = dict(
@@ -208,21 +196,15 @@ def build_env(cfg, **overrides):
 
     grasp_mode = str((cfg.get("env") or {}).get("grasp_mode", "both"))
     kwargs["grasp_mode"] = grasp_mode
-    if dim == 2:
-        from SimulatorEnv_2D import SimulatorEnv_2D as EnvCls
-        gravity = cfg.rod.get("gravity_2d")
-        if gravity is not None:
-            kwargs["gravity"] = tuple(float(g) for g in gravity)
-    else:
-        env_twist(cfg)                      # reports a stale rod.twist: false
-        from SimulatorEnv_3D import SimulatorEnv_3D as EnvCls
-        gravity = cfg.rod.get("gravity")
-        if gravity is not None:
-            kwargs["gravity"] = tuple(float(g) for g in gravity)
-        kwargs["poisson"] = poisson
-        env_cfg = cfg.get("env") or {}
-        kwargs["ph_warn_deg"] = float(env_cfg.get("ph_warn_deg", 80.0))
-        kwargs["ph_eps"] = float(env_cfg.get("ph_eps", 1.0e-6))
+    env_twist(cfg)                          # reports a stale rod.twist: false
+    from SimulatorEnv_3D import SimulatorEnv_3D as EnvCls
+    gravity = cfg.rod.get("gravity")
+    if gravity is not None:
+        kwargs["gravity"] = tuple(float(g) for g in gravity)
+    kwargs["poisson"] = poisson
+    env_cfg = cfg.get("env") or {}
+    kwargs["ph_warn_deg"] = float(env_cfg.get("ph_warn_deg", 80.0))
+    kwargs["ph_eps"] = float(env_cfg.get("ph_eps", 1.0e-6))
 
     kwargs.update(overrides)
     env = EnvCls(**kwargs)
@@ -241,37 +223,18 @@ def workspace_box(cfg, dim):
     ws = cfg.get("workspace") or {}
     if not ws.get("enabled", False):
         return None
-    sfx = "_3d" if dim == 3 else ""
-    return (np.array(ws[f"position_min{sfx}"], dtype=float),
-            np.array(ws[f"position_max{sfx}"], dtype=float))
+    return (np.array(ws["position_min_3d"], dtype=float),
+            np.array(ws["position_max_3d"], dtype=float))
 
 
 def build_pipe(cfg, env):
     """The ``pipe:`` geometry with the ``contact:`` parameters, for ``env``'s rod."""
-    from contact import LPipe2D, LPipe3D
+    from contact import LPipe3D
     p = cfg.pipe
     c = cfg.get("contact") or {}
-    if env.dim == 3:
-        # The sharp corner in space: 3-vectors for the entry position and the
-        # two directions (the same keys as in 2D, one entry longer).
-        return LPipe3D(
-            entry_position=p.entry_position,
-            entry_direction=p.entry_direction,
-            exit_direction=p.exit_direction,
-            inner_radius=p.inner_radius,
-            bend_radius=p.bend_radius,
-            first_segment_length=p.first_segment_length,
-            second_segment_length=p.second_segment_length,
-            rod_radius=env.R_outer,
-            nv=env.nv,
-            deltaL=env.deltaL,
-            k_contact=c.get("k_contact", 1.0e7),
-            smoothing=c.get("smoothing", 1.0e-4),
-            corner_smoothing=c.get("corner_smoothing", 5.0e-4),
-            samples_per_edge=c.get("samples_per_edge", 4),
-            geometry_type=p.get("geometry_type", "l_corner_3d"),
-        )
-    return LPipe2D(
+    # The sharp corner in space: 3-vectors for the entry position and the two
+    # directions.
+    return LPipe3D(
         entry_position=p.entry_position,
         entry_direction=p.entry_direction,
         exit_direction=p.exit_direction,
@@ -286,7 +249,7 @@ def build_pipe(cfg, env):
         smoothing=c.get("smoothing", 1.0e-4),
         corner_smoothing=c.get("corner_smoothing", 5.0e-4),
         samples_per_edge=c.get("samples_per_edge", 4),
-        geometry_type=p.get("geometry_type", "l_bend_2d"),
+        geometry_type=p.get("geometry_type", "l_corner_3d"),
     )
 
 
@@ -387,10 +350,7 @@ def attach_peg(env, cfg):
 
 def reset_env(env, cfg):
     """Reset the environment using the ``start:`` block of the config."""
-    if env_dim(cfg) == 2:
-        return env.reset(init_x=cfg.start.init_x,
-                         init_y=cfg.start.init_y,
-                         init_theta=cfg.start.init_theta)
+    env_dim(cfg)
     return env.reset(init_x=cfg.start.init_x,
                      init_y=cfg.start.init_y,
                      init_z=cfg.start.get("init_z", 0.0),
@@ -429,22 +389,12 @@ def settle_initial(env, cfg):
 def initial_control(cfg) -> np.ndarray:
     """The initial absolute control u0 (both ends concatenated).
 
-    Which keys are read follows ``env.dim``:
-
-    ====  ==========================================================  ========
-    2D    ``start.u_left``       / ``u_right``                        3 each
-    3D    ``start.u_left_twist`` / ``u_right_twist`` when not null,   6 each
-          else ``start.u_left_3d`` / ``u_right_3d``                   5 or 6
-    ====  ==========================================================  ========
-
-    A 5-entry 3D pose (no yaw) gets ``yaw = 0``.
+    ``start.u_left_twist`` / ``u_right_twist`` (6 entries each) when they are
+    not null, else ``start.u_left_3d`` / ``u_right_3d`` (5 or 6 entries; a
+    5-entry pose, without yaw, gets ``yaw = 0``).
     """
     dim = env_dim(cfg)
-    if dim == 2:
-        left, right = cfg.start.u_left, cfg.start.u_right
-        keys = ("start.u_left", "start.u_right")
-        sizes = (3,)
-    elif cfg.start.get("u_left_twist") is not None:
+    if cfg.start.get("u_left_twist") is not None:
         left, right = cfg.start.u_left_twist, cfg.start.u_right_twist
         keys = ("start.u_left_twist", "start.u_right_twist")
         sizes = (6,)
@@ -483,16 +433,16 @@ def initial_midpoint(env, cfg) -> np.ndarray:
 
 
 def task_target(cfg) -> np.ndarray:
-    """Point-to-point target for the mid node: ``task.target_xy`` / ``task.target_xyz``."""
+    """Point-to-point target for the mid node: ``task.target_xyz``."""
     dim = env_dim(cfg)
-    key = "target_xy" if dim == 2 else "target_xyz"
+    key = "target_xyz"
     target = np.array(cfg.task[key], dtype=float)
     if target.size != dim:
         raise ValueError(f"task.{key} must have {dim} entries, got {target.size}")
     return target
 
 
-def make_target_trajectory(N, rod_length, traj_type="circle", dim=2, up_axis=None,
+def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=None,
                            start=None, end=None, sine=None):
     """The N-step target trajectory for the mid node, shape (N, dim).
 
@@ -512,19 +462,19 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=2, up_axis=Non
     The planar curves (``circle``, ``figure8``, ``line``) are laid out in the
     *vertical* plane -- the one containing gravity -- because that is what they
     were designed for: a circle whose centre sits above the rod is a lift
-    against gravity, not a horizontal sweep.  Which plane that is depends on
-    the convention: gravity runs along -y in 2D and along -z in 3D, so the
-    curves occupy x-y in 2D and x-z in 3D.  ``up_axis`` overrides the choice
-    for a config that tilts gravity somewhere else.
+    against gravity, not a horizontal sweep.  Gravity runs along -z, so the
+    curves occupy x-z.  ``up_axis`` overrides the choice for a config that
+    tilts gravity somewhere else.
 
     Reference paths that start where the rod is -- straight lines, sine waves
     and circular arcs anchored at the mid node -- live in the named presets of
     scripts/train_tracking.py, which are the ones its RRT comparison verifies.
     """
+    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     lams = np.linspace(0, 1, N)
     targets = np.zeros((N, dim))
     # Index of the axis gravity acts along; the planar curves stand up in it.
-    up = (1 if dim == 2 else 2) if up_axis is None else int(up_axis)
+    up = 2 if up_axis is None else int(up_axis)
 
     if traj_type == "segment":
         if start is None or end is None:
