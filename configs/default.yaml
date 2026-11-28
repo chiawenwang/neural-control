@@ -26,10 +26,17 @@ env:
   # Which rod ends the robot holds.
   #   both   both ends clamped: the left at start.u_left (fixed), the right
   #          driven by the policy. The original setup.
-  #   right  2D only. Only the right end is gripped (always the same material
+  #   right  Only the right end is gripped (always the same material
   #          point, the last two nodes); the left end is free, so node 0 is a
-  #          tip that moves only through the rod's own response.
+  #          tip that moves only through the rod's own response (in 3D the
+  #          first edge's material angle is free too).
   grasp_mode: both
+  # 3D only: the gripper's yaw reference R(theta, phi) e_z degenerates at a
+  # vertical tangent (theta and yaw become the same rotation). Beyond
+  # ph_warn_deg of elevation a warning is printed, once per end and env;
+  # within ph_eps rad of vertical the pose is refused.
+  ph_warn_deg: 80.0
+  ph_eps: 1.0e-6
 
 # Material / cross-section presets for the rod.
 #
@@ -153,18 +160,13 @@ rod:
                               # original [0.0, -9.81]. [0.0, 0.0] is a rod lying
                               # on a table, gravity normal to the plane.
 
-  # 3D only: torsion. false -> the rod bends in space but cannot twist, and each
-  # gripper has 5 control DOFs (x, y, z, theta, phi). true -> each gripper gains
-  # a yaw, the spin about its own tangent, for 6 DOFs per end and a 12D control
-  # vector; the two yaws are the only angles the DOF vector carries (DOFs become
-  # 3*nv + 2), since the material frame in between is quasistatic and its twist
-  # uniform. Twisting couples back to the shape through the Bishop frame's
-  # holonomy, so yaw is a real control input rather than a dead one.
-  # See src/rodframes.py (Bergou et al. 2008, reference/).
-  #
-  # The torsional stiffness GJ = EI / (1 + poisson) comes from the material
-  # preset; validate the model itself with scripts/check_twist.py.
-  twist: false
+  # DEPRECATED, ignored: the 3D rod always carries torsion (one material angle
+  # per edge, DOFs 3*nv + (nv-1); each gripper has 6 control DOFs
+  # (x, y, z, theta, phi, yaw)). Kept only so older configs still load; a
+  # `false` here is reported once. See src/rodframes.py and energy.py
+  # (der3d_twist). GJ = EI / (1 + poisson) comes from the material preset;
+  # validate the model with scripts/check_twist.py.
+  twist: null
 
 # Elastic energy model of the rod.
 #
@@ -174,23 +176,21 @@ rod:
 # custom: true   -> use the energy registered under `type` in src/energy.py
 #                   (register your own subclass with @register_energy("name")).
 #
-# The built-in default follows env.dim: `der` in 2D, `der3d` in 3D (3D DER —
-# stretching + isotropic bending of a naturally straight, twist-free rod).
+# The built-in default follows env.dim: `der` in 2D, `der3d_twist` in 3D (3D
+# DER with torsion: stretching, bending and twisting, as in MAE 263F).
 # A custom `type` must match env.dim or loading fails with a clear error.
 energy:
   custom: false            # false -> use the built-in model for this rod, chosen
-                           # from env.dim + rod.twist:
-                           #   2D              -> der
-                           #   3D              -> der3d
-                           #   3D + rod.twist  -> der3d_twist
+                           # from env.dim:
+                           #   2D  -> der
+                           #   3D  -> der3d_twist
                            # `type` below is NOT read in this case.
   type: null               # only consulted when custom is true. null keeps the
                            # built-in default above; otherwise name a registered
                            # model:  2D: der | linear_spring
-                           #         3D: der3d | linear_spring
-                           #         3D + rod.twist: der3d_twist
-                           # A model that does not match env.dim / rod.twist is
-                           # rejected with an explicit error, not used silently.
+                           #         3D: der3d_twist (must carry torsion)
+                           # A model that does not match env.dim is rejected
+                           # with an explicit error, not used silently.
   params: {}               # extra keyword arguments forwarded to the subclass
 
 # Initial boundary configuration (both rod ends).
@@ -200,20 +200,20 @@ start:
   init_z: 0.0             # 3D only
   init_theta: 0.0
   init_phi: 0.0           # 3D only
-  init_yaw: 0.0           # 3D + twist only: initial twist angle of every edge
+  init_yaw: 0.0           # 3D only: initial material angle of every edge
                           # (a uniform angle is twist-free; only differences cost energy)
 
   # --- used when env.dim == 2 ---
   u_left: [0.0, 0.0, 0.0]     # left-end pose (x, y, theta) — held fixed throughout
   u_right: [1.0, 0.0, 0.0]    # right-end initial pose (x, y, theta), i.e. u0[3:]
 
-  # --- used when env.dim == 3 and rod.twist is false ---
+  # --- used when env.dim == 3 (5 entries: yaw = 0; 6: x, y, z, theta, phi, yaw) ---
   u_left_3d: [0.0, 0.0, 0.0, 0.0, 0.0]   # left-end pose (x, y, z, theta, phi) — held fixed
   u_right_3d: [1.0, 0.0, 0.0, 0.0, 0.0]  # right-end initial pose (x, y, z, theta, phi)
 
-  # --- used when env.dim == 3 and rod.twist is true ---
-  u_left_twist: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # (x, y, z, theta, phi, yaw) — held fixed
-  u_right_twist: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]  # (x, y, z, theta, phi, yaw)
+  # --- older 3D key: when set (not null) it takes precedence over u_*_3d ---
+  u_left_twist: null      # (x, y, z, theta, phi, yaw)
+  u_right_twist: null
 
 # Control task definition.
 # What the rod is asked to do.

@@ -135,6 +135,24 @@ def gripper_director(t):
     return _cross3(t, a / na)
 
 
+def gripper_rotation(theta, phi, yaw=0.0):
+    """The gripper's orientation ``R = Rz(theta) Ry(-phi) Rx(yaw)``, shape (3, 3).
+
+    ``R e_x`` is the end tangent (azimuth ``theta``, elevation ``phi``) and
+    ``R e_z`` the gripper's yaw director: at ``yaw = 0`` it equals
+    :func:`gripper_director` of the tangent whenever ``|phi| < pi/2``, but,
+    unlike that function of the tangent alone, it is smooth in the angles at
+    a vertical tangent too.
+    """
+    ct, st = np.cos(theta), np.sin(theta)
+    cp, sp = np.cos(phi), np.sin(phi)
+    cy, sy = np.cos(yaw), np.sin(yaw)
+    Rz = np.array([[ct, -st, 0.0], [st, ct, 0.0], [0.0, 0.0, 1.0]])
+    Ry = np.array([[cp, 0.0, -sp], [0.0, 1.0, 0.0], [sp, 0.0, cp]])
+    Rx = np.array([[1.0, 0.0, 0.0], [0.0, cy, -sy], [0.0, sy, cy]])
+    return Rz @ Ry @ Rx
+
+
 def director_spin(t):
     """``omega`` with ``d(angle of gripper_director)/d t = omega . dt``.
 

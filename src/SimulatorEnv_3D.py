@@ -8,12 +8,17 @@ training scripts can drive either one; only the dimensions change:
 =====================  ==========================  ==========================
                        SimulatorEnv_2D             SimulatorEnv_3D
 =====================  ==========================  ==========================
-DOF vector ``q``       ``2*nv``  [x0,y0,x1,y1,…]   ``3*nv``  [x0,y0,z0,…]
-control ``u``          6   [x,y,th] per end        10  [x,y,z,th,ph] per end
-boundary DOFs ``q_b``  8   (2 nodes per end)       12  (2 nodes per end)
-elastic energy         ``der``                     ``der3d``
+DOF vector ``q``       ``2*nv``  [x0,y0,x1,y1,…]   ``3*nv + ne``  [x0,y0,z0,… | θ^0…]
+control ``u``          6   [x,y,th] per end        12  [x,y,z,th,ph,yaw] per end
+boundary DOFs ``q_b``  8   (2 nodes per end)       14  (2 nodes + 1 angle per end)
+elastic energy         ``der``                     ``der3d_twist``
 obstacles              ``CircleObstacle``          ``SphereObstacle``
 =====================  ==========================  ==========================
+
+The 3D rod always carries torsion: one material angle per edge behind the
+positions, with reference frames carried in time (energy.DERElasticEnergy3DTwist,
+src/rodframes.py).  A 5-value pose per end (no yaw) is accepted and gets
+``yaw = 0``.
 
 End-effector pose
 -----------------
@@ -34,6 +39,10 @@ The two clamped nodes at each end are then::
     node_{n-2} = node_{n-1} - deltaL * d(th_r, ph_r)
     node_{n-1} = (x_r, y_r, z_r)
 
+The sixth control of each end, ``yaw``, spins the gripper about that tangent;
+it sets the end edge's material angle (see :meth:`SimulatorEnv_3D.pose_to_boundary`,
+the one place the pose is turned into boundary DOFs).
+
 Gravity
 -------
 ``gravity`` is a full 3-vector and defaults to ``(0, 0, -9.81)``: z is up, the
@@ -45,6 +54,8 @@ Setting ``gravity=(0, -9.81, 0)`` restores that correspondence exactly -- with
 it, a 3D run confined to z = 0 with ``phi = 0`` reproduces the 2D run node for
 node (to ~1e-17), which is useful for cross-checking the two simulators.
 """
+import warnings
+
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -52,6 +63,7 @@ from contact import get_contact_forces
 from continuation import quasistatic_step
 from energy import build_energy
 from newton import solve_equilibrium
+from rodframes import gripper_rotation
 
 ############################
 
@@ -83,9 +95,8 @@ def objfun_3d(q_old, u_old, dt, tol, maximum_iter,
         raise ValueError("Control node position must be provided.")
 
     q_start = q_old.copy()
-    # `control_node` is listed in exactly `free_index`'s complement order, so a
-    # single scatter handles both the twist-free layout (12 clamped position
-    # DOFs) and the twisting one (12 positions + the two end twist angles).
+    # `control_node` is listed in exactly `fixed_index`'s order (12 clamped
+    # positions + the two end edges' material angles), so one scatter does it.
     q_start[fixed_index] = control_node if boundary_rows is None else control_node[boundary_rows]
 
     cfg = dict(newton_cfg or {})
@@ -121,7 +132,7 @@ def objfun_3d(q_old, u_old, dt, tol, maximum_iter,
 class SimulatorEnv_3D:
     """
     A standardized 3D elastic-rod simulation environment:
-      - Control input: (x, y, z, theta, phi) for each end, given externally.
+      - Control input: (x, y, z, theta, phi, yaw) for each end, given externally.
       - State: internal rod node positions q, velocity u, current time ctime, etc.
       - Interface: reset(), step(control), render()
     """
@@ -141,13 +152,15 @@ class SimulatorEnv_3D:
                  max_newton_iter=1000,
                  save_history=False,
                  gravity=(0.0, 0.0, -9.81),
-                 twist=False,
+                 twist=None,
                  poisson=0.3,
                  energy_cfg=None,
                  energy=None,
                  newton_cfg=None,
                  warn_on_newton_failure=False,
-                 grasp_mode="both"):
+                 grasp_mode="both",
+                 ph_warn_deg=80.0,
+                 ph_eps=1.0e-6):
         self.nv = nv
         self.dt = dt
         self.rod_length = rod_length
@@ -159,9 +172,18 @@ class SimulatorEnv_3D:
         self.max_newton_iter = max_newton_iter
         self.save_history = save_history
         self.gravity = np.asarray(gravity, dtype=float)
-        #: Torsion on/off.  With twist the DOF vector grows by one angle per
-        #: edge and each gripper gains a yaw input (see the module docstring).
-        self.twist = bool(twist)
+        #: The 3D rod always twists; the attribute stays for code that asks.
+        #: ``twist`` is accepted for old callers, and False is ignored.
+        if twist is not None and not twist:
+            warnings.warn("SimulatorEnv_3D: twist=False is ignored, the 3D rod always "
+                          "carries torsion", stacklevel=2)
+        self.twist = True
+        #: Elevation limits of the gripper (the yaw director's chart is singular
+        #: at a vertical tangent): warn once per end beyond ph_warn_deg, refuse
+        #: within ph_eps rad of vertical.
+        self.ph_warn_deg = float(ph_warn_deg)
+        self.ph_eps = float(ph_eps)
+        self._ph_warned = [False, False]
         self.poisson = float(poisson)
         # Newton solver options (the `newton:` block of the YAML config) and
         # a running count of steps whose equilibrium solve did not converge.
@@ -187,52 +209,53 @@ class SimulatorEnv_3D:
         # inject a RodEnergy instance directly (overrides energy_cfg).
         self.energy = energy if energy is not None else build_energy(
             energy_cfg, EI=self.EI, EA=self.EA, deltaL=self.deltaL, nv=nv, dim=3,
-            twist=self.twist, poisson=self.poisson)
+            poisson=self.poisson)
 
         # Node coordinates (initially a straight rod along +x)
         self.nodes = np.zeros((nv, 3))
         self.nodes[:, 0] = np.arange(nv) * self.deltaL
 
-        # DOF layout: positions first, then (with twist) the angles the energy
-        # model carries -- the two gripper yaws, both clamped by the control
-        # (the material frame in between is quasistatic, see energy.py).
+        # DOF layout: positions first, then one material angle per edge.
         self.n_pos = 3 * nv
-        self.n_twist = int(getattr(self.energy, "n_twist", 0)) if self.twist else 0
+        self.n_twist = int(self.energy.n_twist)
         self.n_dof = self.n_pos + self.n_twist
 
-        # Mass
-        m_node = np.pi * (R_outer ** 2 - r_inner ** 2) * rod_length * rho_al / (nv - 1)
-        self.m_node = m_node
-        self.m = np.full(self.n_dof, m_node)
+        # Mass, as in MAE 263F: each edge's mass dm is split between its two
+        # nodes (so the end nodes carry dm/2), and each edge angle has the
+        # polar inertia of the tube segment, dm (R^2 + r^2) / 2.
+        dm = self.A_sec * rod_length * rho_al / (nv - 1)
+        self.m_node = dm
+        m_nodes = np.full(nv, dm)
+        m_nodes[0] = m_nodes[-1] = 0.5 * dm
+        self.m = np.zeros(self.n_dof)
+        self.m[:self.n_pos] = np.repeat(m_nodes, 3)
+        self.m[self.n_pos:] = 0.5 * dm * (R_outer ** 2 + r_inner ** 2)
         self.mMat = np.diag(self.m)
 
         # Gravity (external load vector W, per DOF); it does no work on twist.
         self.W = np.zeros(self.n_dof)
-        self.W[:self.n_pos] = np.tile(self.gravity, nv) * m_node
+        self.W[:self.n_pos] = (m_nodes[:, None] * self.gravity[None, :]).reshape(-1)
 
         # Newton iteration tolerance
         self.tol = self.energy.stiffness_scale / rod_length ** 2 * 1e-3
 
-        # Constrained DOFs: the two nodes at each end are clamped by the
-        # control, and with twist so are the two gripper yaws.  Everything the
-        # Newton solve is free to move is then a node position.
+        # Constrained DOFs: at each gripped end its two nodes and its edge's
+        # material angle, in the order of the 14 boundary DOFs
+        # [node_0, node_1, node_{n-2}, node_{n-1}, theta^0, theta^{ne-1}].
         #   both  -> both ends clamped (the original setup)
         #   right -> only the right end is gripped; the left end is free, so
         #            node 0 is a tip that moves only through the rod's response
-        #            (the pipe task). Twist-free only: a free end has no yaw.
-        # boundary_rows picks the clamped entries of the 12D control_node,
+        #            (the pipe task), and theta^0 is a free DOF.
+        # boundary_rows picks the clamped entries of the 14D control_node,
         # i.e. the rows of d(q_b)/d(u) the adjoint must use; None = all.
         self.grasp_mode = grasp_mode
+        th_l, th_r = self.n_pos, self.n_pos + self.n_twist - 1
         if grasp_mode == "both":
-            clamped = [np.arange(0, 6), np.arange(3 * nv - 6, 3 * nv)]
-            if self.twist:
-                clamped.append(np.arange(self.n_pos, self.n_pos + self.n_twist))
+            clamped = [np.arange(0, 6), np.arange(3 * nv - 6, 3 * nv), [th_l], [th_r]]
             self.boundary_rows = None
         elif grasp_mode == "right":
-            if self.twist:
-                raise ValueError("grasp_mode: right needs rod.twist: false (a free end has no yaw)")
-            clamped = [np.arange(3 * nv - 6, 3 * nv)]
-            self.boundary_rows = np.arange(6, 12)
+            clamped = [np.arange(3 * nv - 6, 3 * nv), [th_r]]
+            self.boundary_rows = np.r_[6:12, 13]
         else:
             raise ValueError(f"grasp_mode must be 'both' or 'right', got {grasp_mode!r}")
         self.fixed_index = np.concatenate(clamped)
@@ -289,56 +312,115 @@ class SimulatorEnv_3D:
 
     @property
     def control_size(self) -> int:
-        """Length of the control vector: 10 without twist, 12 with yaw."""
-        return 12 if self.twist else 10
+        """Length of the control vector: 12, ``[x, y, z, th, ph, yaw]`` per end."""
+        return 12
+
+    def _check_elevation(self, end, ph):
+        """Refuse a gripper within ``ph_eps`` of vertical; warn once per end past ``ph_warn_deg``."""
+        dist = float(np.arcsin(min(abs(np.cos(ph)), 1.0)))     # |pi/2 - |ph||, any branch
+        name = ("left", "right")[end]
+        if dist < self.ph_eps:
+            raise ValueError(
+                f"{name} gripper elevation ph = {ph:.9g} is within {self.ph_eps:g} rad of "
+                f"vertical, where the yaw reference is singular (env.ph_eps)")
+        if dist < np.pi / 2 - np.radians(self.ph_warn_deg) and not self._ph_warned[end]:
+            self._ph_warned[end] = True
+            warnings.warn(
+                f"{name} gripper elevation |ph| = {np.degrees(abs(ph)):.3f} deg exceeds "
+                f"{self.ph_warn_deg:g} deg (env.ph_warn_deg): theta and yaw approach the same "
+                f"rotation there. Warned once per end.", stacklevel=3)
+
+    def pose_to_boundary(self, control_vec, need_jac=False):
+        """The clamped boundary DOFs of an end-effector pose -- the one place it is computed.
+
+        Returns ``(nodes (12,), theta_b (2,), B)`` with ``B = d(q_b)/d(u)`` of
+        shape ``(14, 12)`` when ``need_jac``, else None; ``q_b`` is
+        ``[nodes, theta_b]``, ordered like the environment's clamped DOFs.
+
+        Convention, per end: the gripper's orientation is::
+
+            R = Rz(th) Ry(-ph) Rx(yaw)          (rodframes.gripper_rotation)
+
+        Its x axis ``t = R e_x`` is the tangent of the clamped edge -- at the
+        right end it points out of the rod -- and its z axis at ``yaw = 0``,
+        ``g = R(th, ph) e_z``, is the yaw reference: ``m1 = g`` at ``yaw = 0``
+        (``= gripper_director(t)`` for ``|ph| < pi/2``).  The clamped nodes
+        are::
+
+            node_1     = p_l + dL t_l          node_{n-2} = p_r - dL t_r
+
+        and the clamped material angle of each end edge is
+        ``energy.boundary_theta(end, t, g, yaw)``: ``yaw`` plus the angle from
+        that edge's reference director, carried in time to ``t``, to ``g``.
+        ``g`` comes from the angles, never back from ``t``.
+
+        ``B``'s angle rows are ``dtheta/dyaw = 1``, ``dtheta/dth = sin(ph)``
+        (how fast ``g`` spins about ``t`` as the gripper turns), ``dtheta/dph
+        = 0``.  They are exact at the accepted state's end tangent, where the
+        frame was last committed; away from it the carried director adds a
+        term of the order of the angle between the two tangents.
+
+        A 10-value pose (no yaw) is padded with ``yaw = 0``.
+        """
+        u = self._check_control(control_vec)
+        dL = self.deltaL
+        ends = []
+        for k, off in ((0, 0), (1, 6)):
+            p, th, ph, yaw = u[off:off + 3], u[off + 3], u[off + 4], u[off + 5]
+            if self.grasp_mode == "both" or k == 1:
+                self._check_elevation(k, ph)
+            R = gripper_rotation(th, ph)
+            ends.append((p, th, ph, yaw, R[:, 0], R[:, 2]))
+        (p_l, th_l, ph_l, yaw_l, t_l, g_l), (p_r, th_r, ph_r, yaw_r, t_r, g_r) = ends
+
+        nodes = np.concatenate([p_l, p_l + dL * t_l, p_r - dL * t_r, p_r])
+        theta_b = np.array([self.energy.boundary_theta("left", t_l, g_l, yaw_l),
+                            self.energy.boundary_theta("right", t_r, g_r, yaw_r)])
+        if not need_jac:
+            return nodes, theta_b, None
+
+        def dt(th, ph):
+            """d t / d th, d t / d ph."""
+            ct, st, cp, sp = np.cos(th), np.sin(th), np.cos(ph), np.sin(ph)
+            return np.array([-cp * st, cp * ct, 0.0]), np.array([-sp * ct, -sp * st, cp])
+
+        B = np.zeros((14, 12))
+        I3 = np.eye(3)
+        B[0:3, 0:3] = I3
+        B[3:6, 0:3] = I3
+        d_th, d_ph = dt(th_l, ph_l)
+        B[3:6, 3] = dL * d_th
+        B[3:6, 4] = dL * d_ph
+        B[6:9, 6:9] = I3
+        B[9:12, 6:9] = I3
+        d_th, d_ph = dt(th_r, ph_r)
+        B[6:9, 9] = -dL * d_th
+        B[6:9, 10] = -dL * d_ph
+        B[12, 3], B[12, 5] = np.sin(ph_l), 1.0
+        B[13, 9], B[13, 11] = np.sin(ph_r), 1.0
+        return nodes, theta_b, B
 
     def _control_node_from_pose(self, control_vec):
-        """Map the end-effector control onto the clamped boundary DOFs.
+        """The 14 boundary DOFs ``[node_0, node_1, node_{n-2}, node_{n-1}, theta^0, theta^{ne-1}]``.
 
-        Without twist (10D control)::
-
-            [x_l, y_l, z_l, th_l, ph_l,  x_r, y_r, z_r, th_r, ph_r]
-            -> [node_0, node_1, node_{n-2}, node_{n-1}]              (12)
-
-        With twist each end gains a yaw (12D control)::
-
-            [x_l, y_l, z_l, th_l, ph_l, yaw_l,  x_r, ..., yaw_r]
-            -> [node_0, node_1, node_{n-2}, node_{n-1}, yaw_l, yaw_r]       (14)
-
-        ``yaw`` is the rotation of the gripper's cross-section about the rod
-        tangent, measured from ``rodframes.gripper_director`` of that end --
-        the wrist angle, a property of the gripper and not of the rod's
-        history.  The two angle inputs ``th``/``ph`` fix where the tangent
-        *points*; yaw is the third rotational freedom, the spin about it.
-        Holding both yaws equal means applying no twist; the rod can still end
-        up twisted, because bending it changes the holonomy (see energy.py).
+        See :meth:`pose_to_boundary`, which this only concatenates.
         """
-        control_vec = np.asarray(control_vec, dtype=float)
-        k = 6 if self.twist else 5
-        p_l, th_l, ph_l = control_vec[0:3], control_vec[3], control_vec[4]
-        p_r, th_r, ph_r = control_vec[k:k + 3], control_vec[k + 3], control_vec[k + 4]
-
-        n0 = p_l
-        n1 = p_l + tangent_from_angles(th_l, ph_l) * self.deltaL
-        nm2 = p_r - tangent_from_angles(th_r, ph_r) * self.deltaL
-        nm1 = p_r
-        out = [n0, n1, nm2, nm1]
-        if self.twist:
-            out.append(np.array([control_vec[5], control_vec[11]]))
-        return np.concatenate(out)
+        nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+        return np.concatenate([nodes, theta_b])
 
     # Alias, so 2D code paths calling the 2D name keep working.
     _control_node_from_xytheta = _control_node_from_pose
 
+    def _yaw_directors(self, control_vec):
+        """``(g_l, g_r)``: the grippers' yaw references ``R(th, ph) e_z`` for a pose."""
+        u = self._check_control(control_vec)
+        return (gripper_rotation(u[3], u[4])[:, 2], gripper_rotation(u[9], u[10])[:, 2])
+
     def _rest_control(self, yaw=0.0):
         """The pose that clamps the undeformed straight rod where reset() puts it."""
         n0, n1 = self.nodes[0], self.nodes[-1]
-        left = [n0[0], n0[1], n0[2], 0.0, 0.0]
-        right = [n1[0], n1[1], n1[2], 0.0, 0.0]
-        if self.twist:
-            left.append(yaw)
-            right.append(yaw)
-        return np.array(left + right, dtype=float)
+        return np.array([n0[0], n0[1], n0[2], 0.0, 0.0, yaw,
+                         n1[0], n1[1], n1[2], 0.0, 0.0, yaw], dtype=float)
 
     def _apply_boundary(self, q, control_node):
         """A copy of ``q`` with the clamped DOFs set to ``control_node``."""
@@ -373,15 +455,14 @@ class SimulatorEnv_3D:
     def positions(self, q=None):
         """The node positions as an ``(nv, 3)`` array.
 
-        With twist the DOF vector also carries the per-edge angles, so this is
-        the safe way to get coordinates out of ``q`` (plain ``reshape(-1, 3)``
-        is only correct when twist is off).
+        The DOF vector also carries the per-edge angles, so this is the safe
+        way to get coordinates out of ``q`` (plain ``reshape(-1, 3)`` is not).
         """
         q = self.q if q is None else q
         return np.asarray(q, dtype=float)[:self.n_pos].reshape(-1, 3)
 
     def twist_angles(self, q=None):
-        """The two gripper yaws ``(yaw_l, yaw_r)``; empty without twist."""
+        """The material angle of every edge, ``(theta^0, ..., theta^{ne-1})``."""
         q = self.q if q is None else q
         return np.asarray(q, dtype=float)[self.n_pos:]
 
@@ -429,15 +510,13 @@ class SimulatorEnv_3D:
 
         self.q = np.zeros(self.n_dof)
         self.q[:self.n_pos] = self.nodes.reshape(-1)
-        if self.twist:
-            # Both grippers at the same yaw is an untwisted rod: only the
-            # difference between the two ends costs energy.
-            self.q[self.n_pos:] = init_yaw
+        # Reference frame of the straight rod, seeded with the left gripper's
+        # yaw reference; every edge at the same angle is an untwisted rod.
+        self.energy.reset_frame(self.nodes)
+        self.q[self.n_pos:] = init_yaw
 
         self.u = np.zeros_like(self.q)
         self._last_J = None
-        if hasattr(self.energy, "psi_ref"):
-            self.energy.psi_ref = None                  # principal branch until the first commit
         self.ctime = 0.0
         self.current_step = 0
         self.lamda = 0.0
@@ -454,13 +533,14 @@ class SimulatorEnv_3D:
         return self._get_observation()
 
     def _check_control(self, control):
+        """The 12D control; a 10D one (a pose without yaw per end) gets ``yaw = 0``."""
         control = np.asarray(control, dtype=float).flatten()
+        if control.shape[0] == 10:
+            control = np.insert(control, [5, 10], 0.0)
         if control.shape[0] != self.control_size:
-            layout = ("[x_l, y_l, z_l, th_l, ph_l, yaw_l, "
-                      "x_r, y_r, z_r, th_r, ph_r, yaw_r]" if self.twist else
-                      "[x_l, y_l, z_l, th_l, ph_l, x_r, y_r, z_r, th_r, ph_r]")
             raise ValueError(
-                f"control must be a {self.control_size}D vector: {layout}")
+                "control must be a 12D vector [x_l, y_l, z_l, th_l, ph_l, yaw_l, "
+                "x_r, y_r, z_r, th_r, ph_r, yaw_r] (or 10D without the yaws)")
         return control
 
     def _commit(self, control, res):
@@ -480,15 +560,18 @@ class SimulatorEnv_3D:
         # Hessian of the committed equilibrium, for newton.predictor: tangent
         # (continuation.tangent_prediction); only when it is a stable one.
         self._last_J = res["J"] if (flag > 0 and res["stable"] is not False) else None
-        if flag > 0 and hasattr(self.energy, "commit_branch"):
-            self.energy.commit_branch(res["q"])      # holonomy branch of the committed state
+        # Boundary DOFs under the frame the step was solved in, then carry the
+        # frame to the state the environment adopts (it does so even when
+        # Newton failed, and the frame has to match env.q).
+        control_node = self._control_node_from_pose(control)
+        self.energy.commit(res["q"], directors=self._yaw_directors(control))
         return {
             "converged": (flag > 0),
             "control": control,
             "J": res["J"],
             "free_index": self.free_index.copy(),
             "fixed_index": self.fixed_index.copy(),
-            "control_node": self._control_node_from_pose(control),  # clamped boundary DOFs
+            "control_node": control_node,           # clamped boundary DOFs
             "newton": ninfo,
             # continuation / stability / snap diagnostics (src/continuation.py)
             "substeps": res["substeps"],
@@ -524,7 +607,8 @@ class SimulatorEnv_3D:
     def step(self, control, use_inertia=False):
         """
         Single simulation step.
-          control: 10D vector [x_l, y_l, z_l, th_l, ph_l, x_r, y_r, z_r, th_r, ph_r]
+          control: 12D vector [x_l, y_l, z_l, th_l, ph_l, yaw_l, x_r, ..., yaw_r]
+                   (10D without the yaws is padded with yaw = 0)
         Returns:
           obs, done, info
         """
@@ -570,7 +654,7 @@ class SimulatorEnv_3D:
             "lamda": self.lamda,
             "u_prev": None if self.u_prev is None else self.u_prev.copy(),
             "last_J": None if getattr(self, "_last_J", None) is None else self._last_J.copy(),
-            "psi_ref": getattr(self.energy, "psi_ref", None),
+            "frame": self.energy.get_frame_state(),
         }
         return state
 
@@ -585,8 +669,7 @@ class SimulatorEnv_3D:
         self.u_prev = None if u_prev is None else np.asarray(u_prev, dtype=float).copy()
         J = state.get("last_J")
         self._last_J = None if J is None else np.asarray(J, dtype=float).copy()
-        if hasattr(self.energy, "psi_ref"):
-            self.energy.psi_ref = state.get("psi_ref")
+        self.energy.set_frame_state(state["frame"])
 
     def render(self, saveimg=False, show=True,
                xlim=None, ylim=None, zlim=None):

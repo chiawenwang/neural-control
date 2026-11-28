@@ -32,34 +32,47 @@ def env_dim(cfg) -> int:
     return dim
 
 
+_warned_twist_flag = False
+
+
 def env_twist(cfg) -> bool:
-    """Whether the rod carries torsion (``rod.twist``, default false)."""
-    twist = bool((cfg.get("rod") or {}).get("twist", False))
-    if twist and env_dim(cfg) != 3:
-        raise ValueError("rod.twist: true requires env.dim: 3")
-    return twist
+    """Whether the rod carries torsion: always in 3D, never in 2D.
+
+    ``rod.twist`` is deprecated and ignored in 3D (a ``false`` there is
+    reported once); in 2D ``true`` is still an error.
+    """
+    global _warned_twist_flag
+    dim = env_dim(cfg)
+    flag = (cfg.get("rod") or {}).get("twist")
+    if dim == 2:
+        if flag:
+            raise ValueError("rod.twist: true requires env.dim: 3")
+        return False
+    if flag is False and not _warned_twist_flag:
+        _warned_twist_flag = True
+        import warnings
+        warnings.warn("rod.twist: false is ignored, the 3D rod always carries torsion",
+                      stacklevel=2)
+    return True
 
 
-def end_control_dim(dim: int, twist: bool = False) -> int:
+def end_control_dim(dim: int, twist=None) -> int:
     """Control DOFs for a single rod end — what the policy net outputs.
 
     ================  ==========================================
     2D                3   (x, y, theta)
-    3D                5   (x, y, z, theta, phi)
-    3D + twist        6   (x, y, z, theta, phi, yaw)
+    3D                6   (x, y, z, theta, phi, yaw)
     ================  ==========================================
 
     ``theta``/``phi`` aim the tangent; ``yaw`` is the spin about it, the third
-    rotational freedom, and it only exists when the rod can actually twist.
+    rotational freedom.  ``twist`` is ignored (the 3D rod always twists).
     """
-    if dim == 2:
-        return 3
-    return 6 if twist else 5
+    return 3 if dim == 2 else 6
 
 
-def control_dim(dim: int, twist: bool = False) -> int:
+def control_dim(dim: int, twist=None) -> int:
     """Length of the full control vector u (both ends)."""
-    return 2 * end_control_dim(dim, twist)
+    return 2 * end_control_dim(dim)
 
 
 def node_index(dim: int, node: int) -> int:
@@ -71,7 +84,7 @@ def node_position(q, dim: int, node: int) -> np.ndarray:
     """Position of ``node`` as a ``dim``-vector.
 
     Positions occupy the front of ``q``, so this is correct with or without
-    the gripper yaws appended behind them.
+    the edge angles appended behind them.
     """
     a = dim * node
     return np.asarray(q[a:a + dim], dtype=float)
@@ -89,7 +102,7 @@ MATERIAL_FIELDS = ("R_outer", "r_inner", "E_al", "rho_al")
 #: ``J = 2I`` and ``G = E / (2(1+nu))``, so ``GJ = EI / (1 + nu)``.  It is
 #: therefore part of what the rod is *made of*, not a solver setting, and
 #: belongs next to E in a preset -- aluminium, nylon and steel genuinely differ
-#: (~0.33, ~0.40, ~0.30).  Only the 3D environment with ``rod.twist`` uses it.
+#: (~0.33, ~0.40, ~0.30).  Only the 3D environment uses it.
 MATERIAL_DEFAULTS = {"poisson": 0.3}
 
 #: Everything a material may specify: the required fields plus the optional ones.
@@ -158,7 +171,7 @@ def material_summary(cfg) -> str:
             f"r_inner={mat['r_inner']:g} m, E={mat['E_al']:.3g} Pa, "
             f"rho={mat['rho_al']:g} kg/m^3, nu={mat['poisson']:g}"
             f"  ->  EI={EI:.3g} N*m^2, EA={EA:.3g} N")
-    if env_twist(cfg):
+    if env_dim(cfg) == 3:
         line += f", GJ={EI / (1.0 + mat['poisson']):.3g} N*m^2"
     return line
 
@@ -201,14 +214,15 @@ def build_env(cfg, **overrides):
         if gravity is not None:
             kwargs["gravity"] = tuple(float(g) for g in gravity)
     else:
-        if grasp_mode == "right" and env_twist(cfg):
-            raise ValueError("env.grasp_mode: right in 3D needs rod.twist: false (a free end has no yaw)")
+        env_twist(cfg)                      # reports a stale rod.twist: false
         from SimulatorEnv_3D import SimulatorEnv_3D as EnvCls
         gravity = cfg.rod.get("gravity")
         if gravity is not None:
             kwargs["gravity"] = tuple(float(g) for g in gravity)
-        kwargs["twist"] = env_twist(cfg)
         kwargs["poisson"] = poisson
+        env_cfg = cfg.get("env") or {}
+        kwargs["ph_warn_deg"] = float(env_cfg.get("ph_warn_deg", 80.0))
+        kwargs["ph_eps"] = float(env_cfg.get("ph_eps", 1.0e-6))
 
     kwargs.update(overrides)
     env = EnvCls(**kwargs)
@@ -415,34 +429,40 @@ def settle_initial(env, cfg):
 def initial_control(cfg) -> np.ndarray:
     """The initial absolute control u0 (both ends concatenated).
 
-    Which keys are read follows ``env.dim`` and ``rod.twist``:
+    Which keys are read follows ``env.dim``:
 
-    ====================  ===========================================  =======
-    2D                    ``start.u_left``      / ``u_right``          3 each
-    3D                    ``start.u_left_3d``   / ``u_right_3d``       5 each
-    3D + twist            ``start.u_left_twist``/ ``u_right_twist``    6 each
-    ====================  ===========================================  =======
+    ====  ==========================================================  ========
+    2D    ``start.u_left``       / ``u_right``                        3 each
+    3D    ``start.u_left_twist`` / ``u_right_twist`` when not null,   6 each
+          else ``start.u_left_3d`` / ``u_right_3d``                   5 or 6
+    ====  ==========================================================  ========
+
+    A 5-entry 3D pose (no yaw) gets ``yaw = 0``.
     """
     dim = env_dim(cfg)
-    twist = env_twist(cfg)
     if dim == 2:
         left, right = cfg.start.u_left, cfg.start.u_right
         keys = ("start.u_left", "start.u_right")
-    elif twist:
+        sizes = (3,)
+    elif cfg.start.get("u_left_twist") is not None:
         left, right = cfg.start.u_left_twist, cfg.start.u_right_twist
         keys = ("start.u_left_twist", "start.u_right_twist")
+        sizes = (6,)
     else:
         left, right = cfg.start.u_left_3d, cfg.start.u_right_3d
         keys = ("start.u_left_3d", "start.u_right_3d")
+        sizes = (5, 6)
 
-    n = end_control_dim(dim, twist)
+    ends = []
     for key, vec in zip(keys, (left, right)):
-        if len(vec) != n:
+        vec = list(vec)
+        if len(vec) not in sizes:
             raise ValueError(
-                f"{key} must have {n} entries for dim={dim}"
-                f"{' with twist' if twist else ''}, got {len(vec)}")
+                f"{key} must have {' or '.join(map(str, sizes))} entries for dim={dim}, "
+                f"got {len(vec)}")
+        ends += vec + [0.0] * (end_control_dim(dim) - len(vec))
 
-    return np.array(list(left) + list(right), dtype=float)
+    return np.array(ends, dtype=float)
 
 
 def initial_midpoint(env, cfg) -> np.ndarray:

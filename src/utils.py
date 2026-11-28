@@ -197,14 +197,18 @@ def draw_workspace(ax, env, color="darkorange"):
     return artists
 
 
-def gripper_frames(env, q):
-    """``[(origin, axes), ...]`` of every gripped end, from the configuration.
+def gripper_frames(env, q, u=None):
+    """``[(origin, axes), ...]`` of every gripped end.
 
     ``axes`` is ``(dim, dim)`` with the rows x, y(, z): x is the clamped
-    edge's tangent, y the yaw director -- in 3D ``rodframes.gripper_director``
-    rotated about the tangent by that end's yaw (zero without torsion), in
-    2D the in-plane normal -- and z = x cross y.  Derived from ``q`` alone, so
-    recorded rollouts can be drawn without their commands.
+    edge's tangent, y the yaw director -- in 3D the gripper's ``R e_z`` with
+    ``R = Rz(th) Ry(-ph) Rx(yaw)`` (``rodframes.gripper_rotation``), in 2D
+    the in-plane normal -- and z = x cross y.
+
+    In 3D the gripper's orientation is set by its control, so with the 3D
+    control ``u`` (10 or 12 values) the axes come from it.  Without ``u`` they
+    are rebuilt from ``q`` with yaw = 0: the clamped angle in ``q`` is measured
+    from a reference frame carried in time, which ``q`` alone does not give.
     """
     dim = getattr(env, "dim", 2)
     pos = _positions(q, env, dim)
@@ -214,30 +218,42 @@ def gripper_frames(env, q):
         ends.append((0, pos[1] - pos[0]))
     if getattr(env, "grasp_mode", "both") in ("both", "right"):
         ends.append((nv - 1, pos[nv - 1] - pos[nv - 2]))
-    yaws = env.twist_angles(q) if getattr(env, "twist", False) else (0.0, 0.0)
+    poses = None
+    if u is not None and dim == 3:
+        u = np.asarray(u, dtype=float).reshape(-1)
+        if u.size == 10:
+            u = np.insert(u, [5, 10], 0.0)
+        poses = {0: u[3:6], nv - 1: u[9:12]}
     out = []
-    for (node, t), yaw in zip(ends, yaws if len(ends) == 2 else yaws[-1:]):
+    for node, t in ends:
         t = t / max(np.linalg.norm(t), 1e-12)
         if dim == 2:
             out.append((pos[node], np.array([t, [-t[1], t[0]]])))
             continue
+        if poses is not None:
+            from rodframes import gripper_rotation
+            R = gripper_rotation(*poses[node])
+            out.append((pos[node], np.array([R[:, 0], R[:, 2], -R[:, 1]])))
+            continue
         from rodframes import gripper_director
         try:
-            d = gripper_director(t)
+            y = gripper_director(t)            # yaw = 0
         except ValueError:                     # vertical tangent: any perpendicular
-            d = np.cross(t, [1.0, 0.0, 0.0])
-            d /= np.linalg.norm(d)
-        e = np.cross(t, d)
-        y = np.cos(yaw) * d + np.sin(yaw) * e
+            y = np.cross(t, [1.0, 0.0, 0.0])
+            y /= np.linalg.norm(y)
         out.append((pos[node], np.array([t, y, np.cross(t, y)])))
     return out
 
 
-def draw_gripper_frames(ax, env, q, length, linewidth=2.0):
-    """Draw the gripper frames of ``q`` as arrows of ``length``; returns the artists."""
+def draw_gripper_frames(ax, env, q, length, linewidth=2.0, u=None):
+    """Draw the gripper frames of ``q`` as arrows of ``length``; returns the artists.
+
+    ``u``: the control ``q`` was solved under, which sets the 3D gripper's
+    yaw (see :func:`gripper_frames`); without it the yaw is drawn as 0.
+    """
     dim = getattr(env, "dim", 2)
     artists = []
-    for origin, axes in gripper_frames(env, q):
+    for origin, axes in gripper_frames(env, q, u):
         for a, color in zip(axes, _GRIPPER_AXIS_COLORS):
             d = a * length
             if dim == 2:
@@ -268,52 +284,22 @@ _TRIAD_LABELS = ("mid edge t", "mid edge m1", "mid edge m2")
 
 
 def _material_triads(q_traj, env, idx):
-    """Material frame at the midpoint, per kept animation frame.
+    """Material frame at the midpoint, per kept animation frame -- currently ``None``.
 
-    Returns ``(anchors, triads)`` of shapes ``(n_frames, 1, 3)`` and
-    ``(n_frames, 1, 3, 3)`` -- the location and its ``(tangent, m1, m2)``
-    triad -- or ``None`` when the rod has no torsion.
-
-    The frames are a function of the recorded configuration alone (the Bishop
-    frame is rebuilt from the positions and the twist is uniform; see
-    :mod:`rodframes`), so nothing has to be replayed and nothing the training
-    scripts did not record is missing.
+    Meant to return ``(anchors, triads)`` of shapes ``(n_frames, 1, 3)`` and
+    ``(n_frames, 1, 3, 3)``: the middle edge's midpoint and its ``(tangent,
+    m1, m2)`` triad.  The material frame hangs off a reference frame carried
+    in time, which the recorded configurations alone do not determine and the
+    rollouts do not record yet, so nothing is drawn.
     """
-    if not getattr(env, "twist", False):
-        return None
-    from rodframes import material_frames, tangents
-
-    nv = env.nv
-    # Frames live on edges (Bergou et al. 2008, Sec. 4.2: "we naturally assign
-    # frames to edges, rather than to vertices"), so the triad is the middle
-    # edge's and is drawn at that edge's midpoint; a vertex carries curvature
-    # and twist, not an orientation.  Only the middle edge is shown: at the
-    # clamped ends the material frame is the gripper frame, which
-    # draw_gripper_frames shows.
-    edges = (min(max(env.mid_node, 0), nv - 2),)
-
-    anchors, triads = [], []
-    for k in idx:
-        q = q_traj[int(k)]
-        pos = env.positions(q)
-        yaw_l, yaw_r = env.twist_angles(q)
-        m1, m2 = material_frames(pos, yaw_l, yaw_r)
-        t = tangents(pos)
-        tri = np.empty((len(edges), 3, 3))
-        for j, e in enumerate(edges):
-            tri[j, 0] = t[e]
-            tri[j, 1] = m1[e]
-            tri[j, 2] = m2[e]
-        anchors.append(np.array([0.5 * (pos[e] + pos[e + 1]) for e in edges]))
-        triads.append(tri)
-    return np.asarray(anchors), np.asarray(triads)
+    return None
 
 
 def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
                         filename='neural_control_animation.gif',
                         fps=20, dpi=100, max_frames=200, title='DLO control rollout',
                         track_node=None, track_label='Midpoint', gripper_node=None,
-                        target_shape=None):
+                        target_shape=None, u_traj=None):
     """Animate the full control rollout of the rod and write it out as a GIF.
 
     Parameters
@@ -328,6 +314,8 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
     gripper_node : if given, that node's path is drawn as well (the gripper).
     target_shape : a whole target rod shape ``(nv, dim)`` (shape formation),
         drawn as a static curve; ``target_pos`` may then be None.
+    u_traj : the controls ``q_traj`` was solved under, one per entry; they set
+        the 3D grippers' yaw in the drawing (without them it is drawn as 0).
 
     Rigid geometry the environment carries (``env.pipe``, ``env.obstacles``)
     is drawn underneath, translucently, and the gripper frames (x along the
@@ -473,7 +461,9 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
             artists.extend(triad_artists)
         while frame_artists:
             frame_artists.pop().remove()
-        frame_artists.extend(draw_gripper_frames(ax, env, q_traj[int(src_idx[k])], frame_len))
+        i = int(src_idx[k])
+        frame_artists.extend(draw_gripper_frames(
+            ax, env, q_traj[i], frame_len, u=None if u_traj is None else u_traj[i]))
         artists.extend(frame_artists)
         if is_traj_target:
             j = min(src_idx[k], len(target) - 1)
@@ -654,7 +644,7 @@ _ROLE_Z = {"reference": 4.1, "achieved": 4.0, "gripper_path": 3.9}
 
 def paper_scene(path, env, *, dim=None, rod_init=None, rod_final=None, rod_snaps=(),
                 rod_labels=("Initial rod", "Final rod"), curves=(), points=(), frames_q=None,
-                extent=(), title=None, view=(22, -58), workspace="auto", margin=0.04,
+                frames_u=None, extent=(), title=None, view=(22, -58), workspace="auto", margin=0.04,
                 limits=None, height=3.0, ncol=3):
     """Single-column scene figure for the manuscript; returns the written paths.
 
@@ -672,6 +662,8 @@ def paper_scene(path, env, *, dim=None, rod_init=None, rod_final=None, rod_snaps
         style dict.  ``points`` : the same for single markers ("start",
         "goal", "gripper"); ``label=None`` keeps one out of the legend.
     frames_q : DOF vector whose gripper frames are drawn (x/y/z triads).
+    frames_u : the control ``frames_q`` was solved under (sets the 3D yaw;
+        without it the yaw is drawn as 0).
     extent : more point sets the view has to contain.
     workspace : how the gripper workspace (``env.workspace_box``) is shown --
         "fit": the view contains the whole box; "clip": the view is fitted to
@@ -752,12 +744,12 @@ def paper_scene(path, env, *, dim=None, rod_init=None, rod_final=None, rod_snaps
         if frames_q is not None and env is not None:
             L = 0.1 * env.rod_length
             before = ts.snapshot(ax)
-            draw_gripper_frames(ax, env, frames_q, L, linewidth=1.0)
+            draw_gripper_frames(ax, env, frames_q, L, linewidth=1.0, u=frames_u)
             for a in list(ax.collections) + list(ax.lines):
                 if id(a) not in before:
                     a.set_zorder(ts.Z_MARK)
             scene.append(ts.triad_handle(_GRIPPER_AXIS_COLORS[:dim]))
-            for origin, _ in gripper_frames(env, frames_q):
+            for origin, _ in gripper_frames(env, frames_q, frames_u):
                 ext.append(np.stack([origin - L, origin + L]))
         # ---- view, workspace, legend
         box = getattr(env, "workspace_box", None) if env is not None else None

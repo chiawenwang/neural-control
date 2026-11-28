@@ -753,6 +753,12 @@ class DERElasticEnergy3DTwist(RodEnergy):
     iterate), without changing the state.  :meth:`commit` makes ``q`` the new
     accepted state; it does not change the energy at ``q``.
 
+    The state also holds ``alpha_ref``, the angle at each clamped end from the
+    end edge's ``a1`` to the gripper's yaw director at the last accepted
+    state.  :meth:`boundary_theta` resolves the end angle on the 2 pi branch
+    nearest it, so the clamped angles stay continuous however far the
+    reference frame drifts against the gripper.
+
     Hessian
     -------
     :meth:`hessian` is 263F's (Panetta-corrected) matrix, which is not
@@ -788,7 +794,10 @@ class DERElasticEnergy3DTwist(RodEnergy):
 
         # Rest geometry and frame state: set by reset_frame().
         self.refLen = self.voronoiRefLen = self.kappaBar = self.twistBar = None
-        self.q_ref = self.a1_ref = self.refTwist_ref = None
+        self.q_ref = self.a1_ref = self.refTwist_ref = self.alpha_ref = None
+
+    #: ``end -> (index into alpha_ref, edge)``, filled in by reset_frame.
+    _ends = None
 
     # ---------- layout helpers ----------
 
@@ -837,6 +846,48 @@ class DERElasticEnergy3DTwist(RodEnergy):
         self.q_ref = pos
         self.a1_ref = a1
         self.refTwist_ref = np.zeros(self.nv)
+        # The rest shape has no gripper angles: its yaw directors are those of
+        # its end tangents, which the angles would give for |phi| < pi/2.
+        self._ends = {"left": (0, 0), "right": (1, self.ne - 1)}
+        self.alpha_ref = np.zeros(2)
+        self.alpha_ref = self._end_alphas(pos, a1, None)
+
+    def _end_alphas(self, pos, a1, directors):
+        """Lifted angle from ``a1`` to the yaw director at both end edges."""
+        from rodframes import gripper_director, signed_angle, tangents
+        t = tangents(pos)
+        out = np.empty(2)
+        for end, (k, edge) in self._ends.items():
+            g = gripper_director(t[edge]) if directors is None else directors[k]
+            out[k] = self._lift(k, signed_angle(a1[edge], g, t[edge]))
+        return out
+
+    def _lift(self, k, alpha):
+        """``alpha`` moved by a multiple of 2 pi to the branch nearest ``alpha_ref[k]``."""
+        ref = self.alpha_ref[k]
+        return float(alpha) + 2.0 * np.pi * round((ref - float(alpha)) / (2.0 * np.pi))
+
+    def boundary_theta(self, end, t_end, g_end, yaw):
+        """The clamped material angle of end ``end`` ("left" or "right").
+
+        ``yaw`` plus the angle from the end edge's ``a1``, carried in time to
+        the tangent ``t_end``, to the gripper's yaw director ``g_end`` (the
+        caller computes it from the gripper's angles), lifted to the branch
+        nearest the accepted state's.
+        """
+        from rodframes import parallel_transport, signed_angle
+        if self.q_ref is None:
+            raise RuntimeError("DERElasticEnergy3DTwist: call reset_frame(rest_nodes) first")
+        k, edge = self._ends[end]
+        t_ref = self.q_ref[edge + 1] - self.q_ref[edge]
+        t_ref = t_ref / np.linalg.norm(t_ref)
+        t = np.asarray(t_end, dtype=float)
+        t = t / np.linalg.norm(t)
+        # The same operations as rodframes.time_parallel, for one edge.
+        u = parallel_transport(self.a1_ref[edge], t_ref, t)
+        u = u - np.dot(u, t) * t
+        u = u / np.linalg.norm(u)
+        return float(yaw) + self._lift(k, signed_angle(u, g_end, t))
 
     def frames(self, q):
         """``(a1, a2, refTwist, m1, m2)`` at ``q``, carried from the accepted state."""
@@ -849,21 +900,32 @@ class DERElasticEnergy3DTwist(RodEnergy):
         m1, m2 = material_directors(a1, a2, theta)
         return a1, a2, ref, m1, m2
 
-    def commit(self, q):
-        """Make ``q`` the accepted state the frames are carried from."""
+    def commit(self, q, directors=None):
+        """Make ``q`` the accepted state the frames are carried from.
+
+        ``directors`` = ``(g_left, g_right)``, the grippers' yaw directors at
+        ``q``, as :meth:`boundary_theta` was given them; the environment passes
+        the ones its control's angles give.  None (no gripper angles at hand):
+        :func:`rodframes.gripper_director` of the end tangents, which is the
+        same for ``|phi| < pi/2``.
+        """
         a1, _, ref, _, _ = self.frames(q)
-        self.q_ref = self.split(q)[0].copy()
+        pos = self.split(q)[0].copy()
+        self.alpha_ref = self._end_alphas(pos, a1, directors)
+        self.q_ref = pos
         self.a1_ref = a1
         self.refTwist_ref = ref
 
     def get_frame_state(self):
         return {"q_ref": self.q_ref.copy(), "a1_ref": self.a1_ref.copy(),
-                "refTwist_ref": self.refTwist_ref.copy()}
+                "refTwist_ref": self.refTwist_ref.copy(),
+                "alpha_ref": self.alpha_ref.copy()}
 
     def set_frame_state(self, state):
         self.q_ref = np.array(state["q_ref"], dtype=float)
         self.a1_ref = np.array(state["a1_ref"], dtype=float)
         self.refTwist_ref = np.array(state["refTwist_ref"], dtype=float)
+        self.alpha_ref = np.array(state["alpha_ref"], dtype=float)
 
     # ---------- diagnostics ----------
 
@@ -946,8 +1008,7 @@ class DERElasticEnergy3DTwist(RodEnergy):
 ############################
 
 def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
-                 dim: int = 2, twist: bool = False,
-                 poisson: float = 0.3) -> RodEnergy:
+                 dim: int = 2, poisson: float = 0.3) -> RodEnergy:
     """Build the energy model selected by the ``energy:`` block of the config.
 
     ``energy_cfg`` may be None or a dict like::
@@ -958,30 +1019,28 @@ def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
                                  # null means "the built-in one"
           params: {}             # extra kwargs forwarded to the subclass
 
-    Which model is built in depends on the *rod*, not on ``type``:
+    Which model is built in depends on the dimension, not on ``type``:
 
     ====================  ===============
     2D                    ``der``
-    3D                    ``der3d``
-    3D + ``rod.twist``    ``der3d_twist``
+    3D                    ``der3d_twist``  (the 3D rod always carries torsion)
     ====================  ===============
 
     With ``custom: false`` (the default) ``type`` is never read at all, so
     leaving it ``null`` is honest: naming a model there would suggest it is in
     use when it is not.  With ``custom: true`` it selects a registered class,
     ``null`` still meaning the built-in default, and the choice is checked
-    against ``dim`` and ``twist`` so a mismatched model is rejected rather than
-    silently misused.
+    against ``dim`` -- and in 3D against torsion, which the environment's
+    frame state needs -- so a mismatched model is rejected rather than
+    silently misused.  ``der3d`` stays registered but cannot drive the 3D
+    environment.
     """
     cfg = dict(energy_cfg or {})
-    if twist:
-        if dim != 3:
-            raise ValueError("rod.twist requires env.dim: 3")
-        default_cls, default_name = DERElasticEnergy3DTwist, "der3d_twist"
-    elif dim == 2:
+    twist = dim == 3
+    if dim == 2:
         default_cls, default_name = DERElasticEnergy, "der"
     else:
-        default_cls, default_name = DERElasticEnergy3D, "der3d"
+        default_cls, default_name = DERElasticEnergy3DTwist, "der3d_twist"
 
     if not cfg.get("custom", False):
         return default_cls(EI=EI, EA=EA, deltaL=deltaL, nv=nv,
@@ -1001,8 +1060,8 @@ def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
     if bool(getattr(cls, "has_twist", False)) != bool(twist):
         want = "a twist-capable" if twist else "a twist-free"
         raise ValueError(
-            f"energy.type={type_name!r} is not {want} model, but rod.twist="
-            f"{twist}. Twist-capable: "
+            f"energy.type={type_name!r} is not {want} model, but the environment "
+            f"is {dim}D (3D always carries torsion). Twist-capable: "
             f"{sorted(k for k, v in ENERGY_REGISTRY.items() if getattr(v, 'has_twist', False))}."
         )
     cls_dim = getattr(cls, "dim", dim)
