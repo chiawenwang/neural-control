@@ -50,8 +50,7 @@ solve is deterministic, including the stability kicks.
 ## Inputs
 
 * `src/` (simulator), `configs/default.yaml` (material presets),
-  `configs/task_90deg_pipe.yaml` and `configs/example_3d_twist.yaml`
-  (provisional tiles).
+  `configs/example_3d_twist.yaml` (provisional tiles).
 * `data/rollouts/<task>/` (tiles), in the standard rollout format below.
 
 ## Outputs
@@ -113,14 +112,13 @@ Panel (b): four tiles of 0.82 x 0.82 in in one row at y = 0
 | task | today |
 |---|---|
 | `shape_formation` | provisional: 2D, two `CircleObstacle` pegs, scripted gripper path |
-| `insertion` | provisional: `configs/task_90deg_pipe.yaml`, scripted push (tilt, then feed) replayed through the pipe with contact |
 | `routing` | provisional: `configs/example_3d_twist.yaml`, scripted gripper motion with a full turn of yaw (no pegs yet) |
 | `hardware` | placeholder |
 
-The provisional tiles are scripted replays, not optimized trajectories:
-`train_pipe.py` saves no trajectory and its last logged run (60 epochs) took
-27 min without reaching the target; the last logged 200-epoch twist run of
-`train_point_to_point.py` took 78 min.
+The provisional tiles are scripted replays, not optimized trajectories.
+The insertion (pipe) tile was removed with the pipe task (2026-11-28); its
+stand-in data in `data/rollouts/insertion_provisional/` is untracked and was
+left in place, and the code is in the git tag `before-cleanup-pipe-torch`.
 
 ## Panel (a): what is computed
 
@@ -165,7 +163,7 @@ rollout.npz
   contact_mask  (M, N-1)     optional, bool: edge k (nodes k, k+1) touches an obstacle
 scene.json
   dim, units ("m"), title, source, provisional,
-  obstacles:   [{type: circle | sphere | cylinder | capsule | plane | pipe, ...}]
+  obstacles:   [{type: circle | sphere | cylinder | capsule | plane, ...}]
   fixed_end:   {position, tangent} or null
   gripper_end: "last" | "first"
   camera:      3D {elev, azim, zoom}; 2D optional {xlim, ylim}
@@ -173,7 +171,7 @@ scene.json
 
 Obstacle parameters (meters): `circle` {center, radius}; `sphere` {center,
 radius}; `cylinder` / `capsule` {p0, p1, radius}; `plane` {point, normal,
-size}; `pipe` {the `LPipe2D` parameters of `configs/*.yaml: pipe`, wall}.
+size}.
 `common/rollout_io.py` writes, reads and validates the format.
 
 ## Style

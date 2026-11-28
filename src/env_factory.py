@@ -10,7 +10,7 @@ DOFs                       3 per node, plus one material angle per edge
 control vector ``u``       12, per end (x, y, z, theta, phi, yaw)
 policy output (right end)  6
 task target                (x, y, z)
-obstacles                  SphereObstacle, PegObstacle, LPipe3D
+obstacles                  SphereObstacle, PegObstacle
 =========================  ==========================================
 """
 from __future__ import annotations
@@ -62,21 +62,6 @@ def end_control_dim(dim: int, twist=None) -> int:
 def control_dim(dim: int, twist=None) -> int:
     """Length of the full control vector u (both ends)."""
     return 2 * end_control_dim(dim)
-
-
-def node_index(dim: int, node: int) -> int:
-    """First DOF index of ``node`` in the flat DOF vector q."""
-    return dim * node
-
-
-def node_position(q, dim: int, node: int) -> np.ndarray:
-    """Position of ``node`` as a ``dim``-vector.
-
-    Positions occupy the front of ``q``, so this is correct with or without
-    the edge angles appended behind them.
-    """
-    a = dim * node
-    return np.asarray(q[a:a + dim], dtype=float)
 
 
 # --------------------------------------------------------------- materials
@@ -194,8 +179,6 @@ def build_env(cfg, **overrides):
         save_history=False,
     )
 
-    grasp_mode = str((cfg.get("env") or {}).get("grasp_mode", "both"))
-    kwargs["grasp_mode"] = grasp_mode
     env_twist(cfg)                          # reports a stale rod.twist: false
     from SimulatorEnv_3D import SimulatorEnv_3D as EnvCls
     gravity = cfg.rod.get("gravity")
@@ -208,7 +191,6 @@ def build_env(cfg, **overrides):
 
     kwargs.update(overrides)
     env = EnvCls(**kwargs)
-    attach_pipe(env, cfg)
     attach_peg(env, cfg)
     env.workspace_box = workspace_box(cfg, dim)
     return env
@@ -218,7 +200,7 @@ def workspace_box(cfg, dim):
     """``(lo, hi)`` position corners of the gripper workspace, or None when it is off.
 
     Only what the plots need (the figures and GIFs draw it); the controller
-    reads the full bounds, angles included, from ``neural_control.workspace_bounds``.
+    reads the full bounds, angles included, from :func:`workspace_bounds`.
     """
     ws = cfg.get("workspace") or {}
     if not ws.get("enabled", False):
@@ -227,67 +209,21 @@ def workspace_box(cfg, dim):
             np.array(ws["position_max_3d"], dtype=float))
 
 
-def build_pipe(cfg, env):
-    """The ``pipe:`` geometry with the ``contact:`` parameters, for ``env``'s rod."""
-    from contact import LPipe3D
-    p = cfg.pipe
-    c = cfg.get("contact") or {}
-    # The sharp corner in space: 3-vectors for the entry position and the two
-    # directions.
-    return LPipe3D(
-        entry_position=p.entry_position,
-        entry_direction=p.entry_direction,
-        exit_direction=p.exit_direction,
-        inner_radius=p.inner_radius,
-        bend_radius=p.bend_radius,
-        first_segment_length=p.first_segment_length,
-        second_segment_length=p.second_segment_length,
-        rod_radius=env.R_outer,
-        nv=env.nv,
-        deltaL=env.deltaL,
-        k_contact=c.get("k_contact", 1.0e7),
-        smoothing=c.get("smoothing", 1.0e-4),
-        corner_smoothing=c.get("corner_smoothing", 5.0e-4),
-        samples_per_edge=c.get("samples_per_edge", 4),
-        geometry_type=p.get("geometry_type", "l_corner_3d"),
-    )
+def workspace_bounds(cfg, dim, k):
+    """``(lo, hi)`` over the right gripper's ``k`` controls, or None when off.
 
-
-def attach_pipe(env, cfg):
-    """Build ``pipe:`` into ``env`` and, with ``contact.enabled``, make it act.
-
-    The pipe is kept on ``env.pipe`` either way (diagnostics, drawing); only
-    when contact is on is it added to ``env.obstacles``, which is what the
-    equilibrium solve sees.  Fails loudly on settings that would otherwise be
-    silently ignored: friction (not implemented yet), contact with nothing to
-    touch, and a starting rod that is already inside a wall.
+    Reads the ``*_3d`` keys (x, y, z, theta, phi); a control they do not list
+    (the yaw) is unbounded.
     """
-    fr = cfg.get("friction") or {}
-    if fr.get("enabled", False):
-        raise NotImplementedError(
-            "friction.enabled: true -- friction is not implemented yet (only "
-            "frictionless normal contact, Version 1). Set friction.enabled: false.")
-    pipe_on = bool((cfg.get("pipe") or {}).get("enabled", False))
-    contact_on = bool((cfg.get("contact") or {}).get("enabled", False))
-    if contact_on and not pipe_on:
-        raise ValueError("contact.enabled: true but there is no geometry to touch "
-                         "(pipe.enabled: false)")
-    if not pipe_on:
+    ws = cfg.get("workspace") or {}
+    if not ws.get("enabled", False):
         return None
-
-    pipe = build_pipe(cfg, env)
-    env.pipe = pipe
-    if contact_on:
-        env.add_obstacle(pipe)
-
-    q0 = env.nodes.reshape(-1)        # positions only; the pipe reads just those
-    pen = pipe.detect_dlo_pipe_contact(q0)["max_penetration"]
-    if pen > 0.0:
-        raise ValueError(
-            f"The initial (straight) rod penetrates the pipe wall by {pen:.3g} m. "
-            "Move pipe.entry_position / entry_direction so the inserted part of "
-            "the rod lies inside the first segment.")
-    return pipe
+    assert dim == 3, f"the rod is 3D only, got dim={dim}"
+    ang = np.array(ws["orientation_limits_3d"], dtype=float).reshape(-1, 2)
+    lo, hi = np.full(k, -np.inf), np.full(k, np.inf)
+    lo[:dim], hi[:dim] = ws["position_min_3d"], ws["position_max_3d"]
+    lo[dim:dim + len(ang)], hi[dim:dim + len(ang)] = ang[:, 0], ang[:, 1]
+    return lo, hi
 
 
 _PEG_KEYS = ("center_xz", "center_y", "radius", "half_length_y", "k_contact")
@@ -415,40 +351,13 @@ def initial_control(cfg) -> np.ndarray:
     return np.array(ends, dtype=float)
 
 
-def initial_midpoint(env, cfg) -> np.ndarray:
-    """Where the controlled node sits at the *start* of a rollout.
-
-    Not the undeformed rod's midpoint: the rod sags as soon as the first
-    equilibrium is solved, so a trajectory anchored at ``env.nodes[mid]`` would
-    already be wrong on step 0.  This takes one step with the initial control,
-    reads the midpoint, and restores the environment afterwards.
-    """
-    dim = env_dim(cfg)
-    state = env.get_state()
-    try:
-        _, _, info = env.step(initial_control(cfg))
-        return node_position(info["q"], dim, env.mid_node)
-    finally:
-        env.set_state(state)
-
-
-def task_target(cfg) -> np.ndarray:
-    """Point-to-point target for the mid node: ``task.target_xyz``."""
-    dim = env_dim(cfg)
-    key = "target_xyz"
-    target = np.array(cfg.task[key], dtype=float)
-    if target.size != dim:
-        raise ValueError(f"task.{key} must have {dim} entries, got {target.size}")
-    return target
-
-
 def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=None,
                            start=None, end=None, sine=None):
     """The N-step target trajectory for the mid node, shape (N, dim).
 
     ``segment`` is the default and the one to reach for: a straight line from
-    where the mid node actually starts (``start``, see :func:`initial_midpoint`)
-    to the point-to-point target (``end``, ``task.target_*``).  Because it
+    where the mid node actually starts (``start``: the mid node after the first
+    equilibrium, not the undeformed rod's) to a target point (``end``).  Because it
     begins at the rod's own configuration the error at step 0 is ~zero, so the
     loss measures how well the policy *follows* rather than being dominated by
     a gap the rod was never given a chance to close.  It also makes tracking
@@ -466,9 +375,8 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=Non
     curves occupy x-z.  ``up_axis`` overrides the choice for a config that
     tilts gravity somewhere else.
 
-    Reference paths that start where the rod is -- straight lines, sine waves
-    and circular arcs anchored at the mid node -- live in the named presets of
-    scripts/train_tracking.py, which are the ones its RRT comparison verifies.
+    ``sine_xz`` is the half sine of the path task's targets (see
+    src/path_tracking.py and scripts/check_targets.py).
     """
     assert dim == 3, f"the rod is 3D only, got dim={dim}"
     lams = np.linspace(0, 1, N)
@@ -479,8 +387,8 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=Non
     if traj_type == "segment":
         if start is None or end is None:
             raise ValueError(
-                "trajectory_type 'segment' needs both ends: pass start="
-                "initial_midpoint(env, cfg) and end=task_target(cfg).")
+                "trajectory_type 'segment' needs both ends: pass start= (the "
+                "mid node at the first equilibrium) and end= (the target point).")
         p0 = np.asarray(start, dtype=float).reshape(-1)
         p1 = np.asarray(end, dtype=float).reshape(-1)
         if p0.size != dim or p1.size != dim:
@@ -490,8 +398,8 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=Non
     elif traj_type == "sine_xz":
         # 3D: a sine in the vertical x-z plane from `start` (the ready position
         # of the mid node), drifting by (dx, dy) and bowing x by `bow` -- the keys of
-        # task.tracking.sine_xz.  Step k targets t = (k+1)/N, so the last step
-        # lands at t = 1, as in train_tracking.reference_path.
+        # a path target's sine_xz.  Step k targets t = (k+1)/N, so the last step
+        # lands at t = 1.
         if dim != 3 or start is None or sine is None:
             raise ValueError("trajectory_type 'sine_xz' needs dim 3, start= and sine=")
         p0 = np.asarray(start, dtype=float).reshape(-1)
@@ -524,24 +432,3 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=Non
         raise ValueError(f"Unknown traj_type: {traj_type}")
 
     return targets
-
-
-# ------------------------------------------------------------------- losses
-
-def node_tracking_loss(q, dim, node, target):
-    """Squared distance from ``node`` to ``target``. Returns (loss, position)."""
-    p = node_position(q, dim, node)
-    d = p - np.asarray(target, dtype=float)
-    return float(d @ d), p
-
-
-def dloss_dq_free_node(q, free_index, dim, node, target):
-    """dL/dq_free for ``L = |p_node - target|^2``, scattered onto the free DOFs."""
-    p = node_position(q, dim, node)
-    a_free = np.zeros(len(free_index), dtype=float)
-    for c in range(dim):
-        idx = dim * node + c
-        pos = np.where(free_index == idx)[0]
-        if len(pos) == 1:
-            a_free[pos[0]] = 2.0 * (p[c] - target[c])
-    return a_free

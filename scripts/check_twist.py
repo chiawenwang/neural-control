@@ -448,8 +448,10 @@ m_exact = 1200 * np.pi * 0.003 ** 2 * 1.0
 report("sum of node masses vs rho A L", abs(m_total - m_exact) / m_exact, 1e-14)
 
 # ------------------------------------------------------------------ 2g
-print("\n2g. old 5-value-pose config (task_90deg_pipe_3d_deep: grasp right, rod.twist: false)")
-cfg = load_config(_ROOT / "configs" / "task_90deg_pipe_3d_deep.yaml")
+print("\n2g. old 5-value-pose config (default.yaml's u_*_3d, rod.twist: false set in memory)")
+cfg = load_config()
+cfg["rod"]["nv"] = 21
+cfg["rod"]["twist"] = False
 with warnings.catch_warnings(record=True) as w:
     warnings.simplefilter("always")
     env = build_env(cfg)
@@ -458,16 +460,17 @@ u0 = initial_control(cfg)
 print(f"       u0 = {u0.tolist()}  ({len(cfg.start.u_right_3d)} values per end in the config);"
       f" n_dof = {env.n_dof}; fixed = {env.fixed_index.tolist()}")
 print(f"       warnings: {[str(x.message) for x in w]}")
-th0_free = env.n_pos in env.free_index
+both = env.n_pos in env.fixed_index and env.n_dof - 1 in env.fixed_index
 ok = True
 for k in range(1, 4):
     u10 = np.r_[u0[0:5], u0[6:11]]                 # the old 10D layout
     u10[5] -= 0.01 * k
     _, _, info = env.step(u10)
     ok &= bool(info["converged"])
-report("builds; theta^0 free, theta^(ne-1) clamped", 0.0 if th0_free else 1.0, 0.5)
+report("u0 padded with yaw = 0 (12 values)", 0.0 if u0.size == 12 and u0[5] == u0[11] == 0 else 1.0, 0.5)
+report("builds; theta^0 and theta^(ne-1) clamped", 0.0 if both else 1.0, 0.5)
+report("rod.twist: false reported once", abs(sum("rod.twist" in str(x.message) for x in w) - 1), 0.5)
 report("three 10D steps converge", 0.0 if ok else 1.0, 0.5)
-print(f"       theta^0 after 3 steps = {env.q[env.n_pos]:+.3e}, tip node 0 = {env.positions()[0].round(4)}")
 
 
 # ============================================ 3. frame state in the stepping

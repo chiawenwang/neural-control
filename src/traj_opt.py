@@ -81,15 +81,14 @@ class DirectRates:
 class NetRates:
     """The network of the paper, ``lambda -> rate``: 1-hidden-hidden-k, tanh, float64.
 
-    Written in NumPy (forward pass and its vector-Jacobian product by hand),
-    so the pipeline needs no PyTorch.  Layout and initialization are those of
-    ``torch.nn.Sequential(Linear(1,h), Tanh(), Linear(h,h), Tanh(), Linear(h,k))``:
-    ``xi = [W1 (h,1), b1, W2 (h,h), b2, W3 (k,h), b3]`` row-major, as
-    ``parameters_to_vector`` orders them, and every weight and bias of a layer
-    with ``fan_in`` inputs drawn from U(-1/sqrt(fan_in), 1/sqrt(fan_in))
-    (PyTorch's default), here from ``numpy.random.default_rng(seed)``.  The
-    input of the rate of step k (k = 0..M-1) is ``lambda = k / M``, as in
-    neural_control.rollout.
+    Written in NumPy (forward pass and its vector-Jacobian product by hand).
+    Three dense layers ``1 -> h -> h -> k`` with tanh after the first two;
+    ``xi = [W1 (h,1), b1, W2 (h,h), b2, W3 (k,h), b3]``, each weight matrix
+    row-major (output index first), and every weight and bias of a layer with
+    ``fan_in`` inputs drawn from U(-1/sqrt(fan_in), 1/sqrt(fan_in)) by
+    ``numpy.random.default_rng(seed)``.  The input of the rate of step k
+    (k = 0..M-1) is ``lambda = k / M``: the rate is integrated into the
+    command before the step is solved (:func:`commands`).
     """
 
     kind = "net"
@@ -143,7 +142,7 @@ class NetRates:
     def from_rates(self, R, maxiter=20000):
         """Fit the network so that its *integrated* command reproduces ``R``'s.
 
-        As neural_control.fit_policy: the loss is on the pose offsets
+        The loss is on the pose offsets
         ``dlam * cumsum(rates)``, not on the rates, so that errors do not pile
         up along the path; scaled per control so that metres and radians
         weigh alike.  L-BFGS-B (scipy) from this network's initial weights.
@@ -486,7 +485,7 @@ class Evaluator:
         g_seq = multistep_adjoint_gradient(
             U, res["J_list"], self.env.free_index, self.env.fixed_index, self.env.deltaL, a,
             jac_reg=self.jac_reg, dim=3, twist=getattr(self.env, "twist", False),
-            boundary_rows=getattr(self.env, "boundary_rows", None), grad_method=self.grad_method)
+            grad_method=self.grad_method)
         g_seq = g_seq[:, self.k_end:]
         if self.grad_method == "state":           # dL/dr_j = dlam * sum_{k>=j} p_k
             G = self.dlam * np.cumsum(g_seq[::-1], axis=0)[::-1]

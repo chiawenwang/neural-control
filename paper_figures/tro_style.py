@@ -11,7 +11,7 @@ Implements the project rules in ``TRO_figure_style.md``:
 and adds what 3D scenes (rod, paths, obstacles, workspace) need on top of it:
 white panes, a faint grid, an equal-scale box fitted to the data instead of a
 cube around everything, clipped workspace edges and a quiet restyle of the
-obstacle surfaces that ``utils.draw_obstacles`` / ``pipe.draw`` produce.
+obstacle surfaces that ``utils.draw_obstacles`` produces.
 
 Usage::
 
@@ -62,7 +62,7 @@ BLUE, VERMILION, GREEN, PURPLE = "#0072B2", "#D55E00", "#009E73", "#CC79A7"
 ORANGE, SKY, YELLOW = "#E69F00", "#56B4E9", "#F0E442"
 BLACK, GRAY, MID_GRAY, LIGHT_GRAY = "#000000", "#555555", "#8C8C8C", "#BDBDBD"
 SHADE = "#DCE8F5"                  # light region shade (e.g. penetration d < 0)
-OBSTACLE = "#9FB6CD"               # base tone of obstacle / pipe surfaces
+OBSTACLE = "#9FB6CD"               # base tone of obstacle surfaces
 PANE_EDGE, GRID_3D = "#B5B5B5", "#E3E3E3"
 
 SERIF = ["Times New Roman", "Times", "Liberation Serif", "Nimbus Roman",
@@ -437,7 +437,7 @@ def workspace_mode(mode, lo, hi, extent, ratio=1.6):
 def data_extent(ax):
     """(lo, hi) of what has been drawn on ``ax`` so far (data limits), or (None, None).
 
-    Call right after drawing a piece of scene geometry (e.g. ``pipe.draw``) to
+    Call right after drawing a piece of scene geometry (e.g. a peg surface) to
     get its extent without knowing how it was drawn.
     """
     if getattr(ax, "name", "") == "3d":
@@ -496,8 +496,8 @@ def restyle_scene(ax, before, color=OBSTACLE, alpha=0.55, line_color=GRAY,
                   line_width=0.5, zorder=Z_SCENE, rasterize=False):
     """Quiet, uniform look for what was drawn since ``before = snapshot(ax)``.
 
-    Meant for geometry from project code (``utils.draw_obstacles``,
-    ``env.pipe.draw``): surfaces get one muted tone (their own shading is
+    Meant for geometry from project code (``utils.draw_obstacles``):
+    surfaces get one muted tone (their own shading is
     kept), no facet edges (no seams in the PDF) and ``alpha``; lines get
     ``line_color``.  Their own legend labels are removed -- add one
     ``scene_handle`` instead.  Returns the number of restyled artists.
@@ -695,7 +695,7 @@ def declutter_3d(fig, step=1.5, max_pad=40.0):
 
     matplotlib offsets 3D labels in proportion to the box depth along the
     other axes while text keeps its size, so in a long, flat box (planar
-    motion, a pipe scene) a label lands on its tick labels whatever the
+    motion) a label lands on its tick labels whatever the
     padding.  This measures instead: while an axis label overlaps any tick
     label it gets ``step`` pt more padding.  Returns the number of changes.
     """

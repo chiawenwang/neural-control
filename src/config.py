@@ -4,7 +4,7 @@ Usage
 -----
     from config import load_config
     cfg = load_config(args.config)   # args.config may be None
-    cfg.rod.nv, cfg.task.target_xyz, cfg.rhc.enabled, ...
+    cfg.rod.nv, cfg.task.target_xyz, cfg.train.epochs, ...
 
 A custom config file only needs to specify the fields it wants to override;
 it is deep-merged on top of configs/default.yaml.
@@ -107,10 +107,8 @@ def check_values(cfg) -> None:
     and ``--optimizer`` flags are checked by argparse's ``choices``.)
     """
     from implicit_grad_tools import GRAD_METHODS
-    # neural_control.OPTIMIZERS (adam, linesearch: the task scripts built on
-    # neural_control) and traj_opt.OPTIMIZERS (adam, lbfgs: train_shape.py),
-    # listed here so that loading a config does not import torch.
-    OPTIMIZERS = ("adam", "linesearch", "lbfgs", "none")
+    # the optimizers of src/traj_opt.py (and "none": evaluate only)
+    OPTIMIZERS = ("adam", "lbfgs", "none")
     train = cfg.get("train") or {}
     value = train.get("grad_method")
     if value not in GRAD_METHODS:

@@ -15,14 +15,8 @@
 # The 2D simulator was removed; it is in the git tag before-remove-2d.
 env:
   dim: 3                   # must be 3
-  # Which rod ends the robot holds.
-  #   both   both ends clamped: the left at start.u_left_3d (fixed), the right
-  #          driven by the policy. The original setup.
-  #   right  Only the right end is gripped (always the same material
-  #          point, the last two nodes); the left end is free, so node 0 is a
-  #          tip that moves only through the rod's own response (in 3D the
-  #          first edge's material angle is free too).
-  grasp_mode: both
+  # Both rod ends are clamped: the left at start.u_left_3d (fixed), the right
+  # driven by the controller.
   # 3D only: the gripper's yaw reference R(theta, phi) e_z degenerates at a
   # vertical tangent (theta and yaw become the same rotation). Beyond
   # ph_warn_deg of elevation a warning is printed, once per end and env;
@@ -116,7 +110,7 @@ materials:
   # Springy plastic rod (polypropylene-like, E ~ 1.5 GPa), 4 mm solid.
   # EI = 1.88e-2 N*m^2 -- ~7x softer than soft_strip, so a 1 m rod bends
   # visibly under the gripper and in contact, but still springs back and
-  # carries a push. Used by configs/task_90deg_pipe.yaml.
+  # carries a push.
   pp_rod:
     R_outer: 0.002
     r_inner: 0.0
@@ -195,69 +189,14 @@ start:
 # What the rod is asked to do.
 #
 # WHICH TASK RUNS IS DECIDED BY THE SCRIPT YOU RUN, not by anything in here.
-# All three are the same adjoint neural control (src/neural_control.py):
-#   scripts/train_point_to_point.py  the mid node reaches a target
-#   scripts/train_tracking.py        the mid node follows a path
-#   scripts/train_pipe.py            a free tip is pushed through a pipe
-#
-# `target_*` is shared: point-to-point drives the mid node there, and the
-# default tracking path (`segment`) ends there. Keys that only one task reads
-# are nested under it, so it is clear at a glance what applies.
+# Both run on the trajectory optimizer (src/traj_opt.py):
+#   scripts/train_shape.py   shape formation, terminal objective (task S)
+#   scripts/train_path.py    path tracking, trajectory objective (task P)
+# (scripts/train_point_to_point.py waits to be ported to traj_opt.)
+# Keys that only one task reads are nested under it, so it is clear at a
+# glance what applies.
 task:
-  target_xyz: [0.35, 0.1, 0.1]   # target position for the mid node
-  # Read only by scripts/train_tracking.py; inert for the other tasks.
-  tracking:
-    # Which path the mid node should follow.
-    #   segment     a straight line from where the mid node actually starts to
-    #               target_* above. Starts with ~zero error, so the loss
-    #               measures following rather than a gap the rod was never
-    #               given a chance to close -- and sharing its endpoint with
-    #               point-to-point makes the two directly comparable.
-    #   circle | figure8 | line   fixed curves in the vertical x-z plane.
-    #               They sit where they are defined regardless
-    #               of the rod, so the run starts by travelling to reach step 0.
-    # Lines, sine waves and arcs that start at the mid node are named presets
-    # in scripts/train_tracking.py (--path), which is also what its RRT
-    # comparison verifies for feasibility.
-    trajectory_type: segment
-    weight: 1.0                # per-step loss weight
-    # Parameters of trajectory_type: sine_xz (3D, scripts/train_tracking.py; see
-    # configs/task_tracking_peg_3d.yaml). A sine in the vertical x-z plane that starts at the mid node's ready
-    # position m0 and drifts by (dx, dy) over the horizon:
-    #   x(t) = m0_x + dx * t
-    #   y(t) = m0_y + dy * t                      (t = k/N in [0, 1])
-    # (then x is bowed by `bow`, see below)
-    #   z(t) = m0_z + amp * sin(2 pi * periods * t)   (periods 0.5, amp < 0: one shallow dip)
-    sine_xz:
-      amp: 0.05                # [m] z amplitude
-      periods: 1.5             # full sine periods over the horizon
-      dx: -0.02                # [m] x drift over the horizon
-      dy: 0.04                 # [m] y drift over the horizon
-      bow: 0.0                 # x additionally follows the bowed rod's surface,
-                               # x -= bow * ((y^2 + z^2) - (m0_y^2 + m0_z^2));
-                               # ~1.43 for the 1 m soft_strip. 0 -> off
-  # Read only by scripts/train_pipe.py: drive the free tip (grasp_mode:
-  # right) through `pipe` to target_xyz.
-  pipe:
-    tip_node: 0                # the free end
-    success_tolerance: 0.01    # [m] final |tip - target_xyz|
-    max_penetration: 5.0e-4    # [m] deepest allowed wall penetration, any step
-    contact_margin: 2.5e-4     # [m] penetration the contact loss tolerates
-    workspace_tolerance: 1.0e-4   # [m]/[rad] allowed workspace violation
-    require_bend_crossing: true   # success needs the tip to pass the bend
-    require_workspace_feasibility: true   # refuse to train when the workspace
-                                          # cannot feed enough rod
-    # L = goal*|p_tip,T - target|^2 + path*mean_k (s_tip,k - s_ref,k)^2
-    #   + contact*sum_k L_contact,k + control*mean_k |u_dot_k|^2
-    #   + workspace*mean_k |violation_k|^2
-    # s is arc length along the pipe centerline; s_ref runs linearly from
-    # where the tip starts to the target.
-    weights:
-      goal: 1.0
-      path: 0.1
-      contact: 1.0e+4
-      control: 1.0e-4
-      workspace: 100.0
+  target_xyz: [0.35, 0.1, 0.1]   # point target for the mid node (scripts/check_targets.py --mode p2p)
   # Read only by scripts/train_shape.py: the shape targets of this scene, each
   # the end shape of the straight gripper move u0 -> u0 + du (right end only,
   # (x, y, z, theta, phi[, yaw]) increments), rolled out with the full physics:
@@ -315,30 +254,9 @@ task:
     turns: 1.0
     handedness: right          # right | left
 
-# Rigid 90-degree corner pipe (src/contact.py: LPipe3D).
-#
-# Two cylindrical bores cut into a solid block: everything past the entry face
-# is wall except the bores, and in front of the face is free space for the
-# gripper and the not yet inserted rod. Bore A runs first_segment_length along
-# entry_direction to the far wall of bore C; bore C runs second_segment_length
-# along exit_direction and is closed at the end (a sharp corner only).
-# The geometry is built once, at environment construction. With
-# `contact.enabled: false` the pipe is still built -- for the penetration
-# diagnostics and the drawing -- but exerts no force on the rod.
-pipe:
-  enabled: false
-  geometry_type: l_corner_3d     # the only geometry: two bores meeting square
-  entry_position: [0.45, 0.0, 0.0]    # center of the opening in the entry face [m]
-  entry_direction: [-1.0, 0.0, 0.0]   # into the pipe, along the first segment
-  exit_direction: [0.0, 0.0, -1.0]    # along the second segment; must be perpendicular
-  inner_radius: 0.015            # radius of the bores [m]; > rod radius
-  bend_radius: 0.15              # not used by the sharp corner (kept for the old key)
-  first_segment_length: 0.6      # entry face -> start of the bend [m]
-  second_segment_length: 0.3     # end of the bend -> closed far end [m]
-
 # Rigid peg: a cylinder whose axis is parallel to y, i.e. perpendicular to the
 # vertical x-z plane (contact.PegObstacle, built by env_factory.attach_peg; see
-# configs/task_tracking_peg_3d.yaml). Seen in the x-z plane it is a circle of
+# configs/task_shape_pegs_3d.yaml). Seen in the x-z plane it is a circle of
 # `radius` at `center_xz`; along y it spans center_y +- half_length_y. 3D only.
 # Contact is node-based like the sphere obstacle, so keep radius above the node
 # spacing (rod_length / (nv - 1)) or the rod can slip between two nodes.
@@ -359,47 +277,9 @@ peg:
                                # k_contact default to the values above. See
                                # configs/task_shape_pegs_3d.yaml (two pegs).
 
-# Normal contact between the rod and rigid geometry (currently: `pipe`).
-#   E_c = k_contact/2 * sum_i w_i * [smoothing * softplus(-g_i/smoothing)]^2
-# over samples_per_edge points per edge, g_i the signed clearance. Its force
-# and exact Jacobian enter the Newton residual, so contact shapes the solved
-# state and, through the same Jacobian, the adjoint gradient.
-contact:
-  enabled: false
-  k_contact: 1.0e+7          # [N/m^2] line load per unit penetration. Raise it if
-                             # the reported max penetration is too deep; it only
-                             # makes the wall stiffer (more rigid), never softer.
-  smoothing: 1.0e-4          # [m] softplus width eps: the energy is ~0 once the
-                             # clearance exceeds a few eps
-  corner_smoothing: 5.0e-4   # [m] width of the C2 rounding at the two entry lips;
-                             # overestimates the clearance there by <= 3/16 of it
-  samples_per_edge: 4        # contact points per edge (node included), so an
-                             # edge cannot cut through a wall between two nodes
-
-# Friction along the walls. Reserved -- nothing is implemented yet, and
-# `enabled: true` raises rather than silently running frictionless.
-#   Version 2 (planned): smooth dynamic (Coulomb) friction on the incremental
-#     slip, regularized by velocity_regularization.
-#   Version 3 (planned): static friction / stick-slip with contact history.
-#     A smooth dynamic model cannot stand in for this: the path dependence of
-#     "same final gripper pose, different path, different shape" needs a
-#     stick state carried between steps.
-friction:
-  enabled: false
-  model: none                # none | dynamic (v2) | static (v3)
-  mu_static: 0.0
-  mu_dynamic: 0.0
-  velocity_regularization: 1.0e-3   # [m/s]
-
 # Gripper workspace: the *_3d keys, limits on the right end's x, y, z and
-# tangent angles theta, phi.
-# scripts/train_pipe.py projects every gripper command onto it before it is
-# executed (the robot cannot leave it), penalizes what the policy asks for
-# beyond it, and checks the executed trajectory against
-# task.pipe.workspace_tolerance at the end. Also used before training to check that the feed it allows along
-# the entry direction is enough to reach the target at all.
-# All three task scripts read it: the gripper command is projected onto the
-# workspace before it is executed and the unprojected command is penalized,
+# tangent angles theta, phi. The task scripts check the commands against it
+# (train.workspace: reject makes a command outside it an infeasible trial),
 # and where an RRT plans first it grows its tree inside the same box.
 # On by default: experiments run in this bounded workspace unless a config
 # turns it off (configs/no_workspace.yaml).
@@ -408,17 +288,6 @@ workspace:
   position_min_3d: [0.2, -0.4, -0.4]  # [m] x, y, z
   position_max_3d: [1.0, 0.4, 0.4]    # [m]; the start pose (1, 0, 0) is inside
   orientation_limits_3d: [[-1.5708, 1.5708], [-1.0472, 1.0472]]  # [rad] theta (+-90 deg), phi (+-60 deg)
-
-# Receding-horizon control (RHC). When disabled, the whole horizon is
-# optimized as a single continuation segment (lambda in [0,1] over all N
-# steps) — this is Task 1 "point-to-point"/"tracking" without segmentation.
-# When enabled, the horizon is split into `num_segments` shorter chunks,
-# each solved to completion and warm-started from the previous segment's
-# end state, matching the paper's receding-horizon continuation control.
-rhc:
-  enabled: false
-  num_segments: 5
-  reinit_policy_each_segment: true   # fresh policy weights + optimizer per segment (as in the original submission)
 
 # Greedy shape control (src/greedy_control.py; scripts/greedy_helix.py), no
 # policy: each step moves the right gripper along a Levenberg-Marquardt step
@@ -535,16 +404,14 @@ newton:
 
 # Optimization / training.
 train:
-  epochs: 200                #200 is default. non-RHC mode: number of full-horizon training epochs
-  iterations_per_segment: 200  # RHC mode: gradient steps per segment
-  lr: 0.001
+  epochs: 200                # optimizer iterations (updates) per run
+  lr: 0.001                  # Adam's rate when train.adam.lr is not set
   hidden: 64
   seed: 42
-  device: auto                 # auto | cpu | cuda | mps
   jac_reg: 0.0                  # shift of J_ff in the adjoint; 0 = the exact gradient (the paper's)
   # How the multi-step adjoint turns the per-step losses into the policy's
-  # gradient (src/implicit_grad_tools.py: multistep_adjoint_gradient). All
-  # three task scripts read it; their --grad-method flag overrides it.
+  # gradient (src/implicit_grad_tools.py: multistep_adjoint_gradient). The
+  # task scripts read it; their --grad-method flag overrides it.
   #   state  exact: each step's loss is projected by that step's own
   #          sensitivity S_k and attached to the executed command u_k (on one
   #          equilibrium branch the state depends only on the current boundary)
@@ -553,31 +420,11 @@ train:
   #          and attached to the rate r_j; exact only while S stays constant
   #          along the path, and finer steps do not remove the error
   grad_method: state
-  # Which update the training loop makes from that gradient. All task scripts
-  # read it; their --optimizer flag overrides it, and the choice is written to
-  # the run log and summary.
-  #   adam        the original loop: Adam at the fixed lr with gradient-norm
-  #               clipping, every step accepted
-  #   linesearch  Algorithm 1 of the paper: the descent direction is Adam's
-  #               preconditioned step (the moment estimates are updated once
-  #               per round with the current gradient; d = -g if that is not a
-  #               descent direction), and the step length is found by
-  #               backtracking from tau = 1 on full rollouts: a trial is
-  #               accepted only if it satisfies the Armijo condition
-  #               L(xi + tau d) <= L(xi) + c tau g.d AND the task's rule -- any
-  #               Newton failure, unstable state or command outside the
-  #               workspace rejects it (no straight-through projection in this
-  #               mode); a snap-through is admitted for a terminal objective
-  #               (point-to-point, shape) and rejected for a trajectory one
-  #               (tracking, pipe). The accepted trial's rollout is reused for
-  #               the next gradient; training stops when tau < tau_min.
+  # Which update the trajectory optimizer (src/traj_opt.py) makes from that
+  # gradient: adam (fixed rate, every update taken) or lbfgs (strong-Wolfe
+  # line search on full rollouts), the protocol of the RSS paper. The task
+  # scripts' --optimizer flag overrides it.
   optimizer: adam
-  linesearch:
-    c: 1.0e-4                 # Armijo constant
-    tau_min: 1.0e-4           # smallest step fraction tried before giving up
-  # --- scripts/train_shape.py only (src/traj_opt.py); its optimizers are
-  # adam (fixed rate, every update taken) and lbfgs (strong-Wolfe line search
-  # on full rollouts), the protocol of the RSS paper.
   param: net                  # net (the policy network, float64) | rates (direct rates)
   init: designed              # designed (task.shape_init) | random
   stop_rms: 1.0e-4            # [m] stop once an admissible rollout is this close
@@ -602,14 +449,14 @@ output:
 
   # Per-run training log. Each run writes a self-contained directory under
   # experiments/<experiment_name>/runs/<timestamp>-<job>/ holding the resolved
-  # config, the environment/git/device metadata, one JSON record per epoch or
+  # config, the environment/git metadata, one JSON record per epoch or
   # segment (flushed as it goes, so a killed run keeps what it had), and a
   # final summary that also records how the run ended. Read one back with
   # src/runlog.py's load_run().
   run_log: true
 
   # Animation of the final (committed) control rollout, written into the run's
-  # own directory next to its figures, as neural_control_animation.gif.
+  # own directory next to its figures (the scripts name it after the run).
   # It shows the rod frame by frame over the whole horizon, plus the midpoint,
   # its path so far, and the target. Rendering costs a few seconds per run;
   # set it to false for sweeps.

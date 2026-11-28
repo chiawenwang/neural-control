@@ -13,15 +13,14 @@ from SimulatorEnv_3D import boundary_jacobian
 
 
 def implicit_final_control_grad(J, free_index, fixed_index, a_free, control_6d, deltaL,
-                                 dim=3, twist=False, boundary_rows=None):
+                                 dim=3, twist=False):
     """Single-step implicit gradient ``dL/du`` (12,) of a loss on the final
     equilibrium: :func:`step_pull` with no regularization.  ``dim`` and
     ``twist`` are accepted for old callers and ignored (3D, always twisting)."""
-    return step_pull(J, free_index, fixed_index, a_free, control_6d, deltaL,
-                     boundary_rows=boundary_rows)
+    return step_pull(J, free_index, fixed_index, a_free, control_6d, deltaL)
 
 
-def step_pull(J, free_index, fixed_index, a_k, u_k, deltaL, boundary_rows=None, jac_reg=0.0):
+def step_pull(J, free_index, fixed_index, a_k, u_k, deltaL, jac_reg=0.0):
     """``pi_k = B(u_k)^T S_k^T a_k``, shape (12,): step k's loss source pulled onto its pose.
 
     ``J`` is step k's symmetric equilibrium Hessian (what the stepping
@@ -29,12 +28,12 @@ def step_pull(J, free_index, fixed_index, a_k, u_k, deltaL, boundary_rows=None, 
     the clamped ones, ``a_k`` a vector over the free DOFs (``dL/dq_free`` for
     the state method, the accumulated future sources for the frozen tangent),
     ``u_k`` the 12D pose the step was solved under, and ``B`` the boundary map
-    :func:`SimulatorEnv_3D.boundary_jacobian` (``deltaL`` and the environment's
-    ``boundary_rows`` select it).  One adjoint solve with ``J_ff``
+    :func:`SimulatorEnv_3D.boundary_jacobian` (``deltaL`` selects it).  One
+    adjoint solve with ``J_ff``
     (:func:`adjoint_pull`), no ``S`` formed.  Pure NumPy.
     """
     g_qb = adjoint_pull(J, free_index, fixed_index, a_k, jac_reg)
-    return boundary_jacobian(u_k, deltaL, boundary_rows).T @ g_qb
+    return boundary_jacobian(u_k, deltaL).T @ g_qb
 
 
 def local_dxf_dxb(J, free_index, fixed_index, jac_reg=0.0):
@@ -68,7 +67,7 @@ GRAD_METHODS = ("state", "proxy")
 
 def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
                                 a_free_per_step, jac_reg=0.0, dim=3, twist=False,
-                                boundary_rows=None, *, grad_method):
+                                *, grad_method):
     """
     Per-step adjoint vectors of a T-step quasi-static rollout, for either
     gradient method (``train.grad_method``).
@@ -80,7 +79,7 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
 
     Notation, for the steps k = 0..T-1:
       - r_k   the rate the policy outputs; the executed command is
-              u_k = u_{k-1} + dlam * r_k (integrated in torch's graph)
+              u_k = u_{k-1} + dlam * r_k (traj_opt.commands)
       - B_k   d(q_b)/d(u) at u_k (``SimulatorEnv_3D.boundary_jacobian``,
               computed from u_k when needed, never stored)
       - S_k   dq_free/dq_b = -J_ff^{-1} J_fb at step k's equilibrium,
@@ -144,9 +143,6 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
     dim, twist :
         Accepted for old callers and ignored: the rod is 3D and always
         twisting, so the pose is 12D and the boundary has 14 DOFs.
-    boundary_rows : np.ndarray or None
-        Rows of d(q_b)/d(u) that correspond to ``fixed_index`` (the
-        environment's ``boundary_rows``). None -> both ends clamped.
     grad_method : str
         ``state`` or ``proxy`` (:data:`GRAD_METHODS`).  Required, so a caller
         cannot fall back on a default without saying so.
@@ -172,8 +168,7 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
         if not A.any():                     # S_i^T 0 = 0: nothing to solve for
             continue
 
-        g_seq[i] = step_pull(J_list[i], free_index, fixed_index, A, u_seq[i], deltaL,
-                             boundary_rows, jac_reg)
+        g_seq[i] = step_pull(J_list[i], free_index, fixed_index, A, u_seq[i], deltaL, jac_reg)
 
     return g_seq
 

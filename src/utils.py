@@ -1,12 +1,12 @@
 """Result plotting helpers shared by the training scripts.
 
-* ``visualize_results``  -> neural_control_result.png in the run directory (final shape + loss curve)
+* ``visualize_results``  -> control_result.png in the run directory (final shape + loss curve)
 * ``save_trajectory_gif`` -> <name>.gif there too (the whole control rollout, frame by frame)
 * ``maybe_save_trajectory_gif`` -> the same, but only if ``output.save_gif`` is on
 * ``paper_scene`` -> the scene figure of every task for the manuscript: single
   column, IEEE T-RO style (src/tro_style.py), .pdf/.svg with editable text
   plus a .png preview.  The training scripts only say what to draw (rods,
-  paths, markers); pipe, obstacles, workspace and gripper frames come from
+  paths, markers); obstacles, workspace and gripper frames come from
   here, so all task figures look the same.  The other functions are the
   quick-look diagnostics and are unchanged.
 
@@ -54,8 +54,6 @@ def visualize_results(results, env, target_pos, save_path='img'):
 
     draw_obstacles(ax1, env)
     draw_workspace(ax1, env)
-    if getattr(env, 'pipe', None) is not None:
-        env.pipe.draw(ax1)
     draw_gripper_frames(ax1, env, final_q, 0.1 * env.rod_length)
     gripper_frame_legend(ax1, dim)
 
@@ -74,8 +72,8 @@ def visualize_results(results, env, target_pos, save_path='img'):
     ax2.grid(True, alpha=0.3)
 
     plt.tight_layout()
-    plt.savefig(f'{save_path}/neural_control_result.png', dpi=150, bbox_inches='tight')
-    print(f"\nSaved to {save_path}/neural_control_result.png")
+    plt.savefig(f'{save_path}/control_result.png', dpi=150, bbox_inches='tight')
+    print(f"\nSaved to {save_path}/control_result.png")
     plt.close()
 
 
@@ -125,9 +123,7 @@ _GRIPPER_AXIS_LABELS = ("gripper x (tangent)", "gripper y (yaw director)", "grip
 def draw_obstacles(ax, env, alpha=0.35, color="steelblue"):
     """Draw the environment's rigid obstacles translucently.
 
-    Spheres and pegs from ``env.obstacles``; whole-rod geometry
-    with its own ``draw`` (the pipe) is drawn through ``env.pipe`` by the
-    callers, so it is skipped here.  Returns the artists.
+    Spheres and pegs from ``env.obstacles``.  Returns the artists.
     """
     dim = getattr(env, "dim", 3)
     artists = []
@@ -186,11 +182,7 @@ def gripper_frames(env, q, u=None):
     dim = getattr(env, "dim", 3)
     pos = _positions(q, env, dim)
     nv = pos.shape[0]
-    ends = []
-    if getattr(env, "grasp_mode", "both") in ("both", "left"):
-        ends.append((0, pos[1] - pos[0]))
-    if getattr(env, "grasp_mode", "both") in ("both", "right"):
-        ends.append((nv - 1, pos[nv - 1] - pos[nv - 2]))
+    ends = [(0, pos[1] - pos[0]), (nv - 1, pos[nv - 1] - pos[nv - 2])]   # both ends clamped
     poses = None
     if u is not None and dim == 3:
         u = np.asarray(u, dtype=float).reshape(-1)
@@ -261,7 +253,7 @@ def _material_triads(q_traj, env, idx):
 
 
 def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
-                        filename='neural_control_animation.gif',
+                        filename='control_animation.gif',
                         fps=20, dpi=100, max_frames=200, title='DLO control rollout',
                         track_node=None, track_label='Midpoint', gripper_node=None,
                         target_shape=None, u_traj=None):
@@ -282,8 +274,7 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
     u_traj : the controls ``q_traj`` was solved under, one per entry; they set
         the 3D grippers' yaw in the drawing (without them it is drawn as 0).
 
-    Rigid geometry the environment carries (``env.pipe``, ``env.obstacles``)
-    is drawn underneath, translucently, and the gripper frames (x along the
+    The environment's obstacles (``env.obstacles``) are drawn underneath, translucently, and the gripper frames (x along the
     clamped tangent, y the yaw director, z their cross product) follow the
     grippers frame by frame.
 
@@ -338,9 +329,6 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
     ax.set_xlabel('x (m)', fontsize=11)
     ax.set_ylabel('y (m)', fontsize=11)
     ax.grid(True, alpha=0.3)
-    pipe = getattr(env, 'pipe', None)
-    if pipe is not None:
-        pipe.draw(ax)
     draw_obstacles(ax, env)
     draw_workspace(ax, env)
 
@@ -443,7 +431,7 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
 
 
 def maybe_save_trajectory_gif(cfg, q_traj, env, target_pos, save_path='outputs',
-                              filename='neural_control_animation.gif',
+                              filename='control_animation.gif',
                               title='DLO control rollout', **kwargs):
     """``save_trajectory_gif`` gated on the ``output.save_gif`` config switch."""
     out_cfg = cfg.get('output', {}) or {}
@@ -456,75 +444,6 @@ def maybe_save_trajectory_gif(cfg, q_traj, env, target_pos, save_path='outputs',
         max_frames=out_cfg.get('gif_max_frames', 200),
         title=title, **kwargs,
     )
-
-
-def visualize_pipe_task_3d(q_traj, env, target_pos, losses, tip_node=0, q_init=None,
-                           reference=None, metrics=None, save_path='outputs',
-                           filename='pipe_task_result.png', n_snapshots=6):
-    """The 3D counterpart of :func:`visualize_pipe_task`: the pipe's bores,
-    the initial rod, intermediate shapes, the final rod with its gripper
-    frame, the tip path and the target, plus the loss curve."""
-    fig = plt.figure(figsize=(14, 6))
-    ax = fig.add_subplot(1, 2, 1, projection='3d')
-    env.pipe.draw(ax)
-    draw_obstacles(ax, env)
-    draw_workspace(ax, env)
-    if q_init is not None:
-        P = _positions(q_init, env, 3)
-        ax.plot(P[:, 0], P[:, 1], P[:, 2], color='0.6', lw=1.2, label='initial rod')
-    idx = np.unique(np.linspace(0, len(q_traj) - 1, n_snapshots).round().astype(int))
-    for i in idx[:-1]:
-        P = _positions(q_traj[i], env, 3)
-        ax.plot(P[:, 0], P[:, 1], P[:, 2], color='0.45', lw=0.8, alpha=0.5)
-    P = _positions(q_traj[-1], env, 3)
-    ax.plot(P[:, 0], P[:, 1], P[:, 2], 'ko-', lw=2, ms=3, label='final rod')
-    tips = np.array([_positions(q, env, 3)[tip_node] for q in q_traj])
-    ax.plot(tips[:, 0], tips[:, 1], tips[:, 2], 'r-', lw=1.2, label='tip path')
-    if reference is not None:
-        R = np.asarray(reference)
-        ax.plot(R[:, 0], R[:, 1], R[:, 2], 'b--', lw=1, alpha=0.6, label='reference (centerline)')
-    ax.plot([target_pos[0]], [target_pos[1]], [target_pos[2]], 'bx', ms=12, mew=3, label='target')
-    draw_gripper_frames(ax, env, q_traj[-1], 0.1 * env.rod_length)
-    gripper_frame_legend(ax, 3)
-    ax.set_xlabel('x (m)'); ax.set_ylabel('y (m)'); ax.set_zlabel('z (m)')
-    try:
-        ax.set_box_aspect((1, 1, 1))
-    except AttributeError:
-        pass
-    pts = np.vstack([P, tips, np.asarray(target_pos)[None, :], env.pipe.P0[None, :], env.pipe.P3[None, :]]
-                     + ([np.stack(env.workspace_box)] if getattr(env, 'workspace_box', None) is not None else []))
-    lo, hi = pts.min(0) - 0.15, pts.max(0) + 0.15
-    span = (hi - lo).max()
-    ctr = 0.5 * (lo + hi)
-    ax.set_xlim(ctr[0] - span / 2, ctr[0] + span / 2)
-    ax.set_ylim(ctr[1] - span / 2, ctr[1] + span / 2)
-    ax.set_zlim(ctr[2] - span / 2, ctr[2] + span / 2)
-    title = 'Pipe insertion (3D)'
-    if metrics:
-        title += '  ' + ', '.join(f'{k}={v}' for k, v in metrics.items())
-    ax.set_title(title, fontsize=10)
-    ax.legend(fontsize=7, loc='upper left', bbox_to_anchor=(1.0, 1.0), frameon=False)
-    ax2 = fig.add_subplot(1, 2, 2)
-    if losses:
-        ax2.semilogy(losses, color='steelblue', lw=2)
-    ax2.set_xlabel('epoch'); ax2.set_ylabel('loss'); ax2.grid(True, alpha=0.3)
-    fig.tight_layout()
-    os.makedirs(save_path, exist_ok=True)
-    out = os.path.join(save_path, filename)
-    fig.savefig(out, dpi=150, bbox_inches='tight')
-    plt.close(fig)
-    print(f"Saved to {out}")
-    return out
-
-
-def visualize_pipe_task(q_traj, env, target_pos, losses, tip_node=0, q_init=None,
-                        reference=None, metrics=None, save_path='outputs',
-                        filename='pipe_task_result.png', n_snapshots=6):
-    """Pipe-insertion summary figure: :func:`visualize_pipe_task_3d` (the name the scripts use)."""
-    return visualize_pipe_task_3d(q_traj, env, target_pos, losses, tip_node=tip_node,
-                                  q_init=q_init, reference=reference, metrics=metrics,
-                                  save_path=save_path, filename=filename,
-                                  n_snapshots=n_snapshots)
 
 
 def obstacle_bounds(env):
@@ -540,7 +459,7 @@ def obstacle_bounds(env):
     return out
 
 
-#: draw order of the curve roles (pipe/obstacles 1 < workspace < rods 3 < paths < markers)
+#: draw order of the curve roles (obstacles 1 < workspace < rods 3 < paths < markers)
 _ROLE_Z = {"reference": 4.1, "achieved": 4.0, "gripper_path": 3.9}
 
 
@@ -553,8 +472,8 @@ def paper_scene(path, env, *, dim=None, rod_init=None, rod_final=None, rod_snaps
     Parameters
     ----------
     path : output path; ``.pdf``, ``.svg`` and a ``.png`` preview are written.
-    env : the environment, for the pipe (``env.pipe.draw``), the obstacles
-        (``draw_obstacles``), ``env.workspace_box`` and the gripper frames.
+    env : the environment, for the obstacles (``draw_obstacles``),
+        ``env.workspace_box`` and the gripper frames.
         May be None (then ``dim`` is needed and rods must be node arrays).
     rod_init, rod_final : a DOF vector (``_positions`` splits off torsion
         DOFs) or a node array ``(nv, dim)``; light gray / blue.
@@ -592,20 +511,6 @@ def paper_scene(path, env, *, dim=None, rod_init=None, rod_final=None, rod_snaps
         ext = [np.asarray(e, dtype=float).reshape(-1, dim) for e in extent if np.size(e)]
         scene = []                                    # legend entries that are not plain lines
         # ---- rigid geometry, restyled to one quiet tone; always under the rod
-        pipe = getattr(env, "pipe", None) if env is not None else None
-        if pipe is not None:
-            before = ts.snapshot(ax)
-            pipe.draw(ax)
-            lo, hi = ts.data_extent(ax)               # nothing else is drawn yet: the pipe
-            # LPipe*.draw also draws the centerline (dotted); here it would double
-            # the "Reference" curve, which is that centerline, so it goes.
-            for a in list(ax.lines):
-                if id(a) not in before and a.get_linestyle() == ":":
-                    a.remove()
-            if ts.restyle_scene(ax, before, alpha=0.3):   # translucent bores, shaded
-                scene.append(ts.scene_handle("Pipe", alpha=0.3))
-            if lo is not None:
-                ext.append(np.stack([lo, hi]))
         if env is not None:
             before = ts.snapshot(ax)
             draw_obstacles(ax, env, alpha=0.55, color=ts.OBSTACLE)

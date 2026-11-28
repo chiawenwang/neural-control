@@ -5,7 +5,7 @@ Reference path.  The mid node follows ``p(lambda)``, anchored at its position
 ``m0`` in the initial equilibrium; step ``k`` (k = 1..M, ``lambda_k = k/M``)
 targets ``p(lambda_k)``.  ``reference_path`` returns the rows ``p(lambda_1)``
 .. ``p(lambda_M)`` (shape (M, 3)), the same targets as
-env_factory.make_target_trajectory(``sine_xz``) and train_tracking.py.
+env_factory.make_target_trajectory(``sine_xz``).
 
 Reference tracker.  A one-step horizon with the exact per-step sensitivity
 (paper Sec. VII-A, "Greedy"): at the equilibrium of step k-1 the implicit

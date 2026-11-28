@@ -382,7 +382,7 @@ class RRTPlanner:
         """d(mid node) / d(right-end control) at ``node``, shape (dim, k)."""
         env = self.env
         dxf_dxb = local_dxf_dxb(node.J, env.free_index, env.fixed_index, 1e-9)
-        B = boundary_jacobian(node.u, env.deltaL, getattr(env, "boundary_rows", None))
+        B = boundary_jacobian(node.u, env.deltaL)
         return dxf_dxb[self.mid_rows] @ B[:, self.k:2 * self.k]
 
     def _extend_task(self, m_rand, toward_goal=False):
@@ -603,7 +603,7 @@ def resample_path(U, N, k, dim, w_rot=0.2):
     equilibrium branch).
 
     Row ``j`` is the control of rollout step ``j``, i.e. at ``lambda = (j+1)/N``
-    (``neural_control.rollout`` integrates before it steps), so the last
+    (the rate is integrated into the command before the step), so the last
     row is the final waypoint and ``U[0]`` itself (the start) is not repeated.
     """
     U = np.array(U, dtype=float)

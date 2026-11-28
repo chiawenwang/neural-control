@@ -17,7 +17,6 @@
 # =============================================================================
 env:
   dim: 3
-  grasp_mode: both              # left end fixed at u_left_*, right end driven
 rod:
   material: soft_strip          # EI = 0.127 N*m^2, sags visibly under gravity
   twist: true
@@ -89,7 +88,7 @@ newton:
 train:
   grad_method: state            # state (ours) | proxy (frozen tangent baseline)
   optimizer: adam               # adam | lbfgs (RSS protocol; --optimizer overrides)
-  param: net                    # net (1-64-64-6 tanh, float64; needs torch) | rates (direct rates, numpy)
+  param: net                    # net (1-64-64-6 tanh, float64, NumPy) | rates (direct rates)
   init: designed                # designed: perturbed designed motion, fitted (task.shape_init) | random
   jac_reg: 0.0                  # exact adjoint (no shift of the Hessian)
   # Stop at whichever comes first:
@@ -114,7 +113,6 @@ train:
     c2: 0.9                     # curvature (strong Wolfe)
     max_ls: 20                  # rollouts per line search
     first_step: 0.1             # norm of the first trial step in xi (empty memory)
-  device: cpu
 output:
   experiment_name: shape_weave_3d
   save_gif: true

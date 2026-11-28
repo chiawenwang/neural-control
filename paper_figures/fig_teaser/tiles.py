@@ -70,8 +70,6 @@ def _bounds_2d(r, scene):
         if ob["type"] == "circle":
             c, rad = np.asarray(ob["center"]), ob["radius"]
             pts.append(np.array([c - rad, c + rad]))
-        elif ob["type"] == "pipe":
-            pts.append(draw.pipe_wall_polygon(ob, ob.get("wall", 0.02)))
     pts = np.vstack(pts)
     return pts.min(axis=0), pts.max(axis=0)
 
@@ -93,8 +91,6 @@ def render_2d(fig, r, scene, tcfg):
     for i, ob in enumerate(scene.get("obstacles", [])):
         if ob["type"] == "circle":
             draw.circle_obstacle(ax, ob["center"], ob["radius"], gid=f"obstacle_{i + 1}")
-        elif ob["type"] == "pipe":
-            draw.pipe_obstacle(ax, ob, wall=ob.get("wall", 0.02), gid=f"obstacle_{i + 1}")
 
     nodes, lam = r["nodes"], r["lam"]
     snaps, last = snapshot_steps(len(lam), tcfg["n_snapshots"])

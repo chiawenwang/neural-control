@@ -9,7 +9,7 @@ DOF vector ``q``       ``3*nv + ne``  [x0,y0,z0,… | θ^0…θ^{ne-1}]
 control ``u``          12  [x,y,z,th,ph,yaw] per end
 boundary DOFs ``q_b``  14  (2 nodes + 1 angle per end)
 elastic energy         ``der3d_twist``
-obstacles              ``SphereObstacle``, ``PegObstacle``, ``LPipe3D``
+obstacles              ``SphereObstacle``, ``PegObstacle``
 =====================  ==========================================
 
 The rod always carries torsion: one material angle per edge behind the
@@ -64,7 +64,7 @@ def tangent_from_angles(theta, phi):
     return np.array([cp * np.cos(theta), cp * np.sin(theta), np.sin(phi)], dtype=float)
 
 
-def boundary_jacobian(u, deltaL, rows=None):
+def boundary_jacobian(u, deltaL):
     """``d(q_b)/d(u)``, shape (14, 12), of :meth:`SimulatorEnv_3D.pose_to_boundary`.
 
     A function of the 12D pose ``u`` and the rod's edge length alone -- no frame
@@ -73,8 +73,8 @@ def boundary_jacobian(u, deltaL, rows=None):
     ``dtheta/dyaw = 1``, ``dtheta/dth = sin(ph)`` (how fast the yaw reference
     ``R(th, ph) e_z`` spins about ``t`` as the gripper turns), ``dtheta/dph = 0``;
     exact at the accepted state's end tangents, where the frame was committed,
-    which is where the adjoint evaluates it.  ``rows`` keeps the clamped rows
-    only (the environment's ``boundary_rows``; None = both ends).
+    which is where the adjoint evaluates it.  Both ends are clamped, so every
+    row is a clamped DOF, in the environment's ``fixed_index`` order.
     """
     u = np.asarray(u, dtype=float).reshape(-1)
     if u.size != 12:
@@ -100,7 +100,7 @@ def boundary_jacobian(u, deltaL, rows=None):
     B[6:9, 10] = -deltaL * d_ph
     B[12, 3], B[12, 5] = np.sin(ph_l), 1.0
     B[13, 9], B[13, 11] = np.sin(ph_r), 1.0
-    return B if rows is None else B[rows]
+    return B
 
 
 def objfun_3d(q_old, u_old, dt, tol, maximum_iter,
@@ -110,15 +110,12 @@ def objfun_3d(q_old, u_old, dt, tol, maximum_iter,
               obstacles=None,
               newton_cfg=None,
               fixed_index=None,
-              n_pos=None,
-              boundary_rows=None):
+              n_pos=None):
     """Single-step implicit (quasi-static) equilibrium solve.
 
     Thin wrapper around :func:`newton.solve_equilibrium`: it only applies the
     clamped boundary DOFs and hands the rest to the shared globalized Newton
     solver. ``newton_cfg`` is the ``newton:`` block of the YAML config.
-    ``boundary_rows`` picks the clamped entries of ``control_node`` (the right
-    end only, for ``grasp_mode: right``); None clamps both ends.
     """
     if control_node is None:
         raise ValueError("Control node position must be provided.")
@@ -126,7 +123,7 @@ def objfun_3d(q_old, u_old, dt, tol, maximum_iter,
     q_start = q_old.copy()
     # `control_node` is listed in exactly `fixed_index`'s order (12 clamped
     # positions + the two end edges' material angles), so one scatter does it.
-    q_start[fixed_index] = control_node if boundary_rows is None else control_node[boundary_rows]
+    q_start[fixed_index] = control_node
 
     cfg = dict(newton_cfg or {})
     q_new, flag, J, info = solve_equilibrium(
@@ -187,7 +184,6 @@ class SimulatorEnv_3D:
                  energy=None,
                  newton_cfg=None,
                  warn_on_newton_failure=False,
-                 grasp_mode="both",
                  ph_warn_deg=80.0,
                  ph_eps=1.0e-6):
         self.nv = nv
@@ -268,25 +264,11 @@ class SimulatorEnv_3D:
         # Newton iteration tolerance
         self.tol = self.energy.stiffness_scale / rod_length ** 2 * 1e-3
 
-        # Constrained DOFs: at each gripped end its two nodes and its edge's
-        # material angle, in the order of the 14 boundary DOFs
+        # Constrained DOFs: both ends are clamped -- at each end its two nodes
+        # and its edge's material angle, in the order of the 14 boundary DOFs
         # [node_0, node_1, node_{n-2}, node_{n-1}, theta^0, theta^{ne-1}].
-        #   both  -> both ends clamped (the original setup)
-        #   right -> only the right end is gripped; the left end is free, so
-        #            node 0 is a tip that moves only through the rod's response
-        #            (the pipe task), and theta^0 is a free DOF.
-        # boundary_rows picks the clamped entries of the 14D control_node,
-        # i.e. the rows of d(q_b)/d(u) the adjoint must use; None = all.
-        self.grasp_mode = grasp_mode
         th_l, th_r = self.n_pos, self.n_pos + self.n_twist - 1
-        if grasp_mode == "both":
-            clamped = [np.arange(0, 6), np.arange(3 * nv - 6, 3 * nv), [th_l], [th_r]]
-            self.boundary_rows = None
-        elif grasp_mode == "right":
-            clamped = [np.arange(3 * nv - 6, 3 * nv), [th_r]]
-            self.boundary_rows = np.r_[6:12, 13]
-        else:
-            raise ValueError(f"grasp_mode must be 'both' or 'right', got {grasp_mode!r}")
+        clamped = [np.arange(0, 6), np.arange(3 * nv - 6, 3 * nv), [th_l], [th_r]]
         self.fixed_index = np.concatenate(clamped)
         self.free_index = np.setdiff1d(np.arange(self.n_dof), self.fixed_index)
 
@@ -299,10 +281,6 @@ class SimulatorEnv_3D:
         self.dlamda = 1 / self.Nsteps
 
         self.obstacles = []
-        # Rigid environment geometry (contact.LPipe3D), kept for diagnostics
-        # and drawing even when its contact force is off; only what is in
-        # self.obstacles acts on the rod.
-        self.pipe = None
 
         # State variables (initialized in reset())
         self.q = None
@@ -396,8 +374,7 @@ class SimulatorEnv_3D:
         ends = []
         for k, off in ((0, 0), (1, 6)):
             p, th, ph, yaw = u[off:off + 3], u[off + 3], u[off + 4], u[off + 5]
-            if self.grasp_mode == "both" or k == 1:
-                self._check_elevation(k, ph)
+            self._check_elevation(k, ph)
             R = gripper_rotation(th, ph)
             ends.append((p, th, ph, yaw, R[:, 0], R[:, 2]))
         (p_l, th_l, ph_l, yaw_l, t_l, g_l), (p_r, th_r, ph_r, yaw_r, t_r, g_r) = ends
@@ -431,8 +408,7 @@ class SimulatorEnv_3D:
     def _apply_boundary(self, q, control_node):
         """A copy of ``q`` with the clamped DOFs set to ``control_node``."""
         q_new = np.asarray(q, dtype=float).copy()
-        q_new[self.fixed_index] = (control_node if self.boundary_rows is None
-                                   else control_node[self.boundary_rows])
+        q_new[self.fixed_index] = control_node
         return q_new
 
     def _solve(self, q_old, control_node, use_inertia=False):
@@ -455,7 +431,6 @@ class SimulatorEnv_3D:
             newton_cfg=self.newton_cfg,
             fixed_index=self.fixed_index,
             n_pos=self.n_pos,
-            boundary_rows=self.boundary_rows,
         )
 
     def positions(self, q=None):

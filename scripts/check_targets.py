@@ -62,7 +62,7 @@ Outputs (in --out): report.json, cloud.npz, suggested_target.yaml (the
 target_check.png; in shape mode also targets/P*.npz|json, the targets as
 train_shape.py builds them (train with --out pointing at the same directory).
 
-    python scripts/check_targets.py --config configs/task_tracking_peg_3d.yaml
+    python scripts/check_targets.py --config configs/task_path_peg_3d.yaml
     python scripts/check_targets.py --config CFG --keep-peg
     python scripts/check_targets.py --config CFG --mode p2p --target 0.1 0.0 0.5
     python scripts/check_targets.py --config CFG --no-execute
@@ -91,8 +91,8 @@ from config import load_config
 from dlo_rrt import stable_step
 from env_factory import (
     build_env, reset_env, settle_initial, env_dim, env_twist, end_control_dim, initial_control,
+    workspace_bounds,
 )
-from neural_control import workspace_bounds
 
 
 # ------------------------------------------------------------------ scene
@@ -146,7 +146,7 @@ def cap_solver(env, max_substeps=4, max_newton_iter=150):
 
 def ready_state(env, cfg, dx, steps=20):
     """Settle the start pose, then move the gripper ``dx`` towards the fixed
-    end with stable steps (the same ready pose as train_tracking.py).
+    end with stable steps (the ready pose of the old tracking task).
 
     Returns the ready control; ``env`` is left in the ready state.
     """

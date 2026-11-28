@@ -148,63 +148,6 @@ def circle_cap(ax, center, radius, y_max, *, gid, zorder=1, n=120):
     return fill, edge
 
 
-def pipe_wall_polygon(params, wall):
-    """Outline of the pipe walls (a band of thickness ``wall`` around the
-    channel, open at the entry face) as one simple polygon, (n, 2)."""
-    P0 = np.asarray(params["entry_position"], dtype=float)
-    d1 = np.asarray(params["entry_direction"], dtype=float)
-    d2 = np.asarray(params["exit_direction"], dtype=float)
-    d1, d2 = d1 / np.linalg.norm(d1), d2 / np.linalg.norm(d2)
-    r, L1, L2 = (float(params[k]) for k in ("inner_radius", "first_segment_length",
-                                             "second_segment_length"))
-    if params.get("geometry_type", "l_bend_2d") == "l_corner_2d":
-        # (a, b): a along d1 from the entry face, b along d2 (the second leg)
-        def ring(o):
-            return [(0.0, -r - o), (L1 + r + o, -r - o), (L1 + r + o, L2 + o),
-                    (L1 - r - o, L2 + o), (L1 - r - o, r + o), (0.0, r + o)]
-        outer, inner = ring(wall), ring(0.0)
-        ab = outer + inner[::-1]
-        return np.array([P0 + a * d1 + b * d2 for a, b in ab])
-    # rounded elbow: offset the sampled centerline
-    Rb = float(params["bend_radius"])
-    s_b0, s_b1 = L1, L1 + 0.5 * np.pi * Rb
-    C = P0 + L1 * d1 + Rb * d2
-    P2 = P0 + L1 * d1 + Rb * (d1 + d2)
-    s = np.linspace(0.0, s_b1 + L2, 240)
-    pts, tng = [], []
-    for v in s:
-        if v <= s_b0:
-            pts.append(P0 + v * d1)
-            tng.append(d1)
-        elif v <= s_b1:
-            ph = (v - s_b0) / Rb
-            pts.append(C + Rb * (np.cos(ph) * -d2 + np.sin(ph) * d1))
-            tng.append(np.sin(ph) * d2 + np.cos(ph) * d1)
-        else:
-            pts.append(P2 + (v - s_b1) * d2)
-            tng.append(d2)
-    pts, tng = np.array(pts), np.array(tng)
-    nrm = np.stack([-tng[:, 1], tng[:, 0]], axis=1)
-    cap = np.linspace(0.0, np.pi, 30)
-
-    def side(o):
-        left, right = pts + o * nrm, pts - o * nrm
-        end = pts[-1] + o * (np.cos(cap)[:, None] * nrm[-1] + np.sin(cap)[:, None] * d2)
-        return np.vstack([left, end, right[::-1]])
-
-    outer, inner = side(r + wall), side(r)
-    return np.vstack([outer, inner[::-1]])
-
-
-def pipe_obstacle(ax, params, *, wall, gid, zorder=1):
-    poly = pipe_wall_polygon(params, wall)
-    patch = Polygon(poly, closed=True, fc=style.OBSTACLE_FILL, ec=style.OBSTACLE_EDGE,
-                    lw=style.LW_AUX, joinstyle="miter", zorder=zorder, clip_on=False)
-    patch.set_gid(gid)
-    ax.add_patch(patch)
-    return patch
-
-
 def placeholder(fig, name, *, with_text, with_border=True):
     """Dashed light gray border inside the canvas, task name centered (7 pt)."""
     ax = fig.add_axes([0, 0, 1, 1])

@@ -21,7 +21,6 @@
 # =============================================================================
 env:
   dim: 3
-  grasp_mode: both              # left end fixed at u_left_*, right end driven
 rod:
   material: soft_strip          # EI = 0.127 N*m^2
   twist: true
@@ -106,7 +105,6 @@ train:
     c2: 0.9
     max_ls: 20
     first_step: 0.1
-  device: cpu
 output:
   experiment_name: path_pegs2_3d
   save_gif: true

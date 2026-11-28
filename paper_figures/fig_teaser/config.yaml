@@ -146,10 +146,9 @@ preview:
 panel_b:
   tile_in: 0.82
   y_in: 0.0                     # tiles row: lower edge on the final canvas
-  tasks: [shape_formation, insertion, routing, hardware]
+  tasks: [shape_formation, routing, hardware]   # insertion (pipe) removed 2026-11-28
   titles:
     shape_formation: Shape formation
-    insertion: Insertion
     routing: Routing
     hardware: Hardware
   n_snapshots: 4                # snapshots besides the final shape
@@ -170,15 +169,6 @@ provisional:
       - [0.66, -0.10, 0.05]
     gripper_start: [1.0, 0.0, 0.0]
     gripper_end: [0.62, -0.30, -1.5708]
-  insertion:
-    config: configs/task_90deg_pipe.yaml
-    steps: 100
-    gripper_start: [1.0, 0.0, 0.0]
-    tilt: [-0.05, -0.20]        # gripper y [m], theta [rad] reached during the first part:
-                                # the rod rides the upper wall, the tip is deflected down the bend
-    tilt_fraction: 0.15
-    feed_to_x: 0.48             # gripper x at the end (workspace limit)
-    pipe_wall: 0.03             # drawn wall thickness [m]
   routing:
     config: configs/example_3d_twist.yaml
     steps: 100

@@ -10,8 +10,8 @@
 #
 #   bash scripts/run_path_batch.sh P1 runs/path_p1 6
 #
-# Scene: that of configs/task_tracking_peg_3d.yaml (the old pipeline,
-# scripts/train_tracking.py, left unchanged), with three changes that make it
+# Scene: that of the old tracking task (its config and training script
+# were removed; see the git tag before-cleanup-pipe-torch), with three changes that make it
 # consistent with the shape task S and the paper:
 #   * the fixed clamp at elevation 1.5707 instead of 1.5708: the old value lay
 #     just past the singular vertical reference and started the rod with half
@@ -32,7 +32,6 @@
 # =============================================================================
 env:
   dim: 3
-  grasp_mode: both              # left end fixed at u_left_*, right end driven
 rod:
   material: soft_strip          # EI = 0.127 N*m^2
   twist: true
@@ -131,7 +130,6 @@ train:
     c2: 0.9
     max_ls: 20
     first_step: 0.1
-  device: cpu
 output:
   experiment_name: path_peg_3d
   save_gif: true

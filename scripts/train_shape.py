@@ -6,8 +6,8 @@ Every free node of the rod reaches a target shape; the loss is terminal,
 
 and its gradient is the exact state-based one (one adjoint solve at the final
 step) or, for the baseline, the frozen-tangent proxy.  The trajectory is the
-network of the paper (``--param net``, needs torch) or the rates themselves
-(``--param rates``, the "direct rates" baseline, numpy only).  Optimizers, as
+network of the paper (``--param net``) or the rates themselves (``--param
+rates``, the "direct rates" baseline); both NumPy (src/traj_opt.py).  Optimizers, as
 in the RSS paper: ``adam`` (fixed rate, every update taken) and ``lbfgs``
 (strong-Wolfe line search on full rollouts); see src/traj_opt.py.
 
@@ -447,7 +447,7 @@ def initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, init, calib=None):
     if init == "random":
         if param.kind == "rates":
             return np.zeros(param.P), {"init": "zero rates"}
-        return param.get(), {"init": "random network (torch seed)"}
+        return param.get(), {"init": "random network (NumPy seed)"}
     raise SystemExit(f"--init must be designed or random, got {init!r}")
 
 

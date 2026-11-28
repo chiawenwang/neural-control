@@ -22,11 +22,23 @@ NumPy only.  Checks, in order:
          NetRates.vjp)
        - task_path_peg_3d, trajectory objective (MidTracking), DirectRates
      The frozen-tangent proxy is reported, not asserted.
+  d. the state gradient across the quasi-static stepping (paper Prop. 1),
+     terminal objective, example_3d_twist (nv = 21): one rollout whose steps
+     the stepping subdivides (Newton capped at 10 iterations; no snap), and one
+     that turns the end tangent of a buckled arch down so the arch snaps
+     through mid-rollout.  (The old check_grad_method substep case -- compress
+     0.3 m in 3 steps, cap 40 -- now snaps at a fold where a 1e-6 change of the
+     motion makes the step fail, so it cannot serve as a branch check.)  The perturbed rollouts must end on
+     the base rollout's final branch; where they snap may move and is reported.
+  e. adjoint solves under a terminal objective: one for the state method, M
+     for the proxy
+  f. the proxy entry by entry against B_j^T S_j^T (a_j + ... + a_M) assembled
+     with S_j = -J_ff^{-1} J_fb formed explicitly (terminal and trajectory
+     objectives), to the round-off of the problem, eps * cond(J_ff)
 
-Not checked: the one-clamped-end pipe task (task_90deg_pipe_3d_deep, grasp_mode
-right).  Its state gradient was off from the converged central differences by
-1.4e-4 relative (2026-11-28; contact derivatives and the step's J verified
-correct, cause not found); that task is set aside for now.
+Removed with the pipe task (2026-11-28): the one-clamped-end pipe scene, whose
+state gradient was off from the converged central differences by 1.4e-4
+relative; the cause was not found.
 
 The motions are straight moves of the right gripper (r_k = du for every
 step), so the rollouts touch the pegs; each target is the result
@@ -127,7 +139,7 @@ st = env.get_state()
 J = env._last_J
 fr, fx = env.free_index, env.fixed_index
 S = -np.linalg.solve(J[np.ix_(fr, fr)], J[np.ix_(fr, fx)])
-G = S @ boundary_jacobian(ub, env.deltaL, env.boundary_rows)
+G = S @ boundary_jacobian(ub, env.deltaL)
 Gf = np.zeros_like(G)
 h = 1e-5
 for i in range(12):
@@ -256,6 +268,153 @@ res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
 ref = np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]])
 gradient_check("path / trajectory / DirectRates", env, cp, u0, T.DirectRates(M, 6),
                R0.reshape(-1), T.MidTracking(ref, env.mid_node), True, contact=contact_pegs)
+
+
+# ------------------------------------------------------------------ d / e / f
+import implicit_grad_tools as igt                                        # noqa: E402
+
+
+def example_scene(M, pre=None, n_pre=20, tight=1e-5):
+    """example_3d_twist (nv = 21, an M-step horizon) settled at u0, then ``pre``
+    (right-end increment) in n_pre steps.
+
+    The horizon has to be M: traj_opt.Evaluator integrates the rates with
+    dlam = 1 / env.Nsteps.  The Newton tolerance is tightened 1e-5 here: at
+    1e-3 the snap case's +-h rollouts can fail at the fold instead of snapping.
+    """
+    cfg = load_config(_ROOT / "configs" / "example_3d_twist.yaml")
+    cfg["workspace"]["enabled"] = False
+    cfg["rod"]["nv"] = 21
+    cfg["rod"]["total_time"] = M * cfg["rod"]["dt"]
+    env = build_env(cfg)
+    reset_env(env, cfg)
+    env.tol *= tight
+    u0 = initial_control(cfg)
+    env.settle(u0)
+    if pre is not None:
+        u1 = u0.copy()
+        u1[6:] += pre
+        if not drive(env, u0, u1, n_pre):
+            raise RuntimeError("pre-motion failed")
+        u0 = u1
+    return env, env.get_state(), u0
+
+
+def branch_check(tag, env, cp, u0, M, rates, cap=None):
+    """State gradient vs central differences on a scripted terminal-objective rollout."""
+    t0 = time.time()
+    if cap is not None:
+        env.max_newton_iter = cap
+    R0 = np.tile(np.asarray(rates, float), (M, 1))
+    U = T.commands(u0, 1.02 * R0, 6, 1.0 / M)
+    res_t = T.rollout(env, cp, U)
+    if not res_t["ok"]:
+        raise RuntimeError(f"{tag}: target rollout failed: {res_t['reason']}")
+    obj = T.TerminalShape(env.positions(res_t["q_list"][-1]), T.free_nodes(env))
+    param = T.DirectRates(M, 6)
+    ev = T.Evaluator(env, cp, param, u0, 6, objective=obj, grad_method="state", jac_reg=0.0,
+                     ws_bounds=None, max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False)
+    xi0 = R0.reshape(-1)
+    U0, res0 = ev.rollout_xi(xi0, record=True)
+    base = ev(xi0)
+    g = base["g"]
+    X0 = env.positions(res0["q_list"][-1])
+    print(f"       {tag}: M = {M}, substeps per step {res0['rec']['substeps'].tolist()}, snaps at "
+          f"{res0['snap_steps'] or 'none'}, L = {base['loss']:.4e}, |g| = {np.linalg.norm(g):.3e}")
+    rng = np.random.default_rng(2)
+    e_g, e_f, same, snaps, skipped = [], [], True, [], []
+    j = draws = 0
+    while j < N_DIR and draws < 3 * N_DIR:
+        draws += 1
+        d = rng.normal(size=xi0.size)
+        d /= np.linalg.norm(d)
+        L, pair = [], []
+        for sgn in (1, -1):
+            _, res = ev.rollout_xi(xi0 + sgn * H_FD * d, record=True)
+            if not res["ok"]:
+                break
+            pair.append(res)
+        if len(pair) < 2:
+            # A perturbed rollout the stepping rejects has no finite difference
+            # on this branch: skip the direction, say why, draw another.
+            skipped.append(res["reason"])
+            print(f"         draw {draws}: skipped, a perturbed rollout failed ({res['reason']})")
+            continue
+        for res in pair:
+            same &= float(np.abs(env.positions(res["q_list"][-1]) - X0).max()) < 1e-4
+            snaps.append(res["snap_steps"])
+            L.append(ev.objective(env, res, ev.dlam)[0])
+        fd = (L[0] - L[1]) / (2 * H_FD)
+        e_g.append(abs(g @ d - fd) / np.linalg.norm(g))
+        if abs(fd) >= 1e-2 * np.linalg.norm(g):
+            e_f.append(abs(g @ d - fd) / abs(fd))
+        print(f"         d{j}: fd {fd:+.10e}   state {g @ d:+.10e}   |g.d - fd| / |fd| "
+              f"{abs(g @ d - fd) / max(abs(fd), 1e-300):.2e}"
+              + ("" if abs(fd) >= 1e-2 * np.linalg.norm(g) else "  (|fd| < 0.01 |g|: not asserted)"))
+        j += 1
+    print(f"         snap steps of the perturbed rollouts: {snaps}; directions skipped: {len(skipped)} of {draws}")
+    report(f"{tag}: {N_DIR} directions with both perturbed rollouts admissible", abs(j - N_DIR), 0.5)
+    report(f"{tag}: perturbed rollouts end on the base's final branch", 0.0 if same else 1.0, 0.5)
+    report(f"{tag}: state  max |g.d - fd| / |g|", max(e_g), TOL_FD)
+    report(f"{tag}: state  max |g.d - fd| / |fd| (|fd| >= 0.01 |g|)", max(e_f) if e_f else 0.0, TOL_FD)
+    print(f"         ({time.time() - t0:.0f} s)")
+    return res0
+
+
+print("\nd. the state gradient across subdivided steps and across a snap-through (terminal objective)")
+env, cp, u0 = example_scene(3, pre=np.array([-0.15, 0, 0, 0, 0, 0]))
+res_sub = branch_check("substeps (after 0.15 m compression: x -0.1, z +0.05, phi +0.3 per step, "
+                       "Newton capped at 10)", env, cp, u0, 3, [-0.1 * 3, 0, 0.05 * 3, 0, 0.3 * 3, 0],
+                       cap=10)
+report("substeps: the stepping subdivided at least one step",
+       0.0 if res_sub["rec"]["substeps"].max() > 1 else 1.0, 0.5)
+env, cp, u0 = example_scene(8, pre=np.array([-0.3, 0, 0, 0, 0, 0]))
+res_snap = branch_check("snap (arch x_r = 0.7, end tangent turned to phi = -1.5 in 8 steps)",
+                        env, cp, u0, 8, [0, 0, 0, 0, -1.5 * 8, 0])
+report("snap: a snap-through happened mid-rollout",
+       0.0 if res_snap["snap_steps"] and res_snap["snap_steps"][0] < 7 else 1.0, 0.5)
+
+print("\ne. adjoint solves under a terminal objective: state 1, proxy M")
+M = 8
+env, cp, u0 = example_scene(M)
+R0 = np.tile([-0.1 * 8, 0.05 * 8, 0.05 * 8, 0.2 * 8, 0.1 * 8, 0.3 * 8], (M, 1)) / 8
+obj = T.TerminalShape(env.positions(T.rollout(env, cp, T.commands(u0, 1.02 * R0, 6, 1 / M))["q_list"][-1]),
+                      T.free_nodes(env))
+counts = {}
+for gm in ("state", "proxy"):
+    ev = T.Evaluator(env, cp, T.DirectRates(M, 6), u0, 6, objective=obj, grad_method=gm, jac_reg=0.0,
+                     ws_bounds=None, max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False)
+    U, res = ev.rollout_xi(R0.reshape(-1))
+    n0 = igt.N_ADJOINT_SOLVES[0]
+    ev.gradient(R0.reshape(-1), U, res)
+    counts[gm] = igt.N_ADJOINT_SOLVES[0] - n0
+print(f"       M = {M}: state {counts['state']} solve(s), proxy {counts['proxy']}")
+report("state: one adjoint solve", abs(counts["state"] - 1), 0.5)
+report(f"proxy: M = {M} adjoint solves", abs(counts["proxy"] - M), 0.5)
+
+print("\nf. proxy vs B_j^T S_j^T (a_j + ... + a_M) with S_j formed explicitly")
+ref = np.array([env.positions(q)[env.mid_node] for q in
+                T.rollout(env, cp, T.commands(u0, 1.02 * R0, 6, 1 / M))["q_list"]])
+for name, objective in (("terminal", obj), ("trajectory", T.MidTracking(ref, env.mid_node))):
+    ev = T.Evaluator(env, cp, T.DirectRates(M, 6), u0, 6, objective=objective, grad_method="proxy",
+                     jac_reg=0.0, ws_bounds=None, max_rollouts=10 ** 6, max_failures=10 ** 6,
+                     verbose=False)
+    U, res = ev.rollout_xi(R0.reshape(-1))
+    _, a, _ = objective(env, res, ev.dlam)
+    fr, fx = env.free_index, env.fixed_index
+    g_seq = igt.multistep_adjoint_gradient(U, res["J_list"], fr, fx, env.deltaL, a, grad_method="proxy")
+    hand = np.zeros_like(g_seq)
+    cond = 0.0
+    for j in range(M):
+        J = res["J_list"][j]
+        S = -np.linalg.inv(J[np.ix_(fr, fr)]) @ J[np.ix_(fr, fx)]
+        hand[j] = boundary_jacobian(U[j], env.deltaL).T @ (S.T @ a[j:].sum(axis=0))
+        cond = max(cond, float(np.linalg.cond(J[np.ix_(fr, fr)])))
+    # Cholesky solves against an explicit inverse: they agree to the round-off
+    # of the problem, eps * cond(J_ff) (~2e-8 for this twisting soft strip).
+    tol_f = np.finfo(float).eps * cond
+    print(f"       {name}: max cond(J_ff) over the steps {cond:.2e} -> tolerance eps * cond = {tol_f:.1e}")
+    report(f"{name}: proxy rows vs the explicit formula, entry by entry", rel(g_seq, hand), tol_f)
 
 print("\n" + "=" * 72)
 print(f"{sum(results)}/{len(results)} checks passed"

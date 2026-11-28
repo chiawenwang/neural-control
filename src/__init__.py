@@ -23,7 +23,7 @@ from .energy import (
     build_energy,
     ENERGY_REGISTRY,
 )
-from .contact import SphereObstacle, LPipe3D, get_contact_forces
+from .contact import SphereObstacle, PegObstacle, get_contact_forces
 from .env_factory import (
     build_env,
     reset_env,
@@ -32,7 +32,7 @@ from .env_factory import (
     control_dim,
     end_control_dim,
     initial_control,
-    task_target,
+    workspace_bounds,
     make_target_trajectory,
     resolve_material,
     material_summary,

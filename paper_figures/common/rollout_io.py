@@ -15,7 +15,7 @@ Experiment scripts write one folder per task::
             {
               "dim": 2 | 3,
               "units": "m",
-              "title": "Insertion",                 # optional
+              "title": "Shape formation",           # optional
               "source": "free text: how it was produced",
               "provisional": false,
               "obstacles": [ ... see below ... ],
@@ -28,10 +28,6 @@ Experiment scripts write one folder per task::
 Obstacle entries (all lengths in m)::
 
     {"type": "circle",   "center": [x, y], "radius": r}                   2D
-    {"type": "pipe",     the old 2D pipe's parameters (entry_position, entry_direction,
-                         exit_direction, inner_radius, bend_radius,
-                         first_segment_length, second_segment_length,
-                         geometry_type), "wall": drawn wall thickness}       2D
     {"type": "sphere",   "center": [x, y, z], "radius": r}                3D
     {"type": "cylinder", "p0": [x, y, z], "p1": [x, y, z], "radius": r}   3D (e.g. a peg)
     {"type": "capsule",  "p0": [...], "p1": [...], "radius": r}           3D
@@ -44,7 +40,7 @@ from pathlib import Path
 
 import numpy as np
 
-OBSTACLE_TYPES = {"circle", "sphere", "cylinder", "capsule", "plane", "pipe"}
+OBSTACLE_TYPES = {"circle", "sphere", "cylinder", "capsule", "plane"}
 
 
 def write_rollout(task_dir, *, lam, nodes, gripper_pose, scene, contact_mask=None):

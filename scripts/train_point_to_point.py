@@ -1,3 +1,29 @@
+# =============================================================================
+# DO NOT RUN THIS SCRIPT (2026-11-28).
+#
+# It cannot run at present: it depends on src/neural_control.py and PyTorch,
+# both removed, and it was never updated for the 2010 DER (der3d_twist: one
+# material angle per edge, frames carried in time) or the 12D control
+# (x, y, z, theta, phi, yaw per end).
+#
+# It will be ported to the trajectory optimizer (src/traj_opt.py, NumPy) as a
+# terminal objective before it is used again; until then, do not run it.
+# The last runnable version is in the git tag before-cleanup-pipe-torch.
+#
+# What it references that was removed in that cleanup (for the port):
+#   - torch, torch.optim
+#   - src/neural_control.py: BoundaryVelocityNet, reinit_net_, resolve_device,
+#     segment_lengths, rollout, execute_controls, adjoint_gradient,
+#     surrogate_loss, apply_update, fit_policy, workspace_projection,
+#     workspace_penalty, set_audit, GRAD_METHODS, OPTIMIZERS, LineSearch,
+#     trial_rule, flat_gradient, get_parameters, set_parameters
+#     (workspace_bounds moved to src/env_factory.py, unchanged)
+#   - src/env_factory.py: task_target, node_tracking_loss, dloss_dq_free_node,
+#     node_position
+#   - config keys: rhc.*, train.device, train.linesearch,
+#     train.iterations_per_segment, train.optimizer: linesearch
+#   (compute_audit.from_config and configs/default.yaml's audit: block are kept.)
+# =============================================================================
 """Task 1: point-to-point boundary control of a deformable linear object.
 
 The rod's mid node has to reach a target.  The controller is the adjoint

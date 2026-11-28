@@ -194,7 +194,7 @@ def tangent_prediction(env, control_node):
     if J is None:
         return env.q
     free, fixed = env.free_index, env.fixed_index
-    xb_new = control_node if env.boundary_rows is None else control_node[env.boundary_rows]
+    xb_new = control_node
     dxb = np.asarray(xb_new, dtype=float) - env.q[fixed]
     J_ff = J[np.ix_(free, free)]
     J_fb = J[np.ix_(free, fixed)]
