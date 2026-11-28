@@ -498,6 +498,7 @@ class SimulatorEnv_3D:
 
         self.u = np.zeros_like(self.q)
         self._last_J = None
+        self._last_factor = None
         self.ctime = 0.0
         self.current_step = 0
         self.lamda = 0.0
@@ -541,6 +542,9 @@ class SimulatorEnv_3D:
         # Hessian of the committed equilibrium, for newton.predictor: tangent
         # (continuation.tangent_prediction); only when it is a stable one.
         self._last_J = res["J"] if (flag > 0 and res["stable"] is not False) else None
+        # ...and the stability check's Cholesky factor of its free block, so the
+        # predictor and the online adjoint do not factor it again.
+        self._last_factor = res.get("factor") if self._last_J is not None else None
         # Boundary DOFs of the step.  A converged step left the frame committed
         # at res["q"] (continuation._accept, once); a failed one left it at the
         # step's start, but the environment adopts res["q"] anyway, and the
@@ -552,6 +556,7 @@ class SimulatorEnv_3D:
             "converged": (flag > 0),
             "control": control,
             "J": res["J"],
+            "factor": res.get("factor"),            # newton.CholeskyFactor of J_ff, or None
             "free_index": self.free_index.copy(),
             "fixed_index": self.fixed_index.copy(),
             "control_node": control_node,           # clamped boundary DOFs
@@ -637,6 +642,7 @@ class SimulatorEnv_3D:
             "lamda": self.lamda,
             "u_prev": None if self.u_prev is None else self.u_prev.copy(),
             "last_J": None if getattr(self, "_last_J", None) is None else self._last_J.copy(),
+            "last_factor": getattr(self, "_last_factor", None),   # immutable once made
             "frame": self.energy.get_frame_state(),
         }
         return state
@@ -652,6 +658,7 @@ class SimulatorEnv_3D:
         self.u_prev = None if u_prev is None else np.asarray(u_prev, dtype=float).copy()
         J = state.get("last_J")
         self._last_J = None if J is None else np.asarray(J, dtype=float).copy()
+        self._last_factor = state.get("last_factor") if self._last_J is not None else None
         self.energy.set_frame_state(state["frame"])
 
     def render(self, saveimg=False, show=True,

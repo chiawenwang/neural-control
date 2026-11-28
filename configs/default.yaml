@@ -420,6 +420,15 @@ train:
   #          and attached to the rate r_j; exact only while S stays constant
   #          along the path, and finer steps do not remove the error
   grad_method: state
+  # How the state gradient is computed (src/traj_opt.py). Both give the same
+  # gradient up to rounding.
+  #   reverse  after the rollout, from the Hessians it kept, each step's
+  #            J_ff factored again (implicit_grad_tools.multistep_adjoint_gradient)
+  #   online   during the rollout, with each step's stability-check Cholesky
+  #            factor and a running accumulator (paper Sec. IV-D, Algorithm 1);
+  #            memory independent of M. Needs grad_method: state and
+  #            newton.stability_check: true.
+  grad_impl: reverse
   # Which update the trajectory optimizer (src/traj_opt.py) makes from that
   # gradient: adam (fixed rate, every update taken) or lbfgs (strong-Wolfe
   # line search on full rollouts), the protocol of the RSS paper. The task

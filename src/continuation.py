@@ -16,7 +16,7 @@ solve is the three assumptions the state-based gradient rests on:
    clamped nodes directly would change the length of the clamped edge.
 
 2. **Stability.**  Every converged solve, main step and substep alike, is
-   checked with a Cholesky factorization of ``J_ff`` (:func:`newton.is_stable`),
+   checked with a Cholesky factorization of ``J_ff`` (:func:`newton.factor_free`),
    so each state the rollout keeps is a strict local minimum of the energy
    under its boundary (Assumption 2).  A failed check triggers the
    subdivision above.
@@ -68,7 +68,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from newton import is_stable, minimize_potential, total_potential
+from newton import factor_free, minimize_potential, total_potential
 
 
 def node_displacements(env, q_old, q_new):
@@ -86,10 +86,15 @@ def node_displacements(env, q_old, q_new):
 
 
 def _stability(flag, J, free_index, check):
-    """True / False from the Cholesky test; None when the check is off."""
+    """``(stable, factor)``: the Cholesky test of ``J_ff`` and, when it passes,
+    its factor (:class:`newton.CholeskyFactor`), kept for the step's adjoint
+    and the next step's predictor.  ``(None, None)`` when the check is off."""
     if flag < 0:
-        return False
-    return is_stable(J, free_index) if check else None
+        return False, None
+    if not check:
+        return None, None
+    factor = factor_free(J, free_index)
+    return factor is not None, factor
 
 
 def _accept(env, q, u, J):
@@ -106,7 +111,10 @@ def _descend(env, q_from, control_node, u):
     the yaw directors of ``u``: the end tangents and directors are fixed
     during the descent, so ``alpha_ref`` takes the value ``control_node`` was
     built with at the first commit and keeps it (to rounding).  Returns the
-    symmetric Hessian at the end point, which was assembled after its commit.
+    symmetric Hessian at the end point, which was assembled after its commit,
+    and in ``info["factor"]`` the Cholesky factor of its free block (one
+    scipy factorization of exactly that matrix, so that it is the factor the
+    stability check would make; None when the descent failed).
     """
     cfg = env.newton_cfg
     dirs = env._yaw_directors(u)
@@ -126,7 +134,12 @@ def _descend(env, q_from, control_node, u):
         on_accept=lambda qq: env.energy.commit(qq, directors=dirs),
         verbose=bool(cfg.get("verbose", False)),
     )
-    return q, flag, 0.5 * (J + J.T), info
+    J = 0.5 * (J + J.T)
+    info["factor"] = factor_free(J, env.free_index) if flag > 0 else None
+    if flag > 0 and info["factor"] is None:          # the descent's own check passed
+        flag = -1
+        info["reason"] = "end point not positive definite"
+    return q, flag, J, info
 
 
 def _follow_path(env, u_from, u_to, n, check, allow_snap):
@@ -155,7 +168,7 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
         iterations += int(ninfo["iterations"])
         if flag > 0:
             J = _accept(env, q_new, u_j, J)
-        stable = _stability(flag, J, env.free_index, check)
+        stable, factor = _stability(flag, J, env.free_index, check)
         if flag < 0 or stable is False:
             env.energy.set_frame_state(st_prev)
             if not allow_snap:
@@ -171,20 +184,22 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
             if flag < 0:
                 return {"ok": False, "iterations": iterations, "fail_at": j, "snaps": snaps,
                         "reason": "energy descent: " + dinfo["reason"]}
-            ninfo = dinfo
+            ninfo, factor = dinfo, dinfo["factor"]
         q = q_new
         st_prev = env.energy.get_frame_state()
-        last = (q, J, ninfo)
-    q, J, ninfo = last
+        last = (q, J, ninfo, factor)
+    q, J, ninfo, factor = last
     return {"ok": True, "q": q, "J": J, "newton": ninfo, "iterations": iterations,
-            "snaps": snaps, "reason": ""}
+            "snaps": snaps, "reason": "", "factor": factor}
 
 
 def tangent_prediction(env, control_node):
     """First-order predictor of the next equilibrium (``newton.predictor: tangent``).
 
     ``x_f ~ x_f,prev + S dx_b`` with ``S = -J_ff^{-1} J_fb`` at the committed
-    equilibrium (its Hessian ``env._last_J``, kept by the environment), i.e.
+    equilibrium (its Hessian ``env._last_J`` and the Cholesky factor of its
+    free block ``env._last_factor``, both kept by the environment; the factor
+    is the stability check's, so nothing is factored here), i.e.
     the interior follows the boundary along the tangent of the branch instead
     of staying where it was.  Returns the plain warm start ``env.q`` when no
     Hessian is available for the current state.  Newton then converges to the
@@ -196,14 +211,17 @@ def tangent_prediction(env, control_node):
     free, fixed = env.free_index, env.fixed_index
     xb_new = control_node
     dxb = np.asarray(xb_new, dtype=float) - env.q[fixed]
-    J_ff = J[np.ix_(free, free)]
     J_fb = J[np.ix_(free, fixed)]
-    try:
-        from scipy.linalg import cho_factor, cho_solve
-        dxf = -cho_solve(cho_factor(J_ff, lower=True, check_finite=False), J_fb @ dxb,
-                         check_finite=False)
-    except Exception:                                   # noqa: BLE001 -- not SPD: no prediction
-        return env.q
+    factor = getattr(env, "_last_factor", None)
+    if factor is None:
+        # No stored factor for this J (e.g. a state restored without one).
+        from newton import COUNTERS
+        COUNTERS["predictor_factorizations"] += 1
+        factor = factor_free(J, free)
+        COUNTERS["stability_factorizations"] -= 1     # counted as the predictor's
+        if factor is None:                             # not SPD: no prediction
+            return env.q
+    dxf = -factor.solve(J_fb @ dxb, kind="predictor")
     q = env.q.copy()
     q[free] += dxf
     q[fixed] = xb_new
@@ -223,7 +241,9 @@ def tangent_prediction(env, control_node):
 def quasistatic_step(env, control, use_inertia=False):
     """Equilibrium at ``Gamma(control)``, reached along the pose path from ``env.u_prev``.
 
-    Returns a dict with ``q``, ``flag`` (1 converged, -1 not), ``J`` (the
+    Returns a dict with ``q``, ``flag`` (1 converged, -1 not), ``factor``
+    (the stability check's Cholesky factor of ``J_ff`` at ``q``; None when the
+    check is off or did not pass), ``J`` (the
     Jacobian at ``q``), ``newton`` (the final solve's diagnostics),
     ``substeps``, ``newton_iterations`` (summed over every solve the step
     made), ``stable`` (True / False, or None when the check is off),
@@ -283,7 +303,7 @@ def quasistatic_step(env, control, use_inertia=False):
     q1, flag1, J1, ninfo1 = env._solve(q_start, node, use_inertia)
     if flag1 > 0:
         J1 = _accept(env, q1, control, J1)
-    stable1 = _stability(flag1, J1, env.free_index, check)
+    stable1, factor1 = _stability(flag1, J1, env.free_index, check)
     if pred and q_start is not env.q and not (flag1 > 0 and stable1 is not False):
         # The predicted start did not give a stable equilibrium: fall back to
         # the plain warm start before subdividing, so the predictor can only
@@ -294,10 +314,11 @@ def quasistatic_step(env, control, use_inertia=False):
         ninfo1 = dict(ninfo1, iterations=int(ninfo1["iterations"]) + it0)
         if flag1 > 0:
             J1 = _accept(env, q1, control, J1)
-        stable1 = _stability(flag1, J1, env.free_index, check)
+        stable1, factor1 = _stability(flag1, J1, env.free_index, check)
     out = {"q": q1, "flag": flag1, "J": J1, "newton": ninfo1, "substeps": 1,
            "newton_iterations": int(ninfo1["iterations"]), "stable": stable1,
-           "snap": False, "snaps": [], "reason": ninfo1.get("reason", "")}
+           "snap": False, "snaps": [], "reason": ninfo1.get("reason", ""),
+           "factor": factor1}
     if flag1 > 0 and stable1 is not False:
         return finish(out)
 
@@ -315,7 +336,8 @@ def quasistatic_step(env, control, use_inertia=False):
                 return finish({"q": r["q"], "flag": 1, "J": r["J"], "newton": r["newton"],
                                "substeps": n, "newton_iterations": iterations,
                                "stable": True if check else None,
-                               "snap": bool(r["snaps"]), "snaps": r["snaps"], "reason": ""})
+                               "snap": bool(r["snaps"]), "snaps": r["snaps"], "reason": "",
+                               "factor": r["factor"]})
             out["reason"] = f"substeps {n}: {r['reason']} at substep {r['fail_at']}"
             n *= 2
     elif snap:
@@ -329,7 +351,7 @@ def quasistatic_step(env, control, use_inertia=False):
                  "energy_trace": dinfo["energy_trace"]}
             return finish({"q": q, "flag": 1, "J": J, "newton": dinfo, "substeps": 1,
                            "newton_iterations": iterations, "stable": True, "snap": True,
-                           "snaps": [s], "reason": ""})
+                           "snaps": [s], "reason": "", "factor": dinfo["factor"]})
         out["reason"] = "energy descent: " + dinfo["reason"]
 
     # Nothing better was found: the main solve's result is returned (converged

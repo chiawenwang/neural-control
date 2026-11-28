@@ -590,7 +590,8 @@ def cmd_train(args):
     ev_fn = T.Evaluator(env, S["checkpoint"], S["param"], S["u0"], S["k_end"], objective=S["objective"],
                         reject_snap=bool(tr.reject_snap), grad_method=gm, jac_reg=float(tr.get("jac_reg", 0.0)),
                         ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=float(tr.stop_rms),
-                        max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name)
+                        max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
+                        grad_impl=str(tr.get("grad_impl", "reverse")))
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0

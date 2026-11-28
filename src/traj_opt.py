@@ -45,9 +45,13 @@ import time
 
 import numpy as np
 
-from implicit_grad_tools import multistep_adjoint_gradient, N_ADJOINT_SOLVES
+from implicit_grad_tools import multistep_adjoint_gradient, step_pull, N_ADJOINT_SOLVES
 
 OPTIMIZERS = ("adam", "lbfgs", "none")
+#: How the state gradient is computed: ``reverse`` after the rollout from the
+#: kept Hessians (multistep_adjoint_gradient), ``online`` during it
+#: (:class:`OnlineGradient`, paper Sec. IV-D / Algorithm 1).
+GRAD_IMPLS = ("reverse", "online")
 PARAMETERIZATIONS = ("net", "rates", "endpose")
 
 
@@ -72,6 +76,10 @@ class DirectRates:
     def vjp(self, xi, G):
         """``dL/dxi`` from ``G = dL/dr`` (M, k)."""
         return np.asarray(G, dtype=float).reshape(-1).copy()
+
+    def rate_at(self, xi, k):
+        """The rate of step k alone."""
+        return np.asarray(xi, dtype=float)[k * self.k:(k + 1) * self.k]
 
     def from_rates(self, R):
         """The ``xi`` whose rates are ``R`` -- exact for this parameterization."""
@@ -126,6 +134,34 @@ class NetRates:
 
     def rates(self, xi):
         return self._forward(xi)[2]
+
+    def _forward_one(self, xi, k):
+        W1, b1, W2, b2, W3, b3 = self.unpack(xi)
+        lam = k / self.M
+        h1 = np.tanh(W1[:, 0] * lam + b1)
+        h2 = np.tanh(W2 @ h1 + b2)
+        return lam, (W1, b1, W2, b2, W3, b3), h1, h2, W3 @ h2 + b3
+
+    def rate_at(self, xi, k):
+        """The rate of step k alone (input ``lambda = k / M``); O(P) work, no M-sized array."""
+        return self._forward_one(xi, k)[4]
+
+    def rate_jacobian(self, xi, k):
+        """``d r(lambda_k) / d xi``, shape (k, P): the network's Jacobian at one input."""
+        lam, (W1, b1, W2, b2, W3, b3), h1, h2, _ = self._forward_one(xi, k)
+        nk, h = self.k, self.h
+        D2 = W3 * (1.0 - h2 * h2)[None, :]            # d r / d z2      (k, h)
+        D1 = (D2 @ W2) * (1.0 - h1 * h1)[None, :]     # d r / d z1      (k, h)
+        eye = np.eye(nk)
+        parts = [
+            (D1 * lam).reshape(nk, h),                                    # W1 (h, 1)
+            D1,                                                           # b1
+            (D2[:, :, None] * h1[None, None, :]).reshape(nk, h * h),      # W2 (h, h)
+            D2,                                                           # b2
+            (eye[:, :, None] * h2[None, None, :]).reshape(nk, nk * h),    # W3 (k, h)
+            eye,                                                          # b3
+        ]
+        return np.concatenate(parts, axis=1)
 
     def vjp(self, xi, G):
         """``dL/dxi`` from ``G = dL/d(rates)`` (M, k): backpropagation through the MLP."""
@@ -207,6 +243,12 @@ class EndPose:
     def vjp(self, xi, G):
         return (self.dw[:, None] * np.asarray(G, dtype=float)).sum(axis=0)
 
+    def rate_at(self, xi, k):
+        return self.R_base[k] + self.dw[k] * np.asarray(xi, dtype=float)
+
+    def rate_jacobian(self, xi, k):
+        return self.dw[k] * np.eye(self.k)
+
     def aimed(self, u_end):
         """The offset that puts the final pose at ``u_end`` (gripper part)."""
         return np.asarray(u_end, dtype=float)[self.k_end:] - self.U_base[-1, self.k_end:]
@@ -276,12 +318,21 @@ def self_clearance(X, r_rod, skip=2):
     return float(d.min() - 2.0 * r_rod) if d.size else np.inf
 
 
-def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False):
+def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+            on_step=None, keep_q="all"):
     """Execute the commands ``U`` from ``checkpoint``; stop at the first failed step.
 
+    ``U`` is an (M, n_u) array, or any sequence with ``len`` whose items are
+    asked for in order (the online gradient computes each command when it is
+    needed, :class:`OnlineGradient`).
     ``keep_J``: ``last`` keeps the equilibrium Hessian of the final step only
     (all a terminal state gradient needs), ``all`` keeps every step's (the
-    frozen-tangent proxy needs them).  ``record`` adds the per-step arrays the
+    frozen-tangent proxy needs them), ``none`` keeps none (online).
+    ``keep_q``: ``all`` keeps every step's state in ``q_list``, ``last`` only
+    the final one (online without recording).
+    ``on_step(k, info, u_k)`` is called for every step that passed every check
+    -- the step's committed result, after substeps, snaps and rollbacks; a
+    failed step does not reach it.  ``record`` adds the per-step arrays the
     figures and the analysis need (states, contact per peg and edge).
     ``reject_snap``: a step flagged as a snap-through fails the rollout
     (trajectory objectives: the rod must stay on the initial branch).
@@ -291,7 +342,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False):
     M = len(U)
     pegs = pegs_of(env)
     nseg = env.nv - 1
-    out = {"ok": True, "reason": "", "steps": 0, "J_list": [None] * M, "snaps": 0, "snap_steps": [],
+    out = {"ok": True, "reason": "", "steps": 0, "J_list": [] if keep_J == "none" else [None] * M,
+           "snaps": 0, "snap_steps": [],
            "max_substeps": 0, "newton_iterations": 0, "unstable": 0, "max_penetration": 0.0,
            "max_strain": 0.0, "max_abs_holonomy": 0.0, "end_contact": False,
            "min_self_clearance": np.inf,
@@ -303,8 +355,9 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False):
                       "snap": np.zeros(M, dtype=bool), "substeps": np.zeros(M, dtype=int),
                       "holonomy": np.full(M, np.nan), "twist": np.full(M, np.nan)}
     for k in range(M):
+        u_k = U[k]
         try:
-            _, _, info = env.step(U[k])
+            _, _, info = env.step(u_k)
         except (ValueError, FloatingPointError, np.linalg.LinAlgError, RuntimeError) as exc:
             out.update(ok=False, reason=f"error at step {k}: {type(exc).__name__}: {exc}"[:160])
             break
@@ -330,9 +383,14 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False):
             if reject_snap:
                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
                 break
-        out["q_list"].append(q)
-        if keep_J == "all" or k == M - 1:
+        if keep_q == "all" or not out["q_list"]:
+            out["q_list"].append(q)
+        else:
+            out["q_list"][-1] = q
+        if keep_J == "all" or (keep_J == "last" and k == M - 1):
             out["J_list"][k] = info["J"]
+        if on_step is not None:
+            on_step(k, info, u_k)
         X = env.positions(q)
         strain = np.abs(np.linalg.norm(np.diff(X, axis=0), axis=1) / env.deltaL - 1.0).max()
         out["max_strain"] = max(out["max_strain"], float(strain))
@@ -396,6 +454,15 @@ class TerminalShape:
         A[-1] = a_last
         return L, A, {"shape": X}
 
+    def step_terms(self, env, k, q, M, dlam, record=True):
+        """Step k's share of the objective for the online gradient:
+        ``(loss_k, w_k a_k over the free DOFs or None, extra)`` -- only the
+        last step carries a term (``w_M = 1``)."""
+        if k < M - 1:
+            return 0.0, None, {}
+        L, a, X = terminal_loss(env, q, self.target, self.nodes)
+        return L, a, {"shape": X}
+
 
 class MidTracking:
     """Trajectory objective of task P: ``L = sum_k dlam |x_node,k - p_k|^2``, k = 1..M.
@@ -422,6 +489,144 @@ class MidTracking:
         full[:, 3 * self.node:3 * self.node + 3] = 2.0 * dlam * d
         return L, full[:, env.free_index], {"mids": mids, "err": np.linalg.norm(d, axis=1)}
 
+    def step_terms(self, env, k, q, M, dlam, record=True):
+        """Step k's share for the online gradient: ``dlam |x_node,k - p_k|^2``
+        and ``w_k a_k = 2 dlam (x_node,k - p_k)`` on the node's free DOFs (the
+        rows of :meth:`__call__`).  ``extra`` has the mid node and its error
+        when ``record``."""
+        mid = env.positions(q)[self.node]
+        d = mid - self.ref[k]
+        full = np.zeros(env.n_dof)
+        full[3 * self.node:3 * self.node + 3] = 2.0 * dlam * d
+        extra = {"mid": mid, "err": float(np.linalg.norm(d))} if record else {}
+        return float(dlam * (d @ d)), full[env.free_index], extra
+
+
+# ===================================================================== online gradient
+
+class OnlineGradient:
+    """The state gradient accumulated during the rollout (paper Sec. IV-D, Algorithm 1).
+
+    Used as the command sequence of :func:`rollout` (``len`` and in-order
+    items) and as its ``on_step``.  Command k is computed when the rollout
+    asks for it, ``u_k = u_{k-1} + dlam r_k`` with ``r_k`` from the
+    parameterization at step k alone, and with it the pose Jacobian
+    ``J_k = J_{k-1} + dlam dr_k/dxi`` (eq. (6); not for direct rates).  After
+    step k is accepted, its loss term is added to ``L`` and, when it carries
+    a source ``w_k a_k``, the pull ``pi_k`` is made with the stability check's
+    Cholesky factor of that step (:func:`implicit_grad_tools.step_pull`; no
+    factorization) and accumulated (eq. (21))::
+
+        zeta_k = zeta_{k-1} + w_k pi_k^T J_k                (network, end pose)
+        Pi_k   = Pi_{k-1}   + w_k pi_k                      (direct rates)
+
+    so that ``dL/dxi = zeta_M``, or ``dL/dr_j = dlam (Pi_M - Pi_{j-1})``.
+    Between steps only ``u_k``, ``J_k``, ``zeta`` (or ``Pi``) and the current
+    step's equilibrium and factor are held; ``record=False`` keeps nothing
+    that grows with M except the direct rates' ``Pi`` (M x k, the size of
+    the gradient itself).  ``uid_log`` records (when recording), per step
+    with a source, the uid of the factor the pull used.
+    """
+
+    def __init__(self, env, param, xi, u0, k_end, objective, dlam, M, record=True):
+        self.env, self.param, self.xi = env, param, np.asarray(xi, dtype=float)
+        self.u0, self.k_end = np.asarray(u0, dtype=float), int(k_end)
+        self.objective, self.dlam, self.M, self.record = objective, float(dlam), int(M), record
+        self.prefix = getattr(param, "kind", "") == "rates"
+        P = param.P
+        self.J = None if self.prefix else np.zeros((param.k, P))
+        self.zeta = np.zeros(P)
+        self.Pi_run = np.zeros(param.k)
+        self.Pi = []
+        self.L = 0.0
+        self.extra = {}
+        self.uid_log = []
+        self.U = [] if record else None       # the commands, only when recording
+        self.t_grad = 0.0                     # time spent on the gradient's own work
+        self._next = 0
+        self._u = self.u0.copy()
+
+    def __len__(self):
+        return self.M
+
+    def __getitem__(self, k):
+        if k != self._next:
+            raise IndexError(f"OnlineGradient: command {k} asked for out of order (next is {self._next})")
+        self._next += 1
+        u = self._u.copy()
+        u[self.k_end:] += self.dlam * self.param.rate_at(self.xi, k)
+        if not self.prefix:
+            t = time.perf_counter()
+            self.J += self.dlam * self.param.rate_jacobian(self.xi, k)
+            self.t_grad += time.perf_counter() - t
+        self._u = u
+        if self.record:
+            self.U.append(u)
+        return u
+
+    def __call__(self, k, info, u_k):
+        t = time.perf_counter()
+        try:
+            self._accumulate(k, info, u_k)
+        finally:
+            self.t_grad += time.perf_counter() - t
+
+    def _accumulate(self, k, info, u_k):
+        env = self.env
+        L_k, wa, extra = self.objective.step_terms(env, k, info["q"], self.M, self.dlam,
+                                                   record=self.record)
+        self.L += L_k
+        for key, v in extra.items():
+            if key == "shape" or self.record:
+                self.extra.setdefault(key, []).append(v)
+        if wa is not None and np.any(wa):
+            factor = info.get("factor")
+            if factor is None:
+                raise np.linalg.LinAlgError(
+                    f"step {k}: no stability-check factor (the online gradient needs "
+                    f"newton.stability_check: true and a stable state)")
+            pi = step_pull(info["J"], env.free_index, env.fixed_index, wa, u_k, env.deltaL,
+                           factor=factor)[self.k_end:]
+            if self.record:
+                self.uid_log.append((k, factor.uid))
+            if self.prefix:
+                self.Pi_run = self.Pi_run + pi
+            else:
+                self.zeta += pi @ self.J
+        if self.prefix:
+            self.Pi.append(self.Pi_run.copy())
+
+    def gradient(self):
+        """``dL/dxi`` after the last step."""
+        if not self.prefix:
+            return self.zeta.copy()
+        Pi = np.asarray(self.Pi)
+        before = np.vstack([np.zeros((1, Pi.shape[1])), Pi[:-1]])          # Pi_{j-1}
+        return (self.dlam * (Pi[-1][None, :] - before)).reshape(-1)
+
+    def extras(self):
+        """The objective's extra quantities, in the shape ``__call__`` gives them."""
+        out = {}
+        if "shape" in self.extra:
+            out["shape"] = self.extra["shape"][-1]
+        if "mid" in self.extra:
+            out["mids"] = np.asarray(self.extra["mid"])
+            out["err"] = np.asarray(self.extra["err"])
+        return out
+
+
+def _stream_workspace_violation(param, xi, u0, k_end, dlam, M, bounds):
+    """:func:`workspace_violation` of the commands, computed one at a time (no M-sized array)."""
+    if bounds is None:
+        return 0.0
+    lo, hi = bounds
+    u = np.asarray(u0, dtype=float)[k_end:].copy()
+    worst = 0.0
+    for k in range(M):
+        u = u + dlam * param.rate_at(xi, k)
+        worst = max(worst, float(np.max(np.maximum(u - hi, 0.0) + np.maximum(lo - u, 0.0))))
+    return worst
+
 
 # ===================================================================== evaluator
 
@@ -442,7 +647,17 @@ class Evaluator:
     def __init__(self, env, checkpoint, param, u0, k_end, target_shape=None, nodes=None, *,
                  grad_method="state", jac_reg=0.0, ws_bounds=None, workspace="reject",
                  stop_rms=0.0, max_rollouts=500, max_failures=20, verbose=True, tag="",
-                 objective=None, reject_snap=False):
+                 objective=None, reject_snap=False, grad_impl="reverse", online_record=True):
+        if grad_impl not in GRAD_IMPLS:
+            raise ValueError(f"grad_impl must be one of {GRAD_IMPLS}, got {grad_impl!r}")
+        if grad_impl == "online":
+            if grad_method != "state":
+                raise ValueError("grad_impl: online computes the state gradient only (grad_method: state)")
+            if not (getattr(env, "newton_cfg", {}) or {}).get("stability_check", False):
+                raise ValueError("grad_impl: online needs newton.stability_check: true -- every "
+                                 "accepted state is factored by the stability check, and that "
+                                 "factor is the adjoint's")
+        self.grad_impl, self.online_record = grad_impl, bool(online_record)
         self.env, self.checkpoint, self.param = env, checkpoint, param
         self.u0, self.k_end = np.asarray(u0, float), int(k_end)
         self.M = env.Nsteps
@@ -495,19 +710,66 @@ class Evaluator:
         self.grad_time.append(time.time() - t)
         return L, g, extra
 
+    def rollout_online(self, xi, record=None):
+        """The rollout with the online state gradient: ``(acc, res)``.
+
+        Commands are made step by step (:class:`OnlineGradient`); the
+        workspace is checked first by a pass that keeps no M-sized array, so a
+        command outside it costs no rollout, as with :meth:`rollout_xi`.
+        ``record`` (default ``online_record``): keep the states and the
+        objective's per-step quantities; False keeps nothing that grows with M.
+        """
+        record = self.online_record if record is None else bool(record)
+        ws = _stream_workspace_violation(self.param, xi, self.u0, self.k_end, self.dlam, self.M,
+                                         self.ws_bounds)
+        acc = OnlineGradient(self.env, self.param, xi, self.u0, self.k_end, self.objective,
+                             self.dlam, self.M, record=record)
+        if self.workspace == "reject" and ws > 1e-12:
+            return acc, {"ok": False, "reason": f"workspace (+{ws:.3g})", "skipped": True,
+                         "ws_violation": ws, "steps": 0}
+        res = rollout(self.env, self.checkpoint, acc, keep_J="none", record=record,
+                      reject_snap=self.reject_snap, on_step=acc,
+                      keep_q="all" if record else "last")
+        res["ws_violation"] = ws
+        return acc, res
+
     def __call__(self, xi):
-        """One evaluation: ``(ok, loss, grad, info)``; may raise StopTraining."""
+        """One evaluation: ``(ok, loss, grad, info)``; may raise StopTraining.
+
+        A ``LinAlgError`` from the adjoint (or, online, from inside the
+        rollout's accumulation) makes the evaluation an infeasible trial, as a
+        failed rollout (paper Sec. IV-D); training goes on.
+        """
         if self.n_rollouts >= self.max_rollouts:
             self._halt(f"rollout budget ({self.max_rollouts}) used")
         xi = np.asarray(xi, dtype=float).copy()
-        U, res = self.rollout_xi(xi)
+        acc = None
+        try:
+            if self.grad_impl == "online":
+                acc, res = self.rollout_online(xi)
+                U = None
+            else:
+                U, res = self.rollout_xi(xi)
+        except np.linalg.LinAlgError as exc:
+            U, res = None, {"ok": False, "reason": f"adjoint: {exc}"[:160], "steps": 0}
         if not res.get("skipped"):
             self.n_rollouts += 1
         self.n_evals += 1
         ev = {"xi": xi, "U": U, "ok": res["ok"], "reason": res["reason"], "loss": np.inf,
               "g": None, "rms": np.nan, "res": res, "idx": self.n_evals - 1}
         if res["ok"]:
-            L, g, extra = self.gradient(xi, U, res)
+            try:
+                if acc is not None:
+                    L, g, extra = acc.L, acc.gradient(), acc.extras()
+                    self.grad_time.append(acc.t_grad)
+                    if acc.U is not None:
+                        ev["U"] = U = np.asarray(acc.U)
+                else:
+                    L, g, extra = self.gradient(xi, U, res)
+            except np.linalg.LinAlgError as exc:
+                res["ok"], res["reason"] = False, f"adjoint: {exc}"[:160]
+                ev.update(ok=False, reason=res["reason"])
+        if res["ok"]:
             ev.update(loss=L, g=g, rms=float(np.sqrt(L)), **extra)
             if self.best is None or L < self.best["loss"]:
                 self.best = ev

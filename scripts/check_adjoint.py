@@ -36,6 +36,20 @@ NumPy only.  Checks, in order:
      with S_j = -J_ff^{-1} J_fb formed explicitly (terminal and trajectory
      objectives), to the round-off of the problem, eps * cond(J_ff)
 
+The online gradient (train.grad_impl: online; paper Sec. IV-D, Algorithm 1):
+  c, d also compare the online gradient with the same central differences
+  g. Experiment A: online against reverse on the same parameters and start --
+     loss, every step's state and command, snap flags, feasibility, gradient:
+     terminal and trajectory objectives, without contact and with pegs, a
+     terminal objective with a mid-rollout snap, NetRates and DirectRates
+  h. Experiment B: the work counters of both implementations on the same
+     rollouts (online: no adjoint factorization, no predictor factorization);
+     the adjoint uses each step's own stability-check factor (same uid), and
+     that factor is of the step's returned J_ff (|L L^T - J_ff| / |J_ff|) for
+     main solves, subdivided steps and energy descents
+  i. Experiment D (report only): tracemalloc peak memory of both
+     implementations for M = 50, 100, 200 (online without recording)
+
 Removed with the pipe task (2026-11-28): the one-clamped-end pipe scene, whose
 state gradient was off from the converged central differences by 1.4e-4
 relative; the cause was not found.
@@ -197,6 +211,9 @@ def gradient_check(tag, env, cp, u0, param, xi0, objective, reject_snap, proxy=T
         raise RuntimeError(f"{tag}: base rollout failed: {base['reason']}")
     res0 = base["res"]
     g_s = base["g"]
+    g_o = T.Evaluator(env, cp, param, u0, 6, objective=objective, grad_method="state",
+                      grad_impl="online", ws_bounds=None, reject_snap=reject_snap,
+                      max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False)(xi0)["g"]
     g_p = mk("proxy")(xi0)["g"] if proxy else None
     X0 = env.positions(res0["q_list"][-1])
     print(f"       {tag}: M = {len(res0['q_list'])}, nv = {env.nv}, L = {base['loss']:.6e}, "
@@ -204,7 +221,7 @@ def gradient_check(tag, env, cp, u0, param, xi0, objective, reject_snap, proxy=T
           f"|g| = {np.linalg.norm(g_s):.3e}" + (f", contact: {contact(res0)}" if contact else ""))
 
     rng = np.random.default_rng(1)
-    e_g, e_f, ep_g, ep_f, same = [], [], [], [], True
+    e_g, e_f, ep_g, ep_f, eo_g, eo_f, same = [], [], [], [], [], [], True
     for j in range(N_DIR):
         d = rng.normal(size=xi0.size)
         d /= np.linalg.norm(d)
@@ -220,6 +237,8 @@ def gradient_check(tag, env, cp, u0, param, xi0, objective, reject_snap, proxy=T
         gd_s = float(g_s @ d)
         e_g.append(abs(gd_s - fd) / np.linalg.norm(g_s))
         e_f.append(abs(gd_s - fd) / max(abs(fd), 1e-300))
+        eo_g.append(abs(float(g_o @ d) - fd) / np.linalg.norm(g_o))
+        eo_f.append(abs(float(g_o @ d) - fd) / max(abs(fd), 1e-300))
         line = f"         d{j}: fd {fd:+.10e}   state {gd_s:+.10e}"
         if proxy:
             gd_p = float(g_p @ d)
@@ -230,6 +249,10 @@ def gradient_check(tag, env, cp, u0, param, xi0, objective, reject_snap, proxy=T
     report(f"{tag}: perturbed rollouts on the base branch", 0.0 if same else 1.0, 0.5)
     report(f"{tag}: state  max |g.d - fd| / |g|", max(e_g), TOL_FD)
     report(f"{tag}: state  max |g.d - fd| / |fd|", max(e_f), TOL_FD)
+    report(f"{tag}: online max |g.d - fd| / |g|", max(eo_g), TOL_FD)
+    report(f"{tag}: online max |g.d - fd| / |fd|", max(eo_f), TOL_FD)
+    print(f"         online vs reverse: |g_online - g_reverse| / |g_reverse| = "
+          f"{np.linalg.norm(g_o - g_s) / np.linalg.norm(g_s):.3e}")
     if proxy:
         print(f"         proxy (reported only): max |g.d - fd| / |g| = {max(ep_g):.3e}, "
               f"max |g.d - fd| / |fd| = {max(ep_f):.3e}, |g_proxy - g_state| / |g_state| = "
@@ -318,11 +341,14 @@ def branch_check(tag, env, cp, u0, M, rates, cap=None):
     U0, res0 = ev.rollout_xi(xi0, record=True)
     base = ev(xi0)
     g = base["g"]
+    g_o = T.Evaluator(env, cp, param, u0, 6, objective=obj, grad_method="state", grad_impl="online",
+                      jac_reg=0.0, ws_bounds=None, max_rollouts=10 ** 6, max_failures=10 ** 6,
+                      verbose=False)(xi0)["g"]
     X0 = env.positions(res0["q_list"][-1])
     print(f"       {tag}: M = {M}, substeps per step {res0['rec']['substeps'].tolist()}, snaps at "
           f"{res0['snap_steps'] or 'none'}, L = {base['loss']:.4e}, |g| = {np.linalg.norm(g):.3e}")
     rng = np.random.default_rng(2)
-    e_g, e_f, same, snaps, skipped = [], [], True, [], []
+    e_g, e_f, same, snaps, skipped, eo_g, eo_f = [], [], True, [], [], [], []
     j = draws = 0
     while j < N_DIR and draws < 3 * N_DIR:
         draws += 1
@@ -346,8 +372,10 @@ def branch_check(tag, env, cp, u0, M, rates, cap=None):
             L.append(ev.objective(env, res, ev.dlam)[0])
         fd = (L[0] - L[1]) / (2 * H_FD)
         e_g.append(abs(g @ d - fd) / np.linalg.norm(g))
+        eo_g.append(abs(g_o @ d - fd) / np.linalg.norm(g_o))
         if abs(fd) >= 1e-2 * np.linalg.norm(g):
             e_f.append(abs(g @ d - fd) / abs(fd))
+            eo_f.append(abs(g_o @ d - fd) / abs(fd))
         print(f"         d{j}: fd {fd:+.10e}   state {g @ d:+.10e}   |g.d - fd| / |fd| "
               f"{abs(g @ d - fd) / max(abs(fd), 1e-300):.2e}"
               + ("" if abs(fd) >= 1e-2 * np.linalg.norm(g) else "  (|fd| < 0.01 |g|: not asserted)"))
@@ -357,6 +385,10 @@ def branch_check(tag, env, cp, u0, M, rates, cap=None):
     report(f"{tag}: perturbed rollouts end on the base's final branch", 0.0 if same else 1.0, 0.5)
     report(f"{tag}: state  max |g.d - fd| / |g|", max(e_g), TOL_FD)
     report(f"{tag}: state  max |g.d - fd| / |fd| (|fd| >= 0.01 |g|)", max(e_f) if e_f else 0.0, TOL_FD)
+    report(f"{tag}: online max |g.d - fd| / |g|", max(eo_g), TOL_FD)
+    report(f"{tag}: online max |g.d - fd| / |fd| (|fd| >= 0.01 |g|)", max(eo_f) if eo_f else 0.0, TOL_FD)
+    print(f"         online vs reverse: |g_online - g_reverse| / |g_reverse| = "
+          f"{np.linalg.norm(g_o - g) / np.linalg.norm(g):.3e}")
     print(f"         ({time.time() - t0:.0f} s)")
     return res0
 
@@ -415,6 +447,193 @@ for name, objective in (("terminal", obj), ("trajectory", T.MidTracking(ref, env
     tol_f = np.finfo(float).eps * cond
     print(f"       {name}: max cond(J_ff) over the steps {cond:.2e} -> tolerance eps * cond = {tol_f:.1e}")
     report(f"{name}: proxy rows vs the explicit formula, entry by entry", rel(g_seq, hand), tol_f)
+
+
+# ------------------------------------------------------------------ g / h / i
+import newton                                                            # noqa: E402
+import continuation as cont                                              # noqa: E402
+
+TOL_IMPL = 1e-7        # online vs reverse gradient: rounding (states differ by ~1e-15)
+
+
+def compare_impls(tag, env, cp, u0, param, xi, obj, reject_snap=False):
+    """Experiment A on one case: both implementations, same parameters and start."""
+    out = {}
+    for impl in ("reverse", "online"):
+        ev = T.Evaluator(env, cp, param, u0, 6, objective=obj, grad_method="state", grad_impl=impl,
+                         ws_bounds=None, reject_snap=reject_snap, max_rollouts=10 ** 6,
+                         max_failures=10 ** 6, verbose=False)
+        newton.reset_counters()
+        out[impl] = (ev(xi), dict(newton.COUNTERS))
+    (er, cr), (eo, co) = out["reverse"], out["online"]
+    report(f"{tag}: same feasibility ({er['ok']} / {eo['ok']})", 0.0 if er["ok"] == eo["ok"] else 1.0, 0.5)
+    if er["ok"] and eo["ok"]:
+        Qr, Qo = np.asarray(er["res"]["q_list"]), np.asarray(eo["res"]["q_list"])
+        dq = float(np.abs(Qr - Qo).max())
+        dU = float(np.abs(er["U"] - eo["U"]).max())
+        dg = float(np.linalg.norm(er["g"] - eo["g"]) / np.linalg.norm(er["g"]))
+        dL = abs(er["loss"] - eo["loss"]) / abs(er["loss"])
+        print(f"       {tag}: M = {len(Qr)}, snaps {er['res']['snap_steps'] or 'none'} / "
+              f"{eo['res']['snap_steps'] or 'none'}; states bitwise equal: {np.array_equal(Qr, Qo)} "
+              f"(max |dq| {dq:.2e}), commands max |du| {dU:.2e}, |dL|/L {dL:.2e}")
+        report(f"{tag}: same snap steps", 0.0 if er["res"]["snap_steps"] == eo["res"]["snap_steps"] else 1.0, 0.5)
+        report(f"{tag}: |dL| / L", dL, 1e-10)
+        report(f"{tag}: |g_online - g_reverse| / |g_reverse|", dg, TOL_IMPL)
+    print(f"       counters  reverse {cr}\n                 online  {co}")
+    report(f"{tag}: online makes no adjoint factorization", co["adjoint_factorizations"], 0.5)
+    report(f"{tag}: no predictor factorization (both)",
+           co["predictor_factorizations"] + cr["predictor_factorizations"], 0.5)
+    return out
+
+
+print("\ng. Experiment A: online vs reverse (same parameters, same start)")
+M = 10
+env, cp, u0 = example_scene(M)
+R0 = np.tile([-0.1, 0.05, 0.05, 0.2, 0.1, 0.3], (M, 1))
+res_t = T.rollout(env, cp, T.commands(u0, 1.02 * R0, 6, 1 / M))
+term = T.TerminalShape(env.positions(res_t["q_list"][-1]), T.free_nodes(env))
+traj = T.MidTracking(np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]]), env.mid_node)
+net = T.NetRates(M, 6, hidden=64, seed=0)
+xi_n = net.from_rates(R0, maxiter=3000)[0]
+compare_impls("no contact / terminal / NetRates", env, cp, u0, net, xi_n, term)
+compare_impls("no contact / trajectory / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), traj)
+compare_impls("no contact / trajectory / NetRates", env, cp, u0, net, xi_n, traj)
+
+cfg, env, cp, u0 = scene("task_shape_pegs_3d.yaml")
+M = env.Nsteps
+R0 = straight_rates(M, np.array(cfg.task.shape_targets.P1.du, dtype=float))
+term = T.TerminalShape(env.positions(final_state(env, cp, u0, 1.05 * R0)["q_list"][-1]), T.free_nodes(env))
+net = T.NetRates(M, 6, hidden=64, seed=0)
+compare_impls("pegs / terminal / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), term)
+compare_impls("pegs / terminal / NetRates", env, cp, u0, net, net.from_rates(R0, maxiter=3000)[0], term)
+
+cfg, env, cp, u0 = scene("task_path_peg_3d.yaml")
+M = env.Nsteps
+R0 = straight_rates(M, np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]))
+res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
+traj = T.MidTracking(np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]]), env.mid_node)
+net = T.NetRates(M, 6, hidden=64, seed=0)
+compare_impls("path / trajectory / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), traj, True)
+compare_impls("path / trajectory / NetRates", env, cp, u0, net, net.from_rates(R0, maxiter=3000)[0], traj, True)
+
+M = 8
+env, cp, u0 = example_scene(M, pre=np.array([-0.3, 0, 0, 0, 0, 0]))
+R0 = np.tile([0, 0, 0, 0, -1.5 * M, 0], (M, 1)).astype(float)
+term = T.TerminalShape(env.positions(T.rollout(env, cp, T.commands(u0, 1.02 * R0, 6, 1 / M))["q_list"][-1]),
+                       T.free_nodes(env))
+snapcase = compare_impls("snap mid-rollout / terminal / DirectRates", env, cp, u0, T.DirectRates(M, 6),
+                         R0.reshape(-1), term)
+report("snap case: a snap happened", 0.0 if snapcase["reverse"][0]["res"]["snap_steps"] else 1.0, 0.5)
+
+
+print("\nh. Experiment B: the adjoint's factor is the step's stability-check factor of the step's J_ff")
+
+
+class Probe(T.OnlineGradient):
+    """The online accumulator, recording per step the factor's origin, uid and residual."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.rows = []
+
+    def __call__(self, k, info, u_k):
+        f, J, fr = info["factor"], info["J"], self.env.free_index
+        J_ff = J[np.ix_(fr, fr)]
+        L = f.L
+        err = float(np.linalg.norm(L @ L.T - J_ff) / np.linalg.norm(J_ff))
+        last = info["snaps"][-1] if info["snaps"] else None
+        kind = ("descent" if last and last["kind"] == "descent" and last["substep"] == last["of"]
+                else "substeps" if info["substeps"] > 1 else "main")
+        n = len(self.uid_log)
+        super().__call__(k, info, u_k)
+        used = self.uid_log[-1][1] if len(self.uid_log) > n else None
+        self.rows.append((k, kind, err, f.uid, used))
+
+
+def probe_run(tag, env, cp, u0, M, rates, cap=None):
+    if cap is not None:
+        env.max_newton_iter = cap
+    R0 = np.tile(np.asarray(rates, float), (M, 1))
+    ref = np.array([env.positions(q)[env.mid_node] for q in
+                    T.rollout(env, cp, T.commands(u0, 1.02 * R0, 6, 1 / M))["q_list"]])
+    acc = Probe(env, T.DirectRates(M, 6), R0.reshape(-1), u0, 6, T.MidTracking(ref, env.mid_node),
+                1.0 / M, M, record=True)
+    newton.reset_counters()
+    res = T.rollout(env, cp, acc, keep_J="none", on_step=acc)
+    kinds = {}
+    for k, kind, err, uid, used in acc.rows:
+        kinds.setdefault(kind, []).append((err, uid == used))
+    print(f"       {tag}: ok {res['ok']}, snaps at {res.get('snap_steps') or 'none'}; "
+          f"counters {dict(newton.COUNTERS)}")
+    for kind, v in kinds.items():
+        print(f"         {kind:8s}: {len(v)} steps, max |L L^T - J_ff| / |J_ff| {max(e for e, _ in v):.2e}, "
+              f"adjoint used the step's own factor: {all(u for _, u in v)}")
+        report(f"{tag} / {kind}: |L L^T - J_ff| / |J_ff|", max(e for e, _ in v), 1e-13)
+        report(f"{tag} / {kind}: the pull used the step's factor (uid)", 0.0 if all(u for _, u in v) else 1.0, 0.5)
+    report(f"{tag}: online made no adjoint factorization", newton.COUNTERS["adjoint_factorizations"], 0.5)
+    return kinds
+
+
+env, cp, u0 = example_scene(3, pre=np.array([-0.15, 0, 0, 0, 0, 0]))
+k_sub = probe_run("subdivided steps (cap 10)", env, cp, u0, 3, [-0.3, 0, 0.15, 0, 0.9, 0], cap=10)
+env, cp, u0 = example_scene(8, pre=np.array([-0.3, 0, 0, 0, 0, 0]))
+k_snap = probe_run("arch flip, trajectory objective", env, cp, u0, 8, [0, 0, 0, 0, -12, 0])
+report("main-solve steps were covered", 0.0 if "main" in k_snap else 1.0, 0.5)
+report("subdivided steps were covered", 0.0 if "substeps" in k_sub else 1.0, 0.5)
+# A descent's own factor: the flip done in one descent, checked directly.
+env, cp, u0 = example_scene(8, pre=np.array([-0.3, 0, 0, 0, 0, 0]))
+u_flip = u0.copy()
+u_flip[10] = -1.5
+newton.reset_counters()
+q_d, flag_d, J_d, dinfo = cont._descend(env, env.q, env._control_node_from_pose(u_flip), u_flip)
+fr = env.free_index
+J_ff = J_d[np.ix_(fr, fr)]
+L = dinfo["factor"].L if dinfo["factor"] is not None else None
+err_d = float(np.linalg.norm(L @ L.T - J_ff) / np.linalg.norm(J_ff)) if L is not None else np.inf
+print(f"       one energy descent to the flipped arch: converged {flag_d > 0} in {dinfo['iterations']} "
+      f"iterations; its factor's |L L^T - J_ff| / |J_ff| = {err_d:.2e}; counters {dict(newton.COUNTERS)}")
+report("descent: |L L^T - J_ff| / |J_ff| of the returned J", err_d, 1e-13)
+
+
+print("\ni. Experiment D (report only): tracemalloc peak of one evaluation (rollout + gradient)")
+import tracemalloc                                                      # noqa: E402
+
+
+def peak_of(fn):
+    tracemalloc.start()
+    fn()
+    _, pk = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return pk
+
+
+print(f"       {'M':>5s}  {'objective / param':28s} {'reverse':>12s} {'online':>12s}   (KiB, nv = 15)")
+for M in (50, 100, 200):
+    cfg = load_config(_ROOT / "configs" / "example_3d_twist.yaml")
+    cfg["workspace"]["enabled"] = False
+    cfg["rod"]["nv"] = 15
+    cfg["rod"]["total_time"] = M * cfg["rod"]["dt"]
+    env = build_env(cfg)
+    reset_env(env, cfg)
+    u0 = initial_control(cfg)
+    env.settle(u0)
+    cp = env.get_state()
+    R0 = np.tile([-0.1, 0.05, 0.05, 0.2, 0.1, 0.3], (M, 1))
+    res_t = T.rollout(env, cp, T.commands(u0, 1.02 * R0, 6, 1 / M))
+    term = T.TerminalShape(env.positions(res_t["q_list"][-1]), T.free_nodes(env))
+    traj = T.MidTracking(np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]]), env.mid_node)
+    net = T.NetRates(M, 6, hidden=64, seed=0)
+    xi_n = net.from_rates(R0, maxiter=500)[0]
+    for name, param, xi, obj in (("terminal / NetRates", net, xi_n, term),
+                                 ("trajectory / DirectRates", T.DirectRates(M, 6), R0.reshape(-1), traj),
+                                 ("trajectory / NetRates", net, xi_n, traj)):
+        pk = {}
+        for impl in ("reverse", "online"):
+            ev = T.Evaluator(env, cp, param, u0, 6, objective=obj, grad_impl=impl, online_record=False,
+                             ws_bounds=None, max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False)
+            ev(xi)                                        # warm-up
+            pk[impl] = peak_of(lambda: ev(xi))
+        print(f"       {M:5d}  {name:28s} {pk['reverse'] / 1024:12.1f} {pk['online'] / 1024:12.1f}")
 
 print("\n" + "=" * 72)
 print(f"{sum(results)}/{len(results)} checks passed"

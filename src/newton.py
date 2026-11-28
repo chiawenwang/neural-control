@@ -44,6 +44,28 @@ import numpy as np
 from contact import get_contact_energy, get_contact_forces, any_crossed, step_cap_factor
 
 
+#: Work counters of the stepping and the gradient (paper Experiment B).  Reset
+#: with :func:`reset_counters`; read them directly.
+COUNTERS = {}
+
+
+def reset_counters():
+    """Zero every counter of :data:`COUNTERS`."""
+    COUNTERS.clear()
+    COUNTERS.update({
+        "equilibrium_solves": 0,          # solve_equilibrium calls
+        "newton_iterations": 0,           # their iterations
+        "stability_factorizations": 0,    # factor_free: Cholesky of J_ff (the stability check)
+        "predictor_solves": 0,            # tangent predictor solves with a stored factor
+        "predictor_factorizations": 0,    # tangent predictor had to factor itself
+        "adjoint_factorizations": 0,      # adjoint_pull factoring J_ff itself (reverse)
+        "adjoint_triangular_solves": 0,   # two per adjoint solve with a factor
+    })
+
+
+reset_counters()
+
+
 def solve_equilibrium(q_start, *,
                       energy,
                       W,
@@ -80,6 +102,7 @@ def solve_equilibrium(q_start, *,
     """
     q = np.asarray(q_start, dtype=float).copy()
     free = free_index
+    COUNTERS["equilibrium_solves"] += 1
 
     def residual(qq, want_jac):
         """f = F_inertia - F_elastic - F_contact - W, and optionally J = df/dq."""
@@ -118,8 +141,10 @@ def solve_equilibrium(q_start, *,
 
     for it in range(max_iter):
         if not np.isfinite(r):
+            COUNTERS["newton_iterations"] += it
             return q, -1, J, _info(it, r, n_backtracks, n_regularized, "residual overflow")
         if r < tol:
+            COUNTERS["newton_iterations"] += it
             return q, 1, J, _info(it, r, n_backtracks, n_regularized, "")
 
         J_ff = J[np.ix_(free, free)]
@@ -173,6 +198,7 @@ def solve_equilibrium(q_start, *,
             # max_iter.
             stalled += 1
             if stalled > max_stalled_steps:
+                COUNTERS["newton_iterations"] += it
                 return q, -1, J, _info(it, r, n_backtracks, n_regularized,
                                        "line search and regularization both stalled")
             q_try = q.copy()
@@ -188,6 +214,7 @@ def solve_equilibrium(q_start, *,
         if len(recent) > memory:
             recent.pop(0)
 
+    COUNTERS["newton_iterations"] += max_iter
     return q, -1, J, _info(max_iter, r, n_backtracks, n_regularized,
                            "max iterations reached")
 
@@ -223,19 +250,67 @@ def _info(iters, residual, n_backtracks, n_regularized, reason):
 # rollout then continues on (src/continuation.py).
 
 
+class CholeskyFactor:
+    """The Cholesky factor of ``J_ff`` at one accepted equilibrium.
+
+    Made by :func:`factor_free` -- the stability check -- and kept, so that the
+    step's adjoint solve (online gradient) and the next step's tangent
+    predictor use it instead of factoring again.  ``uid`` identifies the
+    factorization (counted up per factorization made), ``cf`` is scipy's
+    ``cho_factor`` result, ``L`` the lower factor itself.
+    """
+
+    _next_uid = 0
+
+    def __init__(self, cf):
+        CholeskyFactor._next_uid += 1
+        self.uid = CholeskyFactor._next_uid
+        self.cf = cf
+
+    @property
+    def L(self):
+        return np.tril(self.cf[0])
+
+    def solve(self, b, kind="adjoint"):
+        """``J_ff^{-1} b``: two triangular solves with the stored factor.
+
+        ``kind`` says who solves, for the counters: ``adjoint`` (two
+        triangular solves counted) or ``predictor`` (one predictor solve).
+        """
+        from scipy.linalg import cho_solve
+        if kind == "adjoint":
+            COUNTERS["adjoint_triangular_solves"] += 2
+        else:
+            COUNTERS["predictor_solves"] += 1
+        return cho_solve(self.cf, b, check_finite=False)
+
+
+def factor_free(J, free_index):
+    """The stability check: a :class:`CholeskyFactor` of ``J_ff`` when it is
+    positive definite (a strict local minimum of the potential), else None.
+
+    ``J`` is the symmetric Hessian the stepping returns, so its free block is
+    factored as it is.
+    """
+    from scipy.linalg import cho_factor, LinAlgError
+    COUNTERS["stability_factorizations"] += 1
+    H = J[np.ix_(free_index, free_index)]
+    if not np.all(np.isfinite(H)):
+        return None
+    try:
+        return CholeskyFactor(cho_factor(H, lower=True, check_finite=False))
+    except LinAlgError:
+        return None
+
+
 def is_stable(J, free_index):
     """Whether the equilibrium with residual Jacobian ``J`` is a strict local
-    minimum of the potential: ``J_ff`` positive definite, decided by a Cholesky
-    factorization of its symmetric part (the adjoint reuses the factor)."""
-    H = J[np.ix_(free_index, free_index)]
-    H = 0.5 * (H + H.T)
-    if not np.all(np.isfinite(H)):
-        return False
-    try:
-        np.linalg.cholesky(H)
-    except np.linalg.LinAlgError:
-        return False
-    return True
+    minimum of the potential: the symmetric part of ``J_ff`` positive definite,
+    decided by a Cholesky factorization that is discarded.  For a ``J`` that
+    need not be symmetric (diagnostics); the stepping calls
+    :func:`factor_free` on its symmetric ``J`` and keeps the factor."""
+    J = np.asarray(J, dtype=float)
+    return factor_free(0.5 * (J + J.T), free_index) is not None
 
 
 def total_potential(q, *, energy, W, obstacles=(), dim=3, n_pos=None):

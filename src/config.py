@@ -118,6 +118,17 @@ def check_values(cfg) -> None:
     if value not in OPTIMIZERS:
         raise ValueError(f"train.optimizer must be one of {', '.join(OPTIMIZERS)}, "
                          f"got {value!r}")
+    impl = train.get("grad_impl", "reverse")
+    if impl not in ("reverse", "online"):
+        raise ValueError(f"train.grad_impl must be reverse or online, got {impl!r}")
+    if impl == "online":
+        if train.get("grad_method") != "state":
+            raise ValueError("train.grad_impl: online computes the state gradient only; "
+                             "set train.grad_method: state")
+        if not (cfg.get("newton") or {}).get("stability_check", False):
+            raise ValueError("train.grad_impl: online needs newton.stability_check: true -- "
+                             "every accepted state must pass the Cholesky check (paper "
+                             "Sec. III-A, Assumption 2), and that factor is the adjoint's")
 
 
 def load_config(path: Optional[Union[str, Path]] = None) -> ConfigNamespace:

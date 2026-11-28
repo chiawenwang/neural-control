@@ -20,7 +20,7 @@ def implicit_final_control_grad(J, free_index, fixed_index, a_free, control_6d, 
     return step_pull(J, free_index, fixed_index, a_free, control_6d, deltaL)
 
 
-def step_pull(J, free_index, fixed_index, a_k, u_k, deltaL, jac_reg=0.0):
+def step_pull(J, free_index, fixed_index, a_k, u_k, deltaL, jac_reg=0.0, factor=None):
     """``pi_k = B(u_k)^T S_k^T a_k``, shape (12,): step k's loss source pulled onto its pose.
 
     ``J`` is step k's symmetric equilibrium Hessian (what the stepping
@@ -29,10 +29,20 @@ def step_pull(J, free_index, fixed_index, a_k, u_k, deltaL, jac_reg=0.0):
     the state method, the accumulated future sources for the frozen tangent),
     ``u_k`` the 12D pose the step was solved under, and ``B`` the boundary map
     :func:`SimulatorEnv_3D.boundary_jacobian` (``deltaL`` selects it).  One
-    adjoint solve with ``J_ff``
-    (:func:`adjoint_pull`), no ``S`` formed.  Pure NumPy.
+    adjoint solve with ``J_ff``, no ``S`` formed.  Pure NumPy.
+
+    ``factor`` (a :class:`newton.CholeskyFactor` of this ``J_ff``, the step's
+    stability check): the solve is two triangular solves with it, nothing is
+    factored (the online gradient).  None: :func:`adjoint_pull` factors
+    ``J_ff`` itself (the reverse implementation).
     """
-    g_qb = adjoint_pull(J, free_index, fixed_index, a_k, jac_reg)
+    if factor is None:
+        g_qb = adjoint_pull(J, free_index, fixed_index, a_k, jac_reg)
+    else:
+        if jac_reg:
+            raise ValueError("a stored factor is of J_ff itself; jac_reg must be 0 with it")
+        N_ADJOINT_SOLVES[0] += 1
+        g_qb = -(J[np.ix_(free_index, fixed_index)].T @ factor.solve(a_k))
     return boundary_jacobian(u_k, deltaL).T @ g_qb
 
 
@@ -192,14 +202,17 @@ def adjoint_pull(J, free_index, fixed_index, a_free, jac_reg=0.0):
     gradient.
     """
     from scipy.linalg import cho_factor, cho_solve, LinAlgError
+    from newton import COUNTERS
     J_ff = J[np.ix_(free_index, free_index)]
     J_fb = J[np.ix_(free_index, fixed_index)]
     if jac_reg:
         J_ff = J_ff + jac_reg * np.eye(J_ff.shape[0], dtype=J_ff.dtype)
     N_ADJOINT_SOLVES[0] += 1
+    COUNTERS["adjoint_factorizations"] += 1
     try:
-        eta = cho_solve(cho_factor(J_ff, lower=True, check_finite=False), a_free,
-                        check_finite=False)
+        cf = cho_factor(J_ff, lower=True, check_finite=False)
+        COUNTERS["adjoint_triangular_solves"] += 2
+        eta = cho_solve(cf, a_free, check_finite=False)
     except LinAlgError:
         N_ADJOINT_FALLBACKS[0] += 1
         if N_ADJOINT_FALLBACKS[0] == 1:
