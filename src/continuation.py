@@ -49,6 +49,20 @@ and ``newton.snap_rule``; with all of them off a step is the single Newton
 solve it used to be, bit for bit.  The returned ``J`` is always the Jacobian
 at the state the step ends in, after substeps and snaps, since that is what
 the adjoint consumes.
+
+Frame state
+-----------
+The twisting rod's reference frame is carried in time from the last accepted
+state (energy.DERElasticEnergy3DTwist), so the stepping keeps it in step with
+the path it accepts.  A step snapshots the frame first and restores it before
+every attempt (the main solve, the predictor fallback, each subdivision, the
+descent) and on failure; a converged solve is accepted by committing the frame
+at its state, once (:func:`_accept`), and each substep's boundary is built in
+the frame the previous substep committed.  The energy descent commits at every
+accepted iterate.  Committing changes neither the energy nor its derivatives
+at the committed state -- they depend on the frame only through its values
+there -- so the Jacobian the solve returned is kept; only its symmetric part,
+which is the Hessian of the energy at the committed state, is passed on.
 """
 from __future__ import annotations
 
@@ -78,9 +92,24 @@ def _stability(flag, J, free_index, check):
     return is_stable(J, free_index) if check else None
 
 
-def _descend(env, q_from, control_node):
-    """Energy descent under ``control_node`` from the free DOFs of ``q_from``."""
+def _accept(env, q, u, J):
+    """Accept the converged state ``q`` of pose ``u``: commit the frame there
+    (yaw directors from ``u``'s angles), and return ``J``'s symmetric part."""
+    env.energy.commit(q, directors=env._yaw_directors(u))
+    return 0.5 * (J + J.T)
+
+
+def _descend(env, q_from, control_node, u):
+    """Energy descent under ``control_node`` (pose ``u``) from the free DOFs of ``q_from``.
+
+    The frame is committed at the start and at every accepted iterate, with
+    the yaw directors of ``u``: the end tangents and directors are fixed
+    during the descent, so ``alpha_ref`` takes the value ``control_node`` was
+    built with at the first commit and keeps it (to rounding).  Returns the
+    symmetric Hessian at the end point, which was assembled after its commit.
+    """
     cfg = env.newton_cfg
+    dirs = env._yaw_directors(u)
     q_start = env._apply_boundary(q_from, control_node)
     q, flag, J, info = minimize_potential(
         q_start,
@@ -94,9 +123,10 @@ def _descend(env, q_from, control_node):
         max_iter=int(cfg.get("snap_max_iter", 500)),
         kick=float(cfg.get("snap_kick", 1.0e-3)),
         max_node_step=cfg.get("max_node_step"),
+        on_accept=lambda qq: env.energy.commit(qq, directors=dirs),
         verbose=bool(cfg.get("verbose", False)),
     )
-    return q, flag, J, info
+    return q, flag, 0.5 * (J + J.T), info
 
 
 def _follow_path(env, u_from, u_to, n, check, allow_snap):
@@ -107,8 +137,14 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
     path (``ok=False``) unless ``allow_snap``: then the potential is descended
     from the last stable state under that substep's boundary and the path
     continues from the minimum reached.
+
+    Every accepted substep commits the frame (:func:`_accept`), so the next
+    substep's boundary is built in it; a rejected one goes back to the frame
+    of the last accepted substep before the descent.  Expects the frame of
+    ``env.q`` (the caller restores it).
     """
     q = env.q
+    st_prev = env.energy.get_frame_state()
     iterations = 0
     snaps = []
     last = None
@@ -117,23 +153,27 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
         node_j = env._control_node_from_pose(u_j)
         q_new, flag, J, ninfo = env._solve(q, node_j, False)
         iterations += int(ninfo["iterations"])
+        if flag > 0:
+            J = _accept(env, q_new, u_j, J)
         stable = _stability(flag, J, env.free_index, check)
         if flag < 0 or stable is False:
+            env.energy.set_frame_state(st_prev)
             if not allow_snap:
                 return {"ok": False, "iterations": iterations, "fail_at": j, "snaps": snaps,
                         "reason": "newton failed" if flag < 0 else "unstable"}
-            q_new, flag, J, dinfo = _descend(env, q, node_j)
+            q_new, flag, J, dinfo = _descend(env, q, node_j, u_j)
             iterations += int(dinfo["iterations"])
             snaps.append({"kind": "descent", "substep": j, "of": n,
                           "energy_drop": dinfo["energy_drop"],
                           "max_displacement": dinfo["max_displacement"],
                           "iterations": dinfo["iterations"],
-                          "kicks": dinfo["n_kicks"]})
+                          "kicks": dinfo["n_kicks"], "energy_trace": dinfo["energy_trace"]})
             if flag < 0:
                 return {"ok": False, "iterations": iterations, "fail_at": j, "snaps": snaps,
                         "reason": "energy descent: " + dinfo["reason"]}
             ninfo = dinfo
         q = q_new
+        st_prev = env.energy.get_frame_state()
         last = (q, J, ninfo)
     q, J, ninfo = last
     return {"ok": True, "q": q, "J": J, "newton": ninfo, "iterations": iterations,
@@ -190,7 +230,9 @@ def quasistatic_step(env, control, use_inertia=False):
     ``snap`` with ``snap_by`` (``descent``, ``displacement`` or ``both``)
     and the list ``snaps`` of descents and jumps, and the step's largest
     free-node and clamped-node displacements.  The environment's state is
-    not touched; the caller commits the result.
+    not touched; the caller commits the result -- except the rod's frame,
+    which is left committed at the returned state when it converged
+    (``flag > 0``) and restored to the step's start when it did not.
     """
     cfg = env.newton_cfg
     quasi = not use_inertia
@@ -213,6 +255,9 @@ def quasistatic_step(env, control, use_inertia=False):
             if d_free > kappa * d_bound + eps:
                 by = "both" if by else "displacement"
                 if not out["snaps"]:
+                    # Pi(q_old) under the frame committed at the new state:
+                    # carrying each edge's director t_old -> t_new -> t_old
+                    # gives it back, so this is Pi(q_old) as it was (to rounding).
                     kw = dict(energy=env.energy, W=env.W, obstacles=env.obstacles, dim=env.dim,
                               n_pos=getattr(env, "n_pos", None))
                     out["snaps"] = [{"kind": "jump", "substep": None, "of": None,
@@ -225,20 +270,30 @@ def quasistatic_step(env, control, use_inertia=False):
         out["snap_by"] = by
         return out
 
+    snapshot = env.energy.get_frame_state()
+
+    def restore():
+        env.energy.set_frame_state(snapshot)
+
     node = env._control_node_from_pose(control)
     q_start = env.q
     pred = quasi and cfg.get("predictor", "none") == "tangent"
     if pred:
         q_start = tangent_prediction(env, node)
     q1, flag1, J1, ninfo1 = env._solve(q_start, node, use_inertia)
+    if flag1 > 0:
+        J1 = _accept(env, q1, control, J1)
     stable1 = _stability(flag1, J1, env.free_index, check)
     if pred and q_start is not env.q and not (flag1 > 0 and stable1 is not False):
         # The predicted start did not give a stable equilibrium: fall back to
         # the plain warm start before subdividing, so the predictor can only
         # save iterations, never change what the stepping does otherwise.
+        restore()
         it0 = int(ninfo1["iterations"])
         q1, flag1, J1, ninfo1 = env._solve(env.q, node, use_inertia)
         ninfo1 = dict(ninfo1, iterations=int(ninfo1["iterations"]) + it0)
+        if flag1 > 0:
+            J1 = _accept(env, q1, control, J1)
         stable1 = _stability(flag1, J1, env.free_index, check)
     out = {"q": q1, "flag": flag1, "J": J1, "newton": ninfo1, "substeps": 1,
            "newton_iterations": int(ninfo1["iterations"]), "stable": stable1,
@@ -252,6 +307,7 @@ def quasistatic_step(env, control, use_inertia=False):
         n = 2
         while n <= max_sub:
             finest = 2 * n > max_sub
+            restore()
             r = _follow_path(env, np.asarray(u_prev, dtype=float), control, n, check,
                              snap and finest)
             iterations += r["iterations"]
@@ -263,16 +319,24 @@ def quasistatic_step(env, control, use_inertia=False):
             out["reason"] = f"substeps {n}: {r['reason']} at substep {r['fail_at']}"
             n *= 2
     elif snap:
-        q, flag, J, dinfo = _descend(env, env.q, node)
+        restore()
+        q, flag, J, dinfo = _descend(env, env.q, node, control)
         iterations += int(dinfo["iterations"])
         if flag > 0:
             s = {"kind": "descent", "substep": 1, "of": 1, "energy_drop": dinfo["energy_drop"],
                  "max_displacement": dinfo["max_displacement"],
-                 "iterations": dinfo["iterations"], "kicks": dinfo["n_kicks"]}
+                 "iterations": dinfo["iterations"], "kicks": dinfo["n_kicks"],
+                 "energy_trace": dinfo["energy_trace"]}
             return finish({"q": q, "flag": 1, "J": J, "newton": dinfo, "substeps": 1,
                            "newton_iterations": iterations, "stable": True, "snap": True,
                            "snaps": [s], "reason": ""})
         out["reason"] = "energy descent: " + dinfo["reason"]
 
+    # Nothing better was found: the main solve's result is returned (converged
+    # but unstable, or not converged).  Its frame is the snapshot's, carried
+    # to q1 when it converged -- the same single commit as above.
+    restore()
+    if flag1 > 0:
+        env.energy.commit(q1, directors=env._yaw_directors(control))
     out["newton_iterations"] = iterations
     return finish(out)

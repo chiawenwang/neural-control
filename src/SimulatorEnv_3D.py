@@ -547,11 +547,13 @@ class SimulatorEnv_3D:
         # Hessian of the committed equilibrium, for newton.predictor: tangent
         # (continuation.tangent_prediction); only when it is a stable one.
         self._last_J = res["J"] if (flag > 0 and res["stable"] is not False) else None
-        # Boundary DOFs under the frame the step was solved in, then carry the
-        # frame to the state the environment adopts (it does so even when
-        # Newton failed, and the frame has to match env.q).
+        # Boundary DOFs of the step.  A converged step left the frame committed
+        # at res["q"] (continuation._accept, once); a failed one left it at the
+        # step's start, but the environment adopts res["q"] anyway, and the
+        # frame has to match env.q.
         control_node = self._control_node_from_pose(control)
-        self.energy.commit(res["q"], directors=self._yaw_directors(control))
+        if flag < 0:
+            self.energy.commit(res["q"], directors=self._yaw_directors(control))
         return {
             "converged": (flag > 0),
             "control": control,

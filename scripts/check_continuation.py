@@ -20,8 +20,9 @@ environments' step()::
    descent or by the displacement indicator), every step is stable, and the
    final shapes agree.
 3. Bit-identity.  With every option off a step is the single warm-started
-   Newton solve it used to be: the state and Jacobian equal a direct call of
-   newton.solve_equilibrium exactly.
+   Newton solve it used to be: the state equals a direct call of
+   newton.solve_equilibrium exactly, and the Jacobian is that call's
+   symmetric part (continuation._accept), exactly.
 """
 import sys
 from pathlib import Path
@@ -173,10 +174,10 @@ for k in range(1, 6):
         line_search=cfg["newton"]["line_search"], max_backtrack=cfg["newton"]["max_backtrack"],
         nonmonotone_memory=cfg["newton"]["nonmonotone_memory"], reg=cfg["newton"]["reg"])
     _, _, info = env.step(u)
-    same &= (np.array_equal(info["q"], q_ref) and np.array_equal(info["J"], J_ref)
+    same &= (np.array_equal(info["q"], q_ref) and np.array_equal(info["J"], 0.5 * (J_ref + J_ref.T))
              and info["converged"] == (flag_ref > 0) and info["substeps"] == 1
              and info["stable"] is None and not info["snap"])
-check("state and Jacobian equal a direct solve_equilibrium call, bit for bit", same)
+check("state equals a direct solve_equilibrium call and J its symmetric part, bit for bit", same)
 
 print("\n" + "=" * 72)
 print(f"{sum(results)}/{len(results)} checks passed"

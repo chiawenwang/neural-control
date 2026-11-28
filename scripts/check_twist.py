@@ -31,6 +31,15 @@ The environment and its boundary (SimulatorEnv_3D, continuation and snap off):
       task_shape_pegs_3d's near-vertical left gripper runs and warns once
   2f. total mass = rho A L
   2g. an old 5-value-pose config builds and steps
+
+The frame state in the stepping (src/continuation.py, newton.minimize_potential):
+  3a. a failed quasistatic_step leaves the frame exactly as it found it
+  3b. 1, 2, 4, 8 substeps of one pose path land on the same physical state
+  3c. the returned J is symmetric and is the Hessian of the total potential
+  3d. the end tangent circles a cone until alpha_ref passes pi: continuous, closed
+  3e. twist buckling with continuation, stability check and snap on
+  3f. the snap's energy descent decreases monotonically; alpha_ref holds
+  3g. the rigid-motion checks of 2d with continuation, stability check and snap on
 """
 import argparse
 import os
@@ -196,6 +205,7 @@ import warnings                                                          # noqa:
 
 from SimulatorEnv_3D import SimulatorEnv_3D                              # noqa: E402
 from rodframes import gripper_rotation, signed_angle                     # noqa: E402
+from config import load_config                                           # noqa: E402
 
 ROD = dict(nv=15, rod_length=1.0, R_outer=0.003, r_inner=0.0, E_al=2e9, rho_al=1200,
            max_newton_iter=2000)
@@ -320,28 +330,6 @@ print(f"       for reference, 0.2 rad away from the committed tangent (no commit
       f" theta rows off by {np.abs(Boff[12:] - fd_jac(env, u_off)[12:]).max():.3e}")
 
 # ------------------------------------------------------------------ 2d
-print("\n2d. rigid-motion invariance (no gravity, no contact)")
-env = make_env()
-u_b = pose([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.8, 0.15, 0.1], [0.5, 0.3, 1.2])
-ok, _ = drive(env, env._rest_control(), u_b, 8)
-E0 = env.energy.energy(env.q)
-st0 = env.get_state()
-print(f"       bent, twisted start: E = {E0:.6e} J, total twist {env.energy.total_twist(env.q):+.4f} rad,"
-      f" twist energy {twist_energy(env, env.q):.3e} J (converged: {ok})")
-
-alpha = 0.4
-u = u_b.copy(); u[5] += alpha; u[11] += alpha
-_, _, info = env.step(u)
-report(f"both yaws + {alpha}: |dE| / E", abs(env.energy.energy(env.q) - E0) / E0, 1e-8)
-
-env.set_state(st0)
-Rz = gripper_rotation(0.5, 0.0)
-u = u_b.copy(); u[0:3] = Rz @ u_b[0:3]; u[6:9] = Rz @ u_b[6:9]; u[3] += 0.5; u[9] += 0.5
-ok = drive(env, u_b, u, 5)[0]
-report("both ends rotated 0.5 rad about z (5 steps): |dE| / E",
-       abs(env.energy.energy(env.q) - E0) / E0, 1e-8)
-
-
 def tilted(u, R, yaw_prev):
     """The pose u carried rigidly by R: position, tangent and the yaw that keeps m1 = R m1."""
     out = u.copy()
@@ -357,35 +345,61 @@ def tilted(u, R, yaw_prev):
     return out
 
 
-env.set_state(st0)
-worst, all_ok = 0.0, True
-for k in range(1, 4):
-    beta = np.radians(20.0 * k)
-    Ry = np.array([[np.cos(beta), 0, np.sin(beta)], [0, 1, 0], [-np.sin(beta), 0, np.cos(beta)]])
-    u = tilted(u_b, Ry, (env.u_prev[5], env.u_prev[11]))
-    _, _, info = env.step(u)
-    all_ok &= bool(info["converged"])
-    dE = abs(env.energy.energy(env.q) - E0) / E0
-    worst = max(worst, dE)
-    print(f"       tilt {20 * k:2d} deg about y: |dE| / E = {dE:.3e}, converged {info['converged']},"
-          f" yaw_l {u[5]:+.4f} yaw_r {u[11]:+.4f}")
-report("tilt about a horizontal axis, 3 x 20 deg: max |dE| / E", worst, 1e-8)
-report("tilt: Newton converged every step", 0.0 if all_ok else 1.0, 0.5)
+def rigid_invariance(tag="", **env_kw):
+    """The four rigid-motion checks of 2d, on an environment built with ``env_kw``."""
+    env = make_env(**env_kw)
+    u_b = pose([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.8, 0.15, 0.1], [0.5, 0.3, 1.2])
+    ok, _ = drive(env, env._rest_control(), u_b, 8)
+    E0 = env.energy.energy(env.q)
+    st0 = env.get_state()
+    print(f"       bent, twisted start: E = {E0:.6e} J, total twist {env.energy.total_twist(env.q):+.4f} rad,"
+          f" twist energy {twist_energy(env, env.q):.3e} J (converged: {ok})")
 
-env.set_state(st0)
-Phi0 = env.energy.total_twist(env.q)
-loop_ok = True
-for k in range(1, 17):
-    s_ = 2 * np.pi * k / 16
-    u = u_b.copy(); u[9] += 0.3 * np.sin(s_); u[10] += 0.3 * (1 - np.cos(s_))
+    alpha = 0.4
+    u = u_b.copy(); u[5] += alpha; u[11] += alpha
     _, _, info = env.step(u)
-    loop_ok &= bool(info["converged"])
-Phi1 = env.energy.total_twist(env.q)
-print(f"       right gripper tangent around a closed loop (16 steps, converged {loop_ok}):"
-      f" total twist {Phi0:+.9f} -> {Phi1:+.9f}; alpha_ref moved"
-      f" {env.energy.alpha_ref[1] - st0['frame']['alpha_ref'][1]:+.4f} rad")
-report("closed loop: total twist returns", abs(Phi1 - Phi0), 1e-7)
-report("closed loop: energy returns |dE| / E", abs(env.energy.energy(env.q) - E0) / E0, 1e-8)
+    report(f"{tag}both yaws + {alpha}: |dE| / E", abs(env.energy.energy(env.q) - E0) / E0, 1e-8)
+
+    env.set_state(st0)
+    Rz = gripper_rotation(0.5, 0.0)
+    u = u_b.copy(); u[0:3] = Rz @ u_b[0:3]; u[6:9] = Rz @ u_b[6:9]; u[3] += 0.5; u[9] += 0.5
+    ok = drive(env, u_b, u, 5)[0]
+    report(f"{tag}both ends rotated 0.5 rad about z (5 steps): |dE| / E",
+           abs(env.energy.energy(env.q) - E0) / E0, 1e-8)
+
+    env.set_state(st0)
+    worst, all_ok = 0.0, True
+    for k in range(1, 4):
+        beta = np.radians(20.0 * k)
+        Ry = np.array([[np.cos(beta), 0, np.sin(beta)], [0, 1, 0], [-np.sin(beta), 0, np.cos(beta)]])
+        u = tilted(u_b, Ry, (env.u_prev[5], env.u_prev[11]))
+        _, _, info = env.step(u)
+        all_ok &= bool(info["converged"])
+        dE = abs(env.energy.energy(env.q) - E0) / E0
+        worst = max(worst, dE)
+        print(f"       tilt {20 * k:2d} deg about y: |dE| / E = {dE:.3e}, converged {info['converged']},"
+              f" yaw_l {u[5]:+.4f} yaw_r {u[11]:+.4f}")
+    report(f"{tag}tilt about a horizontal axis, 3 x 20 deg: max |dE| / E", worst, 1e-8)
+    report(f"{tag}tilt: Newton converged every step", 0.0 if all_ok else 1.0, 0.5)
+
+    env.set_state(st0)
+    Phi0 = env.energy.total_twist(env.q)
+    loop_ok = True
+    for k in range(1, 17):
+        s_ = 2 * np.pi * k / 16
+        u = u_b.copy(); u[9] += 0.3 * np.sin(s_); u[10] += 0.3 * (1 - np.cos(s_))
+        _, _, info = env.step(u)
+        loop_ok &= bool(info["converged"])
+    Phi1 = env.energy.total_twist(env.q)
+    print(f"       right gripper tangent around a closed loop (16 steps, converged {loop_ok}):"
+          f" total twist {Phi0:+.9f} -> {Phi1:+.9f}; alpha_ref moved"
+          f" {env.energy.alpha_ref[1] - st0['frame']['alpha_ref'][1]:+.4f} rad")
+    report(f"{tag}closed loop: total twist returns", abs(Phi1 - Phi0), 1e-7)
+    report(f"{tag}closed loop: energy returns |dE| / E", abs(env.energy.energy(env.q) - E0) / E0, 1e-8)
+
+
+print("\n2d. rigid-motion invariance (no gravity, no contact)")
+rigid_invariance()
 
 # ------------------------------------------------------------------ 2e
 print("\n2e. elevation limits")
@@ -406,7 +420,6 @@ except ValueError:
     raised = True
 report("|pi/2 - ph| = 5e-7 < ph_eps raises", 0.0 if raised else 1.0, 0.5)
 
-from config import load_config                                           # noqa: E402
 from env_factory import build_env, initial_control, reset_env           # noqa: E402
 
 cfg = load_config(_ROOT / "configs" / "task_shape_pegs_3d.yaml")
@@ -455,6 +468,253 @@ for k in range(1, 4):
 report("builds; theta^0 free, theta^(ne-1) clamped", 0.0 if th0_free else 1.0, 0.5)
 report("three 10D steps converge", 0.0 if ok else 1.0, 0.5)
 print(f"       theta^0 after 3 steps = {env.q[env.n_pos]:+.3e}, tip node 0 = {env.positions()[0].round(4)}")
+
+
+# ============================================ 3. frame state in the stepping
+import continuation as cont                                              # noqa: E402
+from contact import SphereObstacle                                      # noqa: E402
+from newton import is_stable, total_potential                            # noqa: E402
+
+NEWTON_ON = dict(load_config().newton)          # continuation, stability check, snap rule
+NEWTON_ON["initial_equilibrium"] = False
+
+
+def frame_equal(a, b):
+    return all(np.array_equal(a[k], b[k]) for k in a)
+
+
+class CommitLog:
+    """Counts commits; records alpha_ref after each one while ``on``."""
+    def __init__(self, energy):
+        self.energy, self.n, self.on, self.alphas = energy, 0, False, []
+        self._orig = energy.commit
+
+        def commit(q, directors=None):
+            self._orig(q, directors=directors)
+            self.n += 1
+            if self.on:
+                self.alphas.append(energy.alpha_ref.copy())
+        energy.commit = commit
+
+
+# ------------------------------------------------------------------ 3a
+print("\n3a. rollback: a failed quasistatic_step leaves the frame bit for bit as it was")
+u_start = pose([0, 0, 0], [0, 0, 0], [0.85, 0.1, 0.05], [0.3, 0.2, 0.5])
+u_far = pose([0, 0, 0], [0, 0, 0], [0.55, 0.3, 0.25], [1.4, 0.9, 4.0])
+u_far2 = pose([0, 0, 0], [0, 0, 0], [0.5, 0.0, 0.0], [0.0, -1.4, 0.0])
+# max_newton_iter chosen so that the main solve fails and the subdivided path
+# commits some substeps before one fails (8 / 12), or fails at once (2 / 5).
+cases = [("snap off", dict(snap_rule=False), m, u_far) for m in (2, 5, 8)] + \
+        [("snap off, far pose 2", dict(snap_rule=False), m, u_far2) for m in (12,)] + \
+        [("snap on, descent capped at 2 iterations", dict(snap_max_iter=2), m, u_far) for m in (1, 3)]
+n_fail, n_fail_after_commits, all_equal = 0, 0, True
+for label, opts, m, u_target in cases:
+    env = make_env(gravity=(0.0, 0.0, -9.81), tight=False, newton_cfg={**NEWTON_ON, **opts})
+    drive(env, env._rest_control(), u_start, 4)
+    log = CommitLog(env.energy)
+    env.max_newton_iter = m
+    snap0, q0 = env.energy.get_frame_state(), env.q.copy()
+    n0 = log.n
+    res = cont.quasistatic_step(env, u_target)
+    commits = log.n - n0
+    same = frame_equal(env.energy.get_frame_state(), snap0) and np.array_equal(env.q, q0)
+    if res["flag"] < 0:
+        n_fail += 1
+        n_fail_after_commits += commits > 0
+        all_equal &= same
+    print(f"       {label:40s} max_newton_iter={m}: flag {res['flag']:+d}, {commits:2d} commits "
+          f"during the step, frame == snapshot: {same if res['flag'] < 0 else '(converged)'}"
+          f"  [{res['reason']}]")
+report("failed steps whose frame differs from the snapshot", 0.0 if all_equal else 1.0, 0.5)
+report("failed steps that had committed first (want >= 3 of 6)", 0.0 if n_fail_after_commits >= 3 else 1.0, 0.5)
+
+# ------------------------------------------------------------------ 3b
+print("\n3b. one pose path in 1, 2, 4, 8 substeps")
+env = make_env(gravity=(0.0, 0.0, -9.81), tight=False, newton_cfg=NEWTON_ON)
+env.tol *= 1e-3
+u_a = pose([0, 0, 0], [0, 0, 0], [0.85, 0.1, 0.05], [0.3, 0.2, 0.5])
+u_z = pose([0, 0, 0], [0, 0, 0], [0.75, 0.2, 0.15], [0.9, 0.7, 2.0])
+drive(env, env._rest_control(), u_a, 6)
+st_a = env.get_state()
+out = {}
+for n in (1, 2, 4, 8):
+    env.set_state(st_a)
+    r = cont._follow_path(env, u_a, u_z, n, True, False)
+    q = r["q"]
+    _, _, _, m1, m2 = env.energy.frames(q)
+    out[n] = dict(ok=r["ok"], pos=env.positions(q), m1=m1, m2=m2,
+                  Phi=env.energy.total_twist(q), E=env.energy.energy(q), theta=q[env.n_pos:])
+    print(f"       n = {n}: ok {r['ok']}, total twist {out[n]['Phi']:+.9f}, E {out[n]['E']:.9e},"
+          f" theta^(ne-1) - theta^0 = {out[n]['theta'][-1] - out[n]['theta'][0]:+.6f}")
+ref = out[8]
+d_pos = max(np.abs(out[n]["pos"] - ref["pos"]).max() for n in out)
+d_m = max(max(np.abs(out[n]["m1"] - ref["m1"]).max(), np.abs(out[n]["m2"] - ref["m2"]).max()) for n in out)
+d_Phi = max(abs(out[n]["Phi"] - ref["Phi"]) for n in out)
+d_E = max(abs(out[n]["E"] - ref["E"]) / abs(ref["E"]) for n in out)
+report("all substep counts converged", 0.0 if all(o["ok"] for o in out.values()) else 1.0, 0.5)
+report("max |node position difference| [m]", d_pos, 1e-6)
+report("max |m1, m2 difference|", d_m, 1e-6)
+report("max |total twist difference| [rad]", d_Phi, 1e-6)
+report("max |energy difference| / E", d_E, 1e-8)
+
+# ------------------------------------------------------------------ 3c
+print("\n3c. the returned J: symmetric, and the Hessian of the total potential (with contact)")
+env = make_env(gravity=(0.0, 0.0, -9.81), tight=False, newton_cfg=NEWTON_ON)
+env.tol *= 1e-3
+u_c = pose([0, 0, 0], [0, 0, 0], [0.9, 0.08, 0.0], [0.4, 0.1, 0.9])
+ok, info = drive(env, env._rest_control(), u_c, 6)
+# A sphere under node 7, 4 mm into it, then the equilibrium with it.  A soft
+# penalty keeps the final penetration far above the second-difference step
+# (the contact energy is only C1 at the sphere's surface).
+R_s = 0.05
+c_s = env.positions()[7] - np.array([0.0, 0.0, R_s - 0.004])
+env.add_obstacle(SphereObstacle(*c_s, R_s, k_contact=50.0))
+_, _, info = env.step(u_c)
+ok &= bool(info["converged"])
+q = env.q.copy()
+J = info["J"]
+pen = [max(0.0, R_s - np.linalg.norm(p - c_s)) for p in env.positions(q)]
+print(f"       converged {ok}; {sum(x > 0 for x in pen)} nodes in contact, penetrations "
+      f"{[round(x * 1e3, 3) for x in pen if x > 0]} mm, contact energy "
+      f"{total_potential(q, energy=env.energy, W=0 * env.W, obstacles=env.obstacles, dim=3, n_pos=env.n_pos) - env.energy.energy(q):.3e} J")
+report("nodes in contact (want >= 1)", 0.0 if sum(x > 0 for x in pen) else 1.0, 0.5)
+report("smallest penetration above 10 h (FD stays on one side)", 0.0 if min(x for x in pen if x > 0) > 10 * 1e-5 else 1.0, 0.5)
+kw = dict(energy=env.energy, W=env.W, obstacles=env.obstacles, dim=3, n_pos=env.n_pos)
+Pi = lambda z: total_potential(z, **kw)                                  # noqa: E731
+h = 1e-5
+nd = q.size
+H_fd = np.zeros((nd, nd))
+for a in range(nd):
+    da = np.zeros(nd); da[a] = h
+    for b in range(a, nd):
+        db = np.zeros(nd); db[b] = h
+        H_fd[a, b] = H_fd[b, a] = (Pi(q + da + db) - Pi(q + da - db)
+                                   - Pi(q - da + db) + Pi(q - da - db)) / (4 * h * h)
+report("|J - J^T|", float(np.abs(J - J.T).max()), 1e-300)
+report("J vs second differences of Pi (all DOFs)", rel(J, H_fd), TOL_HESS)
+fr = env.free_index
+report("J_ff vs second differences of Pi (free DOFs)", rel(J[np.ix_(fr, fr)], H_fd[np.ix_(fr, fr)]), TOL_HESS)
+report("returned J is what env keeps (_last_J)", 0.0 if np.array_equal(env._last_J, J) else 1.0, 0.5)
+
+# ------------------------------------------------------------------ 3d
+print("\n3d. the right tangent circles a cone (8 turns) until alpha_ref passes pi")
+env = make_env(gravity=(0.0, 0.0, -9.81), tight=False, newton_cfg=NEWTON_ON)
+env.tol *= 1e-3
+u_d = pose([0, 0, 0], [0, 0, 0], [0.85, 0.1, 0.1], [0.3, 0.3, 0.0])
+drive(env, env._rest_control(), u_d, 6)
+Phi0, E0 = env.energy.total_twist(env.q), env.energy.energy(env.q)
+a0 = env.energy.alpha_ref.copy()
+th_prev = env.q[-1]
+ok, jump, max_ph = True, 0.0, 0.0
+for k in range(1, 8 * 16 + 1):
+    s_ = 2 * np.pi * k / 16
+    u = u_d.copy(); u[9] += 0.5 * np.sin(s_); u[10] += 0.5 * (1 - np.cos(s_))
+    max_ph = max(max_ph, u[10])
+    _, _, info = env.step(u)
+    ok &= bool(info["converged"]) and info["stable"] is not False
+    jump = max(jump, abs(env.q[-1] - th_prev))
+    th_prev = env.q[-1]
+Phi1, E1 = env.energy.total_twist(env.q), env.energy.energy(env.q)
+print(f"       largest elevation {np.degrees(max_ph):.1f} deg; alpha_ref[right] moved"
+      f" {env.energy.alpha_ref[1] - a0[1]:+.4f} rad; total twist {Phi0:+.9f} -> {Phi1:+.9f}")
+report("every step converged and stable", 0.0 if ok else 1.0, 0.5)
+report("alpha_ref[right] moved past pi (want > pi)", 0.0 if abs(env.energy.alpha_ref[1] - a0[1]) > np.pi else 1.0, 0.5)
+report("largest |d theta^(ne-1)| per step [rad]", jump, 0.5)
+report("back at the start pose: |total twist - initial|", abs(Phi1 - Phi0), 1e-6)
+report("back at the start pose: |E - initial| / E", abs(E1 - E0) / E0, 1e-8)
+
+# ------------------------------------------------------------------ 3e / 3f
+print("\n3e. twist buckling: right yaw to 4 pi with 1 cm compression, continuation + stability + snap")
+env = make_env(gravity=(0.0, 0.0, -9.81), tight=False, newton_cfg=NEWTON_ON)
+log = CommitLog(env.energy)
+orig_descend = cont._descend
+
+
+def logged_descend(*a, **k):
+    log.on, log.alphas = True, []
+    try:
+        return orig_descend(*a, **k)
+    finally:
+        log.on = False
+        descents.append(np.array(log.alphas))
+
+
+descents = []
+cont._descend = logged_descend
+u = env._rest_control(); u[6] -= 0.01
+u_c0 = env._rest_control()
+compress_info = None
+for j in range(1, 5):
+    _, _, info = env.step(u_c0 + (j / 4) * (u - u_c0))
+    if compress_info is None:
+        compress_info = {"step": j, "substeps": info["substeps"], "stable": info["stable"],
+                         "snap": info["snap"]}
+ok, snaps_at, last_snaps, rejected = True, [], [], []
+for k in range(1, 33):
+    u[11] += np.pi / 8
+    _, _, info = env.step(u)
+    ok &= bool(info["converged"])
+    if info["substeps"] > 1:
+        rejected.append(k)
+    if info["snap"]:
+        snaps_at.append(k)
+        last_snaps += info["snaps"]
+        for sn in info["snaps"]:
+            print(f"       step {k:2d} (yaw {k * np.pi / 8:5.2f} rad): snap by {info['snap_by']}, "
+                  f"{sn['kind']} at substep {sn['substep']}/{sn['of']}, energy drop "
+                  f"{sn['energy_drop']:.4e} J, max displacement {sn['max_displacement'] * 1e3:.1f} mm")
+cont._descend = orig_descend
+ref = env.energy.frames(env.q)[2]
+th = env.q[env.n_pos:]
+stable_end = is_stable(env._last_J, env.free_index) if env._last_J is not None else False
+z_out = float(np.abs(env.positions()[:, 1]).max())
+print(f"       final: theta^(ne-1) - theta^0 = {th[-1] - th[0]:+.6f}, sum refTwist = {np.sum(ref):+.6f},"
+      f" total {env.energy.total_twist(env.q):+.6f} (4 pi = {4 * np.pi:.6f}); max |y| = {z_out * 1e3:.1f} mm;"
+      f" stable: {stable_end}")
+print(f"       snaps in the yaw sweep: {snaps_at or 'none'}; steps whose main solve was rejected "
+      f"(subdivided): {rejected or 'none'} -- the compression already did that: {compress_info}")
+report("every step converged", 0.0 if ok else 1.0, 0.5)
+report("instability detected (a main solve rejected and subdivided)",
+       0.0 if (rejected or compress_info["substeps"] > 1) else 1.0, 0.5)
+report("final shape out of the x-z plane (max |y| > 1 mm)", 0.0 if z_out > 1e-3 else 1.0, 0.5)
+report("final sum refTwist away from 0 (want > 1e-3)", 0.0 if abs(np.sum(ref)) > 1e-3 else 1.0, 0.5)
+report("final state stable", 0.0 if stable_end else 1.0, 0.5)
+
+print("\n3f. energy descents of a snap-through (arch compressed 0.3 m, end tangent turned to"
+      " phi = -1.5 in 8 steps): monotone, alpha_ref held")
+env = make_env(gravity=(0.0, 0.0, -9.81), tight=False, newton_cfg=NEWTON_ON)
+log = CommitLog(env.energy)
+descents = []
+cont._descend = logged_descend
+u_r = env._rest_control(); u = u_r.copy(); u[6] -= 0.3
+drive(env, u_r, u, 10)
+z0 = env.positions()[env.nv // 2, 2]
+last_snaps = []
+for k in range(1, 9):
+    uk = u.copy(); uk[10] = -1.5 * k / 8
+    _, _, info = env.step(uk)
+    for sn in info["snaps"]:
+        last_snaps.append(sn)
+        print(f"       step {k}: snap by {info['snap_by']}, {sn['kind']} at substep {sn['substep']}/{sn['of']},"
+              f" energy drop {sn['energy_drop']:.4e} J")
+cont._descend = orig_descend
+print(f"       mid node z: {z0:+.3f} -> {env.positions()[env.nv // 2, 2]:+.3f} m")
+traces = [sn["energy_trace"] for sn in last_snaps if sn.get("energy_trace")]
+if traces:
+    worst_up = max(float(np.max(np.diff(t))) if len(t) > 1 else -np.inf for t in traces)
+    n_it = sum(len(t) - 1 for t in traces)
+    print(f"       {len(traces)} descent(s), {n_it} accepted iterates, largest step change of Pi"
+          f" {worst_up:+.3e} J (want <= 0)")
+    report("descent energies non-increasing (largest increase)", max(worst_up, 0.0), 1e-300)
+    dal = max((float(np.abs(d[1:] - d[0]).max()) if len(d) > 1 else 0.0) for d in descents)
+    report("alpha_ref change after the descent's first commit", dal, 1e-12)
+else:
+    print("       no energy descent happened")
+    report("an energy descent happened (needed for 3f)", 1.0, 0.5)
+
+# ------------------------------------------------------------------ 3g
+print("\n3g. the rigid-motion checks of 2d with continuation, stability check and snap on")
+rigid_invariance("[on] ", newton_cfg=NEWTON_ON)
 
 print("\n" + "=" * 72)
 print(f"{sum(results)}/{len(results)} checks passed"

@@ -269,11 +269,18 @@ def minimize_potential(q_start, *,
                        max_kicks=4,
                        max_shift_escalations=12,
                        max_node_step=None,
+                       on_accept=None,
                        verbose=False):
     """Descend the total potential over the free DOFs from ``q_start``.
 
     ``max_node_step``: as in :func:`solve_equilibrium` (step cap and no
     passing through an obstacle).
+
+    ``on_accept(q)``, when given, is called on ``q_start`` and on every
+    accepted iterate, before the gradient and Hessian there are assembled.
+    The environment uses it to commit the rod's reference frame (which does
+    not change the potential at ``q``), so the next line search descends the
+    potential whose gradient at the current iterate is exactly ``g``.
 
     The boundary DOFs of ``q_start`` are held.  The direction is the Newton
     step on ``Pi`` with the Hessian made positive definite by a shift,
@@ -299,7 +306,8 @@ def minimize_potential(q_start, *,
     1 when the descent converged to a stable minimum and -1 otherwise, ``J``
     is the Hessian at the returned ``q``, and ``info`` records the iterations,
     the energy drop ``Pi(q_start) - Pi(q)``, the largest node displacement,
-    and the counts of shifts, backtracks and kicks.
+    the counts of shifts, backtracks and kicks, and ``energy_trace``, the
+    potential at ``q_start`` and at every accepted iterate.
     """
     q = np.asarray(q_start, dtype=float).copy()
     free = free_index
@@ -308,8 +316,11 @@ def minimize_potential(q_start, *,
     def potential(qq):
         return total_potential(qq, energy=energy, W=W, obstacles=obstacles, dim=dim, n_pos=n_pos)
 
+    if on_accept is not None:
+        on_accept(q)
     Pi = potential(q)
     Pi_start = Pi
+    trace = [Pi]
     f, J = _grad_and_hessian(q, energy, W, obstacles, dim, n_pos)
     mu = 0.0
     n_shifts = n_backtracks = n_kicks = 0
@@ -330,6 +341,7 @@ def minimize_potential(q_start, *,
             "max_displacement": float(np.linalg.norm(disp, axis=1).max()) if disp.size else 0.0,
             "stable": stable,
             "reason": reason,
+            "energy_trace": list(trace),
         }
         if verbose:
             print(f"[descent] {'ok' if flag > 0 else 'FAIL'}: {info}")
@@ -415,6 +427,9 @@ def minimize_potential(q_start, *,
             continue
 
         q, Pi = q_try, Pi_try
+        trace.append(Pi)
+        if on_accept is not None:
+            on_accept(q)
         f, J = _grad_and_hessian(q, energy, W, obstacles, dim, n_pos)
         mu = mu * 0.1 if mu > 1.0e-12 else 0.0
 
