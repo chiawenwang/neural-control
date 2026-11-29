@@ -82,6 +82,7 @@ from env_factory import (
 )
 import newton
 import regular_targets as RT
+from SimulatorEnv_3D import FRAME_CONVENTION
 import traj_opt as T
 from runlog import RunLogger, repro_info, evaluation_record, eval_diagnostics, counters_diff
 from utils import maybe_save_trajectory_gif, draw_obstacles
@@ -718,6 +719,7 @@ def cmd_train(args):
             arrays[f"{tag}_node_err"] = ev["node_err"]
     if fin["ok"]:
         arrays["final_shape"] = fin["shape"]
+    arrays["frame_convention"] = np.array(FRAME_CONVENTION)
     for d in dict.fromkeys([run_dir, out]):
         np.savez_compressed(d / f"{name}.npz", **arrays)
         json.dump(summary, open(d / f"{name}.json", "w"), indent=1, default=_json_default)
@@ -915,6 +917,7 @@ def cmd_greedy(args):
         arrays["final_shape"] = fin["shape"]
         arrays["final_node_err"] = fin["node_err"]
     out.mkdir(parents=True, exist_ok=True)
+    arrays["frame_convention"] = np.array(FRAME_CONVENTION)
     np.savez_compressed(out / f"{name}.npz", **arrays)
     json.dump(summary, open(out / f"{name}.json", "w"), indent=1, default=_json_default)
     if fin["ok"]:

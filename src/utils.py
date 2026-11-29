@@ -60,7 +60,7 @@ def _as_frames(q_traj, max_frames, env):
 #: The gripper frame's axes: x along the clamped tangent, y the yaw director
 #: (the cross-section direction the gripper holds), z = x cross y.
 _GRIPPER_AXIS_COLORS = ("#d62728", "#2ca02c", "#1f77b4")
-_GRIPPER_AXIS_LABELS = ("gripper x (tangent)", "gripper y (yaw director)", "gripper z")
+_GRIPPER_AXIS_LABELS = ("gripper x (tangent)", "gripper y (m1)", "gripper z (m2)")
 
 
 def draw_obstacles(ax, env, alpha=0.35, color="steelblue"):
@@ -111,10 +111,9 @@ def draw_workspace(ax, env, color="darkorange"):
 def gripper_frames(env, q, u):
     """``[(origin, axes), ...]`` of both gripped ends.
 
-    ``axes`` is ``(3, 3)`` with the rows x, y, z: x is the gripper's tangent,
-    y the yaw director -- the gripper's ``R e_z`` with
-    ``R = Rz(th) Ry(-ph) Rx(yaw)`` (``rodframes.gripper_rotation``) -- and
-    z = x cross y.  The orientation is the control's: ``u`` (12 values) is the
+    ``axes`` is ``(3, 3)`` with the rows x, y, z: the columns of the gripper's
+    ``R = Rz(th) Ry(-ph) Rx(yaw) = [t m1 m2]`` (``rodframes.gripper_rotation``):
+    x the tangent, y the material director ``m1`` it holds, z = x cross y.  The orientation is the control's: ``u`` (12 values) is the
     command ``q`` was solved under (the rollout records it per step); ``q``
     gives the origins.
     """
@@ -129,7 +128,7 @@ def gripper_frames(env, q, u):
     out = []
     for node, pose in ((0, u[3:6]), (len(pos) - 1, u[9:12])):
         R = gripper_rotation(*pose)
-        out.append((pos[node], np.array([R[:, 0], R[:, 2], -R[:, 1]])))
+        out.append((pos[node], R.T.copy()))
     return out
 
 

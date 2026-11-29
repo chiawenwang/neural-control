@@ -16,8 +16,9 @@
 env:
   # Both rod ends are clamped: the left at start.u_left (fixed), the right
   # driven by the controller.
-  # 3D only: the gripper's yaw reference R(theta, phi) e_z degenerates at a
-  # vertical tangent (theta and yaw become the same rotation). Beyond
+  # The gripper frame is R = Rz(theta) Ry(-phi) Rx(yaw) = [t m1 m2]; at yaw = 0
+  # m1 = R e_y, horizontal. At a vertical tangent theta and yaw become the same
+  # rotation (the angle chart is singular). Beyond
   # ph_warn_deg of elevation a warning is printed, once per end and env;
   # within ph_eps rad of vertical the pose is refused.
   ph_warn_deg: 80.0

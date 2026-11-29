@@ -85,6 +85,7 @@ from env_factory import (build_env, reset_env, END_CONTROL_DIM, initial_control,
 import traj_opt as T
 import path_tracking as PT
 import regular_targets as RT
+from SimulatorEnv_3D import FRAME_CONVENTION
 from runlog import RunLogger, evaluation_record
 from utils import maybe_save_trajectory_gif, draw_obstacles, paper_scene
 import tro_style as ts
@@ -552,6 +553,7 @@ def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None, 
         if ev["ok"]:
             arrays[f"{tag}_mids"] = ev["mids"]
             arrays[f"{tag}_err"] = ev["err"]
+    arrays["frame_convention"] = np.array(FRAME_CONVENTION)
     for d in dict.fromkeys([Path(run_dir), out]):
         d.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(d / f"{name}.npz", **arrays)

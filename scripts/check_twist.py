@@ -336,9 +336,9 @@ def tilted(u, R, yaw_prev):
     for off in (0, 6):
         p, th, ph, yaw = u[off:off + 3], u[off + 3], u[off + 4], u[off + 5]
         G = gripper_rotation(th, ph, yaw)
-        t, m1 = R @ G[:, 0], R @ G[:, 2]
+        t, m1 = R @ G[:, 0], R @ G[:, 1]
         th2, ph2 = np.arctan2(t[1], t[0]), np.arcsin(np.clip(t[2], -1, 1))
-        g2 = gripper_rotation(th2, ph2)[:, 2]
+        g2 = gripper_rotation(th2, ph2)[:, 1]
         y2 = signed_angle(g2, m1, t)
         y2 += 2 * np.pi * round((yaw_prev[off // 6] - y2) / (2 * np.pi))
         out[off:off + 6] = np.r_[R @ p, th2, ph2, y2]

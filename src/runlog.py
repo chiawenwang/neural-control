@@ -287,7 +287,8 @@ def repro_info(cfg, root, seed=None):
     """What a run needs to be reproduced: ``(info, diff)``.
 
     ``info``: git commit and whether the tree had uncommitted changes (with the
-    sha256 of ``git diff HEAD``), the fully resolved config (command-line
+    sha256 of ``git diff HEAD``), the gripper frame's zero-roll convention
+    (``SimulatorEnv_3D.FRAME_CONVENTION``), the fully resolved config (command-line
     overrides included), the seed, Python / NumPy / SciPy versions, the BLAS
     threads and the machine.  ``diff``: the text of ``git diff HEAD`` when the
     tree is dirty (to be saved next to the run), else None.
@@ -306,8 +307,10 @@ def repro_info(cfg, root, seed=None):
         except Exception:
             diff = None
         git["diff_sha256"] = hashlib.sha256(diff.encode()).hexdigest() if diff is not None else None
+    from SimulatorEnv_3D import FRAME_CONVENTION
     info = {
         "git": git,
+        "frame_convention": FRAME_CONVENTION,
         "config_resolved": _jsonable(dict(cfg)),
         "seed": seed,
         "argv": sys.argv,

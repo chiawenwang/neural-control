@@ -28,9 +28,12 @@ Where the gripper's yaw is measured from
 ----------------------------------------
 A yaw command is an angle of the wrist, measured from a frame that depends on
 the gripper's own orientation: :func:`gripper_director` is that reference
-direction for an end tangent, the vector perpendicular to the tangent in the
-vertical plane through it (``+z`` for the straight rest pose).  It seeds the
-reference frame at reset, so ``theta^0 = yaw`` there.
+direction for an end tangent, the horizontal unit vector perpendicular to it,
+``n(t) = normalize(e_z x t) = (-sin th, cos th, 0)`` (``+y`` for the straight
+rest pose).  With the gripper frame ``R = Rz(th) Ry(-ph) Rx(yaw) = [t m1 m2]``
+it is ``m1 = R e_y`` at ``yaw = 0`` (the paper's convention), and
+``m2 = t x m1``.  It seeds the reference frame at reset, so ``theta^0 = yaw``
+there.
 """
 from __future__ import annotations
 
@@ -105,12 +108,13 @@ def tangents(pos):
 # ------------------------------------------------- the gripper's yaw reference
 
 def gripper_director(t):
-    """Unit vector perpendicular to ``t``, the zero of that end's yaw.
+    """Unit vector perpendicular to ``t``, the zero of that end's yaw (``m1`` at yaw 0).
 
-    ``t x normalize(z x t)``: the direction perpendicular to the tangent in the
-    vertical plane through it -- "up, as far as the tangent allows".  For the
-    straight rest pose (``t = +x``) it is ``+z``.  Singular for a vertical
-    tangent, where the control's own elevation angle is singular too.
+    ``normalize(z x t)``: the horizontal direction perpendicular to the
+    tangent, ``(-sin th, cos th, 0)`` for azimuth ``th``; for the straight rest
+    pose (``t = +x``) it is ``+y``.  Equal to ``gripper_rotation(th, ph) e_y``
+    for ``|ph| < pi/2``.  Singular for a vertical tangent, where the control's
+    own elevation angle is singular too.
     """
     t = np.asarray(t, dtype=float)
     a = _cross3(_UP, t)
@@ -119,17 +123,17 @@ def gripper_director(t):
         raise ValueError("gripper_director: tangent is vertical, the yaw "
                          "reference (and the control's elevation angle) is "
                          "singular there")
-    return _cross3(t, a / na)
+    return a / na
 
 
 def gripper_rotation(theta, phi, yaw=0.0):
-    """The gripper's orientation ``R = Rz(theta) Ry(-phi) Rx(yaw)``, shape (3, 3).
+    """The gripper's orientation ``R = Rz(theta) Ry(-phi) Rx(yaw) = [t m1 m2]``, shape (3, 3).
 
-    ``R e_x`` is the end tangent (azimuth ``theta``, elevation ``phi``) and
-    ``R e_z`` the gripper's yaw director: at ``yaw = 0`` it equals
-    :func:`gripper_director` of the tangent whenever ``|phi| < pi/2``, but,
-    unlike that function of the tangent alone, it is smooth in the angles at
-    a vertical tangent too.
+    ``R e_x`` is the end tangent (azimuth ``theta``, elevation ``phi``), ``R e_y``
+    the material director ``m1`` the gripper holds, and ``R e_z = t x m1``.  At
+    ``yaw = 0``, ``R e_y`` equals :func:`gripper_director` of the tangent
+    whenever ``|phi| < pi/2``; unlike that function of the tangent alone, it is
+    smooth in the angles at a vertical tangent too.
     """
     ct, st = np.cos(theta), np.sin(theta)
     cp, sp = np.cos(phi), np.sin(phi)

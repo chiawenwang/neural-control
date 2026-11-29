@@ -54,6 +54,11 @@ from energy import build_energy
 from newton import solve_equilibrium
 from rodframes import gripper_rotation
 
+#: The zero-roll convention of the gripper frame, ``R = Rz(th) Ry(-ph) Rx(yaw) = [t m1 m2]``:
+#: at ``yaw = 0`` the material director ``m1`` is ``R e_y`` (horizontal). Saved with every run
+#: (runlog.repro_info) so data made under another convention is recognised.
+FRAME_CONVENTION = "m1_at_zero_roll=R_e_y"
+
 ############################
 
 
@@ -70,7 +75,7 @@ def boundary_jacobian(u, deltaL):
     state.  Position rows: ``node_1 = p_l + dL t_l``, ``node_{n-2} = p_r - dL t_r``
     with ``t = (cos ph cos th, cos ph sin th, sin ph)``.  Angle rows (each end):
     ``dtheta/dyaw = 1``, ``dtheta/dth = sin(ph)`` (how fast the yaw reference
-    ``R(th, ph) e_z`` spins about ``t`` as the gripper turns), ``dtheta/dph = 0``;
+    ``R(th, ph) e_y`` spins about ``t`` as the gripper turns), ``dtheta/dph = 0``;
     exact at the accepted state's end tangents, where the frame was committed,
     which is where the adjoint evaluates it.  Both ends are clamped, so every
     row is a clamped DOF, in the environment's ``fixed_index`` order.
@@ -337,9 +342,10 @@ class SimulatorEnv_3D:
             R = Rz(th) Ry(-ph) Rx(yaw)          (rodframes.gripper_rotation)
 
         Its x axis ``t = R e_x`` is the tangent of the clamped edge -- at the
-        right end it points out of the rod -- and its z axis at ``yaw = 0``,
-        ``g = R(th, ph) e_z``, is the yaw reference: ``m1 = g`` at ``yaw = 0``
-        (``= gripper_director(t)`` for ``|ph| < pi/2``).  The clamped nodes
+        right end it points out of the rod -- and its y axis at ``yaw = 0``,
+        ``g = R(th, ph) e_y``, is the yaw reference: ``m1 = g`` at ``yaw = 0``
+        (``= gripper_director(t)`` for ``|ph| < pi/2``), so ``R = [t m1 m2]``
+        (the paper's convention; ``FRAME_CONVENTION``).  The clamped nodes
         are::
 
             node_1     = p_l + dL t_l          node_{n-2} = p_r - dL t_r
@@ -362,7 +368,7 @@ class SimulatorEnv_3D:
             p, th, ph, yaw = u[off:off + 3], u[off + 3], u[off + 4], u[off + 5]
             self._check_elevation(k, ph)
             R = gripper_rotation(th, ph)
-            ends.append((p, th, ph, yaw, R[:, 0], R[:, 2]))
+            ends.append((p, th, ph, yaw, R[:, 0], R[:, 1]))
         (p_l, th_l, ph_l, yaw_l, t_l, g_l), (p_r, th_r, ph_r, yaw_r, t_r, g_r) = ends
 
         nodes = np.concatenate([p_l, p_l + dL * t_l, p_r - dL * t_r, p_r])
@@ -381,9 +387,9 @@ class SimulatorEnv_3D:
         return np.concatenate([nodes, theta_b])
 
     def _yaw_directors(self, control_vec):
-        """``(g_l, g_r)``: the grippers' yaw references ``R(th, ph) e_z`` for a pose."""
+        """``(g_l, g_r)``: the grippers' yaw references ``R(th, ph) e_y`` for a pose."""
         u = self._check_control(control_vec)
-        return (gripper_rotation(u[3], u[4])[:, 2], gripper_rotation(u[9], u[10])[:, 2])
+        return (gripper_rotation(u[3], u[4])[:, 1], gripper_rotation(u[9], u[10])[:, 1])
 
     def _rest_control(self, yaw=0.0):
         """The pose that clamps the undeformed straight rod where reset() puts it."""

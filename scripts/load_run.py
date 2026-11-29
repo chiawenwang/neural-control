@@ -5,8 +5,9 @@ A run ``NAME`` in ``OUT`` is the files
 
     OUT/NAME.json     summary: settings, stop, final / best / init verdict (``evaluation``,
                       every check with its value), counters, diagnostics, ``repro``
-                      (git commit + dirty flag, resolved config, seed, versions, BLAS, machine)
-    OUT/NAME.npz      arrays: xi / U / q of the init, final and best rollouts, and per step
+                      (git commit + dirty flag, frame convention, resolved config, seed,
+                      versions, BLAS, machine)
+    OUT/NAME.npz      arrays: frame_convention; xi / U / q of the init, final and best rollouts, and per step
                       of each (prefix init_ / final_ / best_): u, a1_ref, refTwist_ref,
                       alpha_ref, stable, newton_iterations, substeps, snap, snap_by,
                       descent_iterations, descent_energy_drop, min_clearance, penetration,
@@ -31,6 +32,7 @@ sys.path.insert(0, str(_ROOT / 'src'))
 
 import argparse
 import json
+import warnings
 
 import numpy as np
 import matplotlib
@@ -41,18 +43,38 @@ import matplotlib.pyplot as plt
 def load_run(out, name):
     """``dict(summary, arrays, evals, iters, repro, diff)`` of run ``name`` in ``out``."""
     out = Path(out)
-    summary = json.load(open(out / f"{name}.json"))
+    with open(out / f"{name}.json") as fh:
+        summary = json.load(fh)
     with np.load(out / f"{name}.npz", allow_pickle=False) as z:
         arrays = {k: z[k] for k in z.files}
     evals, iters = [], []
     if (out / f"{name}.jsonl").exists():
-        for line in open(out / f"{name}.jsonl"):
-            if line.strip():
-                rec = json.loads(line)
-                (evals if rec.get("type") == "eval" else iters).append(rec)
+        with open(out / f"{name}.jsonl") as fh:
+            for line in fh:
+                if line.strip():
+                    rec = json.loads(line)
+                    (evals if rec.get("type") == "eval" else iters).append(rec)
     diff = (out / f"{name}.diff").read_text() if (out / f"{name}.diff").exists() else None
+    check_convention(summary, arrays, name)
     return {"summary": summary, "arrays": arrays, "evals": evals, "iters": iters,
             "repro": summary.get("repro"), "diff": diff}
+
+
+def check_convention(summary, arrays, name=""):
+    """Warn (not fail) when a run was not saved under this code's zero-roll convention.
+
+    Gripper axes and material frames drawn from such a run would be off by
+    90 degrees about the tangent (``SimulatorEnv_3D.FRAME_CONVENTION``)."""
+    from SimulatorEnv_3D import FRAME_CONVENTION
+    found = {"json repro": (summary.get("repro") or {}).get("frame_convention"),
+             "npz": str(arrays["frame_convention"]) if "frame_convention" in arrays else None}
+    bad = {k: v for k, v in found.items() if v != FRAME_CONVENTION}
+    if bad:
+        warnings.warn(f"run {name}: frame convention {bad} differs from this code's "
+                      f"{FRAME_CONVENTION!r} (missing = saved before 2026-11-29, when m1 at zero "
+                      f"roll was R e_z): gripper axes and material frames would be off by 90 deg",
+                      stacklevel=3)
+    return not bad
 
 
 def scene(run):
