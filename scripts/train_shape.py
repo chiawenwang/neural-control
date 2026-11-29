@@ -78,6 +78,7 @@ import matplotlib.pyplot as plt
 from config import load_config
 from env_factory import (
     build_env, reset_env, settle_initial, END_CONTROL_DIM, initial_control, material_summary,
+    workspace_bounds,
 )
 import newton
 import regular_targets as RT
@@ -114,18 +115,6 @@ def opt_settings(cfg, optimizer):
     if optimizer == "adam":
         block.setdefault("lr", tr.get("lr", 1e-3))
     return block
-
-
-def workspace_bounds(cfg, k):
-    """``(lo, hi)`` over the gripper's ``k`` controls from ``workspace:`` (yaw unbounded), or None."""
-    ws = cfg.get("workspace") or {}
-    if not ws.get("position_min_3d"):
-        return None
-    lo, hi = np.full(k, -np.inf), np.full(k, np.inf)
-    lo[:3], hi[:3] = ws["position_min_3d"], ws["position_max_3d"]
-    ang = np.array(ws["orientation_limits_3d"], dtype=float).reshape(-1, 2)
-    lo[3:3 + len(ang)], hi[3:3 + len(ang)] = ang[:, 0], ang[:, 1]
-    return lo, hi
 
 
 def make_env(cfg, pegs=True):

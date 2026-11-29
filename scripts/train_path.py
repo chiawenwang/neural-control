@@ -80,14 +80,15 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from env_factory import build_env, reset_env, END_CONTROL_DIM, initial_control, material_summary
+from env_factory import (build_env, reset_env, END_CONTROL_DIM, initial_control, material_summary,
+                         workspace_bounds)
 import traj_opt as T
 import path_tracking as PT
 import regular_targets as RT
 from runlog import RunLogger, evaluation_record
 from utils import maybe_save_trajectory_gif, draw_obstacles, paper_scene
 import tro_style as ts
-from train_shape import (experiment_config as _shape_config, opt_settings, workspace_bounds,
+from train_shape import (experiment_config as _shape_config, opt_settings,
                          rates_of, peg_sides, designed_commands, _json_default, _axes3d, INK, INK2, COLORS,
                          GRAD_METHODS, start_record, end_record, rollout_diagnostics, impl_flag,
                          stop_tolerance, target_criteria, workspace_report, criteria_failures)

@@ -96,6 +96,11 @@ from env_factory import (
 
 # ------------------------------------------------------------------ scene
 
+
+def enabled_workspace(cfg, k):
+    """The workspace box when ``workspace.enabled`` (it bounds the sampling), else None."""
+    return workspace_bounds(cfg, k) if (cfg.get("workspace") or {}).get("enabled", False) else None
+
 def find_peg(env):
     """The peg (``env.obstacles`` entry with an axis), or None."""
     return next((o for o in env.obstacles if hasattr(o, "half_length")), None)
@@ -197,7 +202,7 @@ def explore(job):
     u_ready = start_state(env, cfg, ready_dx)
     cap_solver(env)
     k = END_CONTROL_DIM
-    lo, hi = workspace_bounds(cfg, k)
+    lo, hi = enabled_workspace(cfg, k)
     peg = find_peg(env)
 
     def record(q):
@@ -469,7 +474,7 @@ def run_execution(cfg, args, ref, peg_center=None, peg_y=None, peg_enabled=None)
     env = build_env(cfg_x)
     reset_env(env, cfg_x)
     k = END_CONTROL_DIM
-    bounds = workspace_bounds(cfg_x, k)
+    bounds = enabled_workspace(cfg_x, k)
     u_ready = ready_state(env, cfg_x, args.ready_dx)
     cap_solver(env)
     state0 = env.get_state()
@@ -936,7 +941,7 @@ def main():
     build_rod = np.asarray(env.nodes, dtype=float).reshape(-1, 3).copy()
     reset_env(env, cfg)
     k = END_CONTROL_DIM
-    if workspace_bounds(cfg, k) is None:
+    if enabled_workspace(cfg, k) is None:
         raise SystemExit("the scene has no workspace; enable workspace in the config")
     start_state(env, cfg, None if shape else args.ready_dx)
     cap_solver(env)

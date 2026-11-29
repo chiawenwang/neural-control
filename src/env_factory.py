@@ -168,17 +168,21 @@ def workspace_box(cfg):
 
 
 def workspace_bounds(cfg, k):
-    """``(lo, hi)`` over the right gripper's ``k`` controls, or None when off.
+    """``(lo, hi)`` over the right gripper's ``k`` controls from ``workspace:``, or
+    None when the config gives no box.
 
-    Reads the ``*_3d`` keys (x, y, z, theta, phi); a control they do not list
-    (the yaw) is unbounded.
+    Positions from ``position_min_3d`` / ``position_max_3d``, the tangent angles
+    (theta, phi) from ``orientation_limits_3d``; a control they do not list (the
+    yaw) is unbounded.  This is the box itself: whether it is enforced is the
+    caller's decision (``train.workspace`` in the task scripts,
+    ``workspace.enabled`` for sampling in scripts/check_targets.py).
     """
     ws = cfg.get("workspace") or {}
-    if not ws.get("enabled", False):
+    if not ws.get("position_min_3d"):
         return None
-    ang = np.array(ws["orientation_limits_3d"], dtype=float).reshape(-1, 2)
     lo, hi = np.full(k, -np.inf), np.full(k, np.inf)
     lo[:3], hi[:3] = ws["position_min_3d"], ws["position_max_3d"]
+    ang = np.array(ws["orientation_limits_3d"], dtype=float).reshape(-1, 2)
     lo[3:3 + len(ang)], hi[3:3 + len(ang)] = ang[:, 0], ang[:, 1]
     return lo, hi
 
