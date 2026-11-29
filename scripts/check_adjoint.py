@@ -173,9 +173,15 @@ report("right-end columns (6-11)", rel(G[:, 6:], Gf[:, 6:]), 1e-6)
 
 
 # ------------------------------------------------------------------ c / d
+#: Frozen scene configs of c. and g. (configs/ as of commit 03dcaf3): the checks do not
+#: follow the task configs, which change with the scene design.
+FIXTURES = _ROOT / "scripts" / "fixtures"
+
+
 def scene(config):
-    """Environment settled at the config's initial control: ``(cfg, env, checkpoint, u0)``."""
-    cfg = load_config(_ROOT / "configs" / config)
+    """Environment settled at the config's initial control: ``(cfg, env, checkpoint, u0)``;
+    ``config`` is a frozen copy in scripts/fixtures/."""
+    cfg = load_config(FIXTURES / config)
     cfg["workspace"]["enabled"] = False
     env = build_env(cfg)
     reset_env(env, cfg)
@@ -185,11 +191,6 @@ def scene(config):
     if not info["converged"] or info["stable"] is False:
         raise RuntimeError(f"{config}: no stable equilibrium at u0")
     return cfg, env, env.get_state(), u0
-
-
-def first_target_du(cfg):
-    """The straight move ``du`` of the config's first shape target."""
-    return next(iter(cfg.task.shape_targets.values()))["du"]
 
 
 def straight_rates(M, du):
@@ -241,21 +242,24 @@ def gradient_check(tag, env, cp, u0, param, xi0, objective, reject_snap, proxy=T
         fd = (L[0] - L[1]) / (2 * H_FD)
         gd_s = float(g_s @ d)
         e_g.append(abs(gd_s - fd) / np.linalg.norm(g_s))
-        e_f.append(abs(gd_s - fd) / max(abs(fd), 1e-300))
         eo_g.append(abs(float(g_o @ d) - fd) / np.linalg.norm(g_o))
-        eo_f.append(abs(float(g_o @ d) - fd) / max(abs(fd), 1e-300))
+        # the |fd| measure only where fd is not small against |g| (as in d.)
+        big = abs(fd) >= 1e-2 * np.linalg.norm(g_s)
+        if big:
+            e_f.append(abs(gd_s - fd) / abs(fd))
+            eo_f.append(abs(float(g_o @ d) - fd) / abs(fd))
         line = f"         d{j}: fd {fd:+.10e}   state {gd_s:+.10e}"
         if proxy:
             gd_p = float(g_p @ d)
             ep_g.append(abs(gd_p - fd) / np.linalg.norm(g_p))
             ep_f.append(abs(gd_p - fd) / max(abs(fd), 1e-300))
             line += f"   proxy {gd_p:+.10e}"
-        print(line)
+        print(line + ("" if big else "  (|fd| < 0.01 |g|: not asserted)"))
     report(f"{tag}: perturbed rollouts on the base branch", 0.0 if same else 1.0, 0.5)
     report(f"{tag}: state  max |g.d - fd| / |g|", max(e_g), TOL_FD)
-    report(f"{tag}: state  max |g.d - fd| / |fd|", max(e_f), TOL_FD)
+    report(f"{tag}: state  max |g.d - fd| / |fd| (|fd| >= 0.01 |g|)", max(e_f) if e_f else 0.0, TOL_FD)
     report(f"{tag}: online max |g.d - fd| / |g|", max(eo_g), TOL_FD)
-    report(f"{tag}: online max |g.d - fd| / |fd|", max(eo_f), TOL_FD)
+    report(f"{tag}: online max |g.d - fd| / |fd| (|fd| >= 0.01 |g|)", max(eo_f) if eo_f else 0.0, TOL_FD)
     print(f"         online vs reverse: |g_online - g_reverse| / |g_reverse| = "
           f"{np.linalg.norm(g_o - g_s) / np.linalg.norm(g_s):.3e}")
     if proxy:
@@ -271,7 +275,7 @@ print("\nc. whole rollouts: directional derivatives vs central differences "
 # -- task_shape_pegs_3d, terminal shape
 cfg, env, cp, u0 = scene("task_shape_pegs_3d.yaml")
 M = env.Nsteps
-du = np.array(first_target_du(cfg), dtype=float)
+du = np.array(cfg.task.shape_targets.P1.du, dtype=float)
 R0 = straight_rates(M, du)
 tgt = env.positions(final_state(env, cp, u0, 1.05 * R0)["q_list"][-1])
 obj = T.TerminalShape(tgt, T.free_nodes(env))
@@ -290,7 +294,7 @@ gradient_check("pegs / terminal / NetRates", env, cp, u0, net, xi_net, obj, Fals
 # -- task_path_peg_3d, trajectory objective
 cfg, env, cp, u0 = scene("task_path_peg_3d.yaml")
 M = env.Nsteps
-du = np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]) * float(cfg.rod.rod_length)
+du = np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0])
 R0 = straight_rates(M, du)
 res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
 ref = np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]])
@@ -506,7 +510,7 @@ compare_impls("no contact / trajectory / NetRates", env, cp, u0, net, xi_n, traj
 
 cfg, env, cp, u0 = scene("task_shape_pegs_3d.yaml")
 M = env.Nsteps
-R0 = straight_rates(M, np.array(first_target_du(cfg), dtype=float))
+R0 = straight_rates(M, np.array(cfg.task.shape_targets.P1.du, dtype=float))
 term = T.TerminalShape(env.positions(final_state(env, cp, u0, 1.05 * R0)["q_list"][-1]), T.free_nodes(env))
 net = T.NetRates(M, 6, hidden=64, seed=0)
 compare_impls("pegs / terminal / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), term)
@@ -514,7 +518,7 @@ compare_impls("pegs / terminal / NetRates", env, cp, u0, net, net.from_rates(R0,
 
 cfg, env, cp, u0 = scene("task_path_peg_3d.yaml")
 M = env.Nsteps
-R0 = straight_rates(M, np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]) * float(cfg.rod.rod_length))
+R0 = straight_rates(M, np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]))
 res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
 traj = T.MidTracking(np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]]), env.mid_node)
 net = T.NetRates(M, 6, hidden=64, seed=0)
