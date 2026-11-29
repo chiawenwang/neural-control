@@ -343,6 +343,7 @@ def minimize_potential(q_start, *,
                        max_shift_escalations=12,
                        max_node_step=None,
                        on_accept=None,
+                       max_polish=20,
                        verbose=False):
     """Descend the total potential over the free DOFs from ``q_start``.
 
@@ -375,6 +376,17 @@ def minimize_potential(q_start, *,
     deterministic sign, after which the descent continues; the kick is the
     second-order descent direction at a saddle, not a random perturbation.
 
+    Near a minimum the potential stops resolving the decrease: with ``|g|``
+    small the Newton step's decrease ``~ g.d / 2`` falls below the rounding of
+    ``Pi`` itself, the Armijo search ends on a step that leaves ``q`` bit for
+    bit unchanged, and every later iteration would repeat it.  When that
+    happens with ``J_ff`` positive definite the descent switches to Newton
+    steps on the gradient (``d = -J_ff^{-1} g``, taken whole while ``|g|``
+    decreases, the frame committed at each, at most ``max_polish``): converged
+    when ``|g| < tol``, a failure ("gradient at its rounding floor") when
+    ``|g|`` stops decreasing.  Only that otherwise hopeless state triggers it,
+    so every descent that converged before converges bit for bit the same.
+
     Returns ``(q, flag, J, info)`` like :func:`solve_equilibrium`: ``flag`` is
     1 when the descent converged to a stable minimum and -1 otherwise, ``J``
     is the Hessian at the returned ``q``, and ``info`` records the iterations,
@@ -396,7 +408,7 @@ def minimize_potential(q_start, *,
     trace = [Pi]
     f, J = _grad_and_hessian(q, energy, W, obstacles, n_pos)
     mu = 0.0
-    n_shifts = n_backtracks = n_kicks = 0
+    n_shifts = n_backtracks = n_kicks = n_polish = 0
     stable = False
     reason = "max iterations reached"
 
@@ -408,6 +420,7 @@ def minimize_potential(q_start, *,
             "n_shifts": n_shifts,
             "n_backtracks": n_backtracks,
             "n_kicks": n_kicks,
+            "polish_steps": n_polish,
             "energy_start": Pi_start,
             "energy_end": Pi,
             "energy_drop": Pi_start - Pi,
@@ -498,6 +511,36 @@ def minimize_potential(q_start, *,
             if mu > 1.0e8:
                 return finish(it, -1, "line search on the potential stalled")
             continue
+
+        if pd and np.array_equal(q_try, q):
+            # A null step: Pi no longer resolves the decrease (see the docstring).
+            # Newton on the gradient from here; Pi is only recorded.
+            while n_polish < max_polish:
+                q_n = q.copy()
+                q_n[free] = q[free] + np.linalg.solve(H, -g)
+                f_n, J_n = _grad_and_hessian(q_n, energy, W, obstacles, n_pos)
+                r_n = float(np.linalg.norm(f_n[free]))
+                if not r_n < r:
+                    break
+                n_polish += 1
+                q = q_n
+                if on_accept is not None:
+                    on_accept(q)
+                f, J = _grad_and_hessian(q, energy, W, obstacles, n_pos)
+                g = f[free]
+                r = float(np.linalg.norm(g))
+                H = J[np.ix_(free, free)]
+                H = 0.5 * (H + H.T)
+                Pi = potential(q)
+                trace.append(Pi)
+                if r < tol:
+                    try:
+                        np.linalg.cholesky(H)
+                    except np.linalg.LinAlgError:
+                        return finish(it, -1, "gradient Newton steps ended off a minimum")
+                    stable = True
+                    return finish(it, 1, "")
+            return finish(it, -1, "gradient at its rounding floor")
 
         q, Pi = q_try, Pi_try
         trace.append(Pi)
