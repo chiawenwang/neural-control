@@ -1,7 +1,7 @@
 """Panel (b): four square task tiles rendered from standard rollouts.
 
-    python -m paper_figures.fig01.tiles                    # data/rollouts/<task>/, placeholders if missing
-    python -m paper_figures.fig01.tiles --provisional      # also render the *_provisional stand-ins on disk
+    python -m paper_figures.fig_teaser.tiles                    # data/rollouts/<task>/, placeholders if missing
+    python -m paper_figures.fig_teaser.tiles --provisional      # also render the *_provisional stand-ins on disk
 
 The stand-ins in ``data/rollouts/<task>_provisional/`` were built by
 ``fig_teaser/provisional.py`` on the 2D simulator, both removed; they are in

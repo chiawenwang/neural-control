@@ -1,6 +1,6 @@
 """Panel (a): the energy landscape the robot steers.
 
-    python -m paper_figures.fig01.landscape [--force] [--workers N]
+    python -m paper_figures.fig_teaser.landscape [--force] [--workers N]
 
 A clamped strip compressed to ``(1 - eps) L`` is a bistable arch. Rotating the
 right clamp (``theta_r = lambda theta_max``) tilts its energy landscape

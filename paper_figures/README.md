@@ -25,15 +25,15 @@ computation and the provisional builders refer to that tag.
 Run from the repository root (`neural-control/`):
 
 ```bash
-python -m paper_figures.fig01.landscape [--force] [--workers N]  # panel (a)
-python -m paper_figures.fig01.tiles [--provisional] [--force]    # panel (b)
-python -m paper_figures.fig01.preview                            # layout preview
+python -m paper_figures.fig_teaser.landscape [--force] [--workers N]  # panel (a)
+python -m paper_figures.fig_teaser.tiles [--provisional] [--force]    # panel (b)
+python -m paper_figures.fig_teaser.preview                            # layout preview
 python -m paper_figures.common.checks                            # re-run QA on everything
 ```
 
 * `landscape` computes the physics once (about 13 min on 12 processes) and
   caches it in `cache/` under a hash of the physics settings in
-  `fig01/config.yaml`; later runs only redraw. `--force` recomputes.
+  `fig_teaser/config.yaml`; later runs only redraw. `--force` recomputes.
 * `tiles` renders `data/rollouts/<task>/` for each task of `panel_b.tasks` and
   exports a placeholder where a task has no rollout yet. `--provisional` also
   builds the stand-ins described below (cached by their settings; `--force`
@@ -44,7 +44,7 @@ python -m paper_figures.common.checks                            # re-run QA on 
 * QA (`common/checks.py`) runs automatically after every export and raises on
   any violation.
 
-All numeric settings are in `fig01/config.yaml`. There is no randomness: every
+All numeric settings are in `fig_teaser/config.yaml`. There is no randomness: every
 solve is deterministic, including the stability kicks.
 
 ## Inputs

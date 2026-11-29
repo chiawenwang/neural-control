@@ -15,7 +15,7 @@ from matplotlib.patches import Rectangle, Polygon, Circle
 from matplotlib.lines import Line2D
 
 # 强制输出到当前运行目录
-OUT = Path('.')
+OUT = Path(__file__).resolve().parent      # next to this script (not the working directory)
 
 # T-RO Professional Color Palette
 INK = '#272727'
@@ -143,180 +143,185 @@ def arc_between(ax, center, a0, a1, radius, color, lw=0.9):
 # ==============================================================
 # 绝对单栏尺寸: 3.5英寸 宽 x 2.6英寸 高 (维持原 a左右, bc上下的经典布局)
 # ==============================================================
-fig = plt.figure(figsize=(3.50, 2.60), facecolor='white')
+def main():
+    fig = plt.figure(figsize=(3.50, 2.60), facecolor='white')
 
-# --------------------------------------------------------------
-# (a) 左侧面板 (占用左侧 55% 宽度)
-# --------------------------------------------------------------
-frame_panel(fig, (.01, .01, .54, .98), '(a)', 'Rod centerline and frames')
-a = fig.add_axes([.01, .15, .54, .82]) # 底部留白给图例
-a.axis('off')
+    # --------------------------------------------------------------
+    # (a) 左侧面板 (占用左侧 55% 宽度)
+    # --------------------------------------------------------------
+    frame_panel(fig, (.01, .01, .54, .98), '(a)', 'Rod centerline and frames')
+    a = fig.add_axes([.01, .15, .54, .82]) # 底部留白给图例
+    a.axis('off')
 
-N = 11
-s = np.linspace(0, 1, N)
-points = np.c_[1.85*s, 0.57*np.sin(2*np.pi*s)+0.10*s, 0.68*s + 0.26*np.sin(np.pi*s)**2]
-t, b, psi = bishop_frame(points)
-gamma = np.deg2rad(129.)
-theta = np.arange(N-1)/(N-2)*(gamma-psi)
-m1 = np.cos(theta[:,None])*b + np.sin(theta[:,None])*np.cross(t, b)
-xy = camera(points)
+    N = 11
+    s = np.linspace(0, 1, N)
+    points = np.c_[1.85*s, 0.57*np.sin(2*np.pi*s)+0.10*s, 0.68*s + 0.26*np.sin(np.pi*s)**2]
+    t, b, psi = bishop_frame(points)
+    gamma = np.deg2rad(129.)
+    theta = np.arange(N-1)/(N-2)*(gamma-psi)
+    m1 = np.cos(theta[:,None])*b + np.sin(theta[:,None])*np.cross(t, b)
+    xy = camera(points)
 
-# --- 无冲突空间投影 (仅保留虚线) ---
-z_g = -0.55  # 投影面更低，彻底避开上方文字
-points_g = points.copy(); points_g[:, 2] = z_g
-xy_g = camera(points_g)
-a.plot(xy_g[:,0], xy_g[:,1], color=SHADOW_LINE, ls=':', lw=0.9, zorder=1)
+    # --- 无冲突空间投影 (仅保留虚线) ---
+    z_g = -0.55  # 投影面更低，彻底避开上方文字
+    points_g = points.copy(); points_g[:, 2] = z_g
+    xy_g = camera(points_g)
+    a.plot(xy_g[:,0], xy_g[:,1], color=SHADOW_LINE, ls=':', lw=0.9, zorder=1)
 
-# 下垂辅助线
-for idx in [0, 1, 5, N-2, N-1]:
-    a.plot([xy[idx,0], xy_g[idx,0]], [xy[idx,1], xy_g[idx,1]], color=SHADOW_LINE, ls=':', lw=0.8, zorder=1)
+    # 下垂辅助线
+    for idx in [0, 1, 5, N-2, N-1]:
+        a.plot([xy[idx,0], xy_g[idx,0]], [xy[idx,1], xy_g[idx,1]], color=SHADOW_LINE, ls=':', lw=0.8, zorder=1)
 
-# 重力箭头
-mid_0 = (points[0] + points[1]) / 2
-xy_mid_0 = camera(mid_0)
-xy_g_arrow = camera(mid_0 - np.array([0, 0, 0.35]))
-arrow(a, xy_mid_0, xy_g_arrow, color=MUTED, lw=0.9, size=5, z=2)
-put(a, xy_g_arrow, r'$g$', offset=(-0.05, -0.05), size=7.5, color=MUTED)
-# -----------------------------------
+    # 重力箭头
+    mid_0 = (points[0] + points[1]) / 2
+    xy_mid_0 = camera(mid_0)
+    xy_g_arrow = camera(mid_0 - np.array([0, 0, 0.35]))
+    arrow(a, xy_mid_0, xy_g_arrow, color=MUTED, lw=0.9, size=5, z=2)
+    put(a, xy_g_arrow, r'$g$', offset=(-0.05, -0.05), size=7.5, color=MUTED)
+    # -----------------------------------
 
-# DER 风格实线杆
-a.plot(xy[:,0],xy[:,1], color=INK, lw=1.5, solid_capstyle='round', solid_joinstyle='round', zorder=3)
-draw_fixed_clamp(a, xy[0], xy[1]-xy[0], length=.12, halfwidth=.08)
-draw_gripper(a, xy[-1], xy[-1]-xy[-2], depth=.25, gap=.05, jaw_width=.03, back_offset=.07, mount_length=.1)
+    # DER 风格实线杆
+    a.plot(xy[:,0],xy[:,1], color=INK, lw=1.5, solid_capstyle='round', solid_joinstyle='round', zorder=3)
+    draw_fixed_clamp(a, xy[0], xy[1]-xy[0], length=.12, halfwidth=.08)
+    draw_gripper(a, xy[-1], xy[-1]-xy[-2], depth=.25, gap=.05, jaw_width=.03, back_offset=.07, mount_length=.1)
 
-# 绘制节点
-for i,pt in enumerate(xy): node(a,pt,i in (0,1,N-2,N-1))
+    # 绘制节点
+    for i,pt in enumerate(xy): node(a,pt,i in (0,1,N-2,N-1))
 
-# 防遮挡文字布局：将易冲突的标签全部放在杆的上方
-put(a, xy[0], r'$\mathbf{x}_0$', (-0.12, 0.12))
-put(a, xy[1], r'$\mathbf{x}_1$', (0.12, -0.05))
-put(a, xy[5], r'$\mathbf{x}_i$', (-0.10, 0.15))       # 移到上方防遮挡
-put(a, xy[N-2], r'$\mathbf{x}_{N-2}$', (-0.08, 0.15)) # 移到上方防遮挡
-put(a, xy[N-1], r'$\mathbf{x}_{N-1}$', (0.22, 0.15))
-put(a, (xy[2]+xy[3])/2, r'$\mathbf{e}^{j}$', (0, 0.15))
+    # 防遮挡文字布局：将易冲突的标签全部放在杆的上方
+    put(a, xy[0], r'$\mathbf{x}_0$', (-0.12, 0.12))
+    put(a, xy[1], r'$\mathbf{x}_1$', (0.12, -0.05))
+    put(a, xy[5], r'$\mathbf{x}_i$', (-0.10, 0.15))       # 移到上方防遮挡
+    put(a, xy[N-2], r'$\mathbf{x}_{N-2}$', (-0.08, 0.15)) # 移到上方防遮挡
+    put(a, xy[N-1], r'$\mathbf{x}_{N-1}$', (0.22, 0.15))
+    put(a, (xy[2]+xy[3])/2, r'$\mathbf{e}^{j}$', (0, 0.15))
 
-# 空间参考系标记
-base=(points[0]+points[1])/2
-vector(a,base,b[0],.28,BLUE)
-put(a,camera(base+.28*b[0]),r'$\mathbf{b}^{0}=\mathbf{n}(\mathbf{t}^{0})=\mathbf{m}_1^{0}$', (-.05,.12), ha='left')
+    # 空间参考系标记
+    base=(points[0]+points[1])/2
+    vector(a,base,b[0],.28,BLUE)
+    put(a,camera(base+.28*b[0]),r'$\mathbf{b}^{0}=\mathbf{n}(\mathbf{t}^{0})=\mathbf{m}_1^{0}$', (-.05,.12), ha='left')
 
-j=3; base=(points[j]+points[j+1])/2
-vector(a,base,b[j],.3,BLUE,r'$\mathbf{b}^{j}$',(.05,.08))
-vector(a,base,m1[j],.35,RED,r'$\mathbf{m}^{j}_{1}$',(.05,-.05))
+    j=3; base=(points[j]+points[j+1])/2
+    vector(a,base,b[j],.3,BLUE,r'$\mathbf{b}^{j}$',(.05,.08))
+    vector(a,base,m1[j],.35,RED,r'$\mathbf{m}^{j}_{1}$',(.05,-.05))
 
-j=N-2; base=(points[j]+points[j+1])/2
-vector(a,base,b[j],.3,BLUE,r'$\mathbf{b}^{N-2}$',(-.05,.08))
-vector(a,base,m1[j],.45,RED,r'$\mathbf{m}^{N-2}_{1}$',(.05,.02))
+    j=N-2; base=(points[j]+points[j+1])/2
+    vector(a,base,b[j],.3,BLUE,r'$\mathbf{b}^{N-2}$',(-.05,.08))
+    vector(a,base,m1[j],.45,RED,r'$\mathbf{m}^{N-2}_{1}$',(.05,.02))
 
-put(a,xy[0], 'fixed clamp',(-.25,-.25), color=MUTED)
-put(a,xy[-1], 'gripper',(.15,-.30), color=MUTED)
+    put(a,xy[0], 'fixed clamp',(-.25,-.25), color=MUTED)
+    put(a,xy[-1], 'gripper',(.15,-.30), color=MUTED)
 
-# >>> 修复了投影截断问题：将 Y轴下界从 -0.85 扩大到 -1.15 <<<
-a.set_xlim(-.40, 2.25); a.set_ylim(-1.15, 1.15) 
-a.set_aspect('equal', adjustable='box')
+    # >>> 修复了投影截断问题：将 Y轴下界从 -0.85 扩大到 -1.15 <<<
+    a.set_xlim(-.40, 2.25); a.set_ylim(-1.15, 1.15) 
+    a.set_aspect('equal', adjustable='box')
 
-# 极简图例 (基于 Figure 绝对坐标，永不重叠)
-fig.text(.02, .04, '●', color=INK, fontsize=7)
-fig.text(.05, .04, 'clamped')
-fig.text(.18, .04, '○', color=INK, fontsize=7)
-fig.text(.21, .04, 'free')
-fig.lines.append(Line2D([.31, .34], [.05, .05], transform=fig.transFigure, lw=1.2, color=BLUE))
-fig.text(.35, .04, 'Bishop')
-fig.lines.append(Line2D([.45, .48], [.05, .05], transform=fig.transFigure, lw=1.2, color=RED))
-fig.text(.49, .04, 'material')
+    # 极简图例 (基于 Figure 绝对坐标，永不重叠)
+    fig.text(.02, .04, '●', color=INK, fontsize=7)
+    fig.text(.05, .04, 'clamped')
+    fig.text(.18, .04, '○', color=INK, fontsize=7)
+    fig.text(.21, .04, 'free')
+    fig.lines.append(Line2D([.31, .34], [.05, .05], transform=fig.transFigure, lw=1.2, color=BLUE))
+    fig.text(.35, .04, 'Bishop')
+    fig.lines.append(Line2D([.45, .48], [.05, .05], transform=fig.transFigure, lw=1.2, color=RED))
+    fig.text(.49, .04, 'material')
 
 
-# --------------------------------------------------------------
-# (b) 右上方面板
-# --------------------------------------------------------------
-frame_panel(fig, (.56, .52, .43, .47), '(b)', 'Six-DOF gripper')
-bax = fig.add_axes([.57, .52, .41, .45])
-bax.axis('off')
-alpha=np.deg2rad(35.); beta=np.deg2rad(28.); roll=np.deg2rad(65.)
-tb=np.array([np.cos(alpha)*np.cos(beta),np.sin(alpha)*np.cos(beta),np.sin(beta)])
-nb=unit(np.cross(E3,tb))
-mb=np.cos(roll)*nb+np.sin(roll)*np.cross(tb,nb)
-p=.93*tb; xprev=p-.35*tb; O=np.zeros(3)
+    # --------------------------------------------------------------
+    # (b) 右上方面板
+    # --------------------------------------------------------------
+    frame_panel(fig, (.56, .52, .43, .47), '(b)', 'Six-DOF gripper')
+    bax = fig.add_axes([.57, .52, .41, .45])
+    bax.axis('off')
+    alpha=np.deg2rad(35.); beta=np.deg2rad(28.); roll=np.deg2rad(65.)
+    tb=np.array([np.cos(alpha)*np.cos(beta),np.sin(alpha)*np.cos(beta),np.sin(beta)])
+    nb=unit(np.cross(E3,tb))
+    mb=np.cos(roll)*nb+np.sin(roll)*np.cross(tb,nb)
+    p=.93*tb; xprev=p-.35*tb; O=np.zeros(3)
 
-def viewB(v): return camera(v)*np.array([9.0, 6.75]) + np.array([0.6, 0.8])
-def bvec(p0,v,L,color,label,shift=(0,0)):
-    q0=viewB(p0); q1=viewB(p0+L*unit(v))
-    arrow(bax,q0,q1,color,lw=0.9,size=6)
-    put(bax,q1,label,shift,color=color)
+    def viewB(v): return camera(v)*np.array([9.0, 6.75]) + np.array([0.6, 0.8])
+    def bvec(p0,v,L,color,label,shift=(0,0)):
+        q0=viewB(p0); q1=viewB(p0+L*unit(v))
+        arrow(bax,q0,q1,color,lw=0.9,size=6)
+        put(bax,q1,label,shift,color=color)
 
-for axis,lab,ofs in [(np.array([1.,0,0]),r'$\mathbf{e}_x$',(.0,-.45)), (np.array([0,1.,0]),r'$\mathbf{e}_y$',(.15,.25)), (np.array([0,0,1.]),r'$\mathbf{e}_z$',(-.35,.15))]:
-    bvec(O,axis,.25,GRAY,lab,ofs)
+    for axis,lab,ofs in [(np.array([1.,0,0]),r'$\mathbf{e}_x$',(.0,-.45)), (np.array([0,1.,0]),r'$\mathbf{e}_y$',(.15,.25)), (np.array([0,0,1.]),r'$\mathbf{e}_z$',(-.35,.15))]:
+        bvec(O,axis,.25,GRAY,lab,ofs)
     
-origin=viewB(O); pxy=viewB(p); prevxy=viewB(xprev)
-ph=viewB(.93*np.cos(beta)*np.array([np.cos(alpha),np.sin(alpha),0.]))
+    origin=viewB(O); pxy=viewB(p); prevxy=viewB(xprev)
+    ph=viewB(.93*np.cos(beta)*np.array([np.cos(alpha),np.sin(alpha),0.]))
 
-bax.plot([origin[0],ph[0]],[origin[1],ph[1]],ls='--',color=GRAY,lw=.6,zorder=1)
-bax.plot([ph[0],pxy[0]],[ph[1],pxy[1]],ls=':',color=GRAY,lw=.6,zorder=1)
-bax.plot([origin[0],prevxy[0]],[origin[1],prevxy[1]],color=INK,lw=1.0,zorder=3)
-bax.plot([prevxy[0],pxy[0]],[prevxy[1],pxy[1]],color=INK,lw=1.8, solid_capstyle='round',zorder=4)
+    bax.plot([origin[0],ph[0]],[origin[1],ph[1]],ls='--',color=GRAY,lw=.6,zorder=1)
+    bax.plot([ph[0],pxy[0]],[ph[1],pxy[1]],ls=':',color=GRAY,lw=.6,zorder=1)
+    bax.plot([origin[0],prevxy[0]],[origin[1],prevxy[1]],color=INK,lw=1.0,zorder=3)
+    bax.plot([prevxy[0],pxy[0]],[prevxy[1],pxy[1]],color=INK,lw=1.8, solid_capstyle='round',zorder=4)
 
-draw_gripper(bax, pxy, pxy-prevxy, depth=2.40, gap=.30, jaw_width=.15, back_offset=.50, mount_length=.60)
-node(bax,prevxy,True); node(bax,pxy,True)
+    draw_gripper(bax, pxy, pxy-prevxy, depth=2.40, gap=.30, jaw_width=.15, back_offset=.50, mount_length=.60)
+    node(bax,prevxy,True); node(bax,pxy,True)
 
-put(bax,prevxy,r'$\mathbf{x}_{N-2}$',(-.7,.5))
-put(bax,pxy,r'$\mathbf{p}=\mathbf{x}_{N-1}$',(1.2,-.7))
+    put(bax,prevxy,r'$\mathbf{x}_{N-2}$',(-.7,.5))
+    put(bax,pxy,r'$\mathbf{p}=\mathbf{x}_{N-1}$',(1.2,-.7))
 
-ed=unit(pxy-prevxy); normal=np.array([-ed[1],ed[0]])
-off=-.58*normal; q1=prevxy+off; q2=pxy+off
-bax.plot([q1[0],q2[0]],[q1[1],q2[1]],color=MUTED,lw=.6,zorder=2)
-for q in (q1,q2):
-    d=.15*normal; bax.plot([q[0]-d[0],q[0]+d[0]],[q[1]-d[1],q[1]+d[1]], color=MUTED,lw=.6,zorder=2)
-put(bax,(q1+q2)/2,r'$\bar e$',(0,-.30))
+    ed=unit(pxy-prevxy); normal=np.array([-ed[1],ed[0]])
+    off=-.58*normal; q1=prevxy+off; q2=pxy+off
+    bax.plot([q1[0],q2[0]],[q1[1],q2[1]],color=MUTED,lw=.6,zorder=2)
+    for q in (q1,q2):
+        d=.15*normal; bax.plot([q[0]-d[0],q[0]+d[0]],[q[1]-d[1],q[1]+d[1]], color=MUTED,lw=.6,zorder=2)
+    put(bax,(q1+q2)/2,r'$\bar e$',(0,-.30))
 
-pivot=.73*xprev+.27*p
-bvec(pivot,nb,.25,GREEN,r'$\mathbf{n}$',(.10,.30))
-bvec(pivot,mb,.25,RED,r'$\mathbf{m}_1$',(-.10,.25))
-put(bax,origin+.37*(prevxy-origin),r'$\mathbf{t}(\alpha,\beta)$',(.50,.50))
+    pivot=.73*xprev+.27*p
+    bvec(pivot,nb,.25,GREEN,r'$\mathbf{n}$',(.10,.30))
+    bvec(pivot,mb,.25,RED,r'$\mathbf{m}_1$',(-.10,.25))
+    put(bax,origin+.37*(prevxy-origin),r'$\mathbf{t}(\alpha,\beta)$',(.50,.50))
 
-a0=np.arctan2(ph[1]-origin[1],ph[0]-origin[0])
-a1=np.arctan2(pxy[1]-origin[1],pxy[0]-origin[0])
-arc_between(bax,origin,a0,a1,3.7,INK,lw=.7)
-put(bax,origin+(3.7*np.array([np.cos((a0+a1)/2),np.sin((a0+a1)/2)])), r'$\beta>0$',(.30,-.65))
+    a0=np.arctan2(ph[1]-origin[1],ph[0]-origin[0])
+    a1=np.arctan2(pxy[1]-origin[1],pxy[0]-origin[0])
+    arc_between(bax,origin,a0,a1,3.7,INK,lw=.7)
+    put(bax,origin+(3.7*np.array([np.cos((a0+a1)/2),np.sin((a0+a1)/2)])), r'$\beta>0$',(.30,-.65))
 
-bax.set_xlim(-.5, 10.0); bax.set_ylim(-1.0, 6.5)
-bax.set_aspect('equal',adjustable='box')
+    bax.set_xlim(-.5, 10.0); bax.set_ylim(-1.0, 6.5)
+    bax.set_aspect('equal',adjustable='box')
 
-fig.text(.57, .54, r'$\mathbf{R}=\mathbf{R}_z(\alpha)\mathbf{R}_y(-\beta)\mathbf{R}_x(\gamma)$')
-fig.text(.78, .54, r'$\mathbf{u}=(\mathbf{p},\alpha,\beta,\gamma)$')
-
-
-# --------------------------------------------------------------
-# (c) 右下方面板
-# --------------------------------------------------------------
-frame_panel(fig, (.56, .01, .43, .49), '(c)', 'Holonomy at gripper')
-cax = fig.add_axes([.57, .03, .41, .44])
-cax.axis('off')
-cax.add_patch(Circle((0,0),1.0,fc='none',ec='#B7B7B7',lw=.6, ls=(0,(4,3)),zorder=1))
-cax.add_patch(Circle((0,0),.05,fc='white',ec=INK,lw=.8,zorder=9))
-cax.plot(0,0,'.',color=INK,ms=2,zorder=10)
-
-for angle,color,label,length,offset in [(0.,GREEN,r'$\mathbf{n}$',.91,(.20,-.05)), (psi,BLUE,r'$\mathbf{b}^{N-2}$',.89,(.20,.10)), (gamma,RED,r'$\mathbf{m}_1^{N-2}$',.90,(-.40,.40))]:
-    end=length*np.array([np.cos(angle),np.sin(angle)])
-    arrow(cax,(0,0),end,color,lw=1.0,size=6)
-    put(cax,end,label,offset,color=color)
-
-arc_between(cax,np.array([0.,0.]),0.,psi,.64,BLUE,0.9)
-arc_between(cax,np.array([0.,0.]),psi,gamma,.40,INK,0.9)
-arc_between(cax,np.array([0.,0.]),0.,gamma,1.08,RED,0.9)
-put(cax,(.65,.25),r'$\Psi$',color=BLUE)
-put(cax,(-.05,.70),r'$\theta^{N-2}$',color=INK)
-put(cax,(.70,1.15),r'$\gamma$',color=RED)
-
-cax.text(0, -1.15, r'$\mathbf{t}^{N-2}\ \mathrm{(out\ of\ page)}$', ha='center', fontsize=7.5)
-cax.text(0, -1.40, r'$\theta^{N-2}=\gamma-\Psi$', color=INK, ha='center', fontsize=8.0)
-
-cax.set_xlim(-1.50, 1.45); cax.set_ylim(-1.60, 1.40)
-cax.set_aspect('equal')
+    fig.text(.57, .54, r'$\mathbf{R}=\mathbf{R}_z(\alpha)\mathbf{R}_y(-\beta)\mathbf{R}_x(\gamma)$')
+    fig.text(.78, .54, r'$\mathbf{u}=(\mathbf{p},\alpha,\beta,\gamma)$')
 
 
-for ext in ('png','pdf','svg'):
-    destination=OUT/f'fig06_rod_model.{ext}'
-    fig.savefig(destination,dpi=350 if ext=='png' else 200, facecolor='white',transparent=False)
-    print('saved:',destination)
-print(f'Angle check: Psi={np.rad2deg(psi):.2f}°, gamma={np.rad2deg(gamma):.2f}°, theta_end={np.rad2deg(theta[-1]):.2f}°')
-plt.close(fig)
+    # --------------------------------------------------------------
+    # (c) 右下方面板
+    # --------------------------------------------------------------
+    frame_panel(fig, (.56, .01, .43, .49), '(c)', 'Holonomy at gripper')
+    cax = fig.add_axes([.57, .03, .41, .44])
+    cax.axis('off')
+    cax.add_patch(Circle((0,0),1.0,fc='none',ec='#B7B7B7',lw=.6, ls=(0,(4,3)),zorder=1))
+    cax.add_patch(Circle((0,0),.05,fc='white',ec=INK,lw=.8,zorder=9))
+    cax.plot(0,0,'.',color=INK,ms=2,zorder=10)
+
+    for angle,color,label,length,offset in [(0.,GREEN,r'$\mathbf{n}$',.91,(.20,-.05)), (psi,BLUE,r'$\mathbf{b}^{N-2}$',.89,(.20,.10)), (gamma,RED,r'$\mathbf{m}_1^{N-2}$',.90,(-.40,.40))]:
+        end=length*np.array([np.cos(angle),np.sin(angle)])
+        arrow(cax,(0,0),end,color,lw=1.0,size=6)
+        put(cax,end,label,offset,color=color)
+
+    arc_between(cax,np.array([0.,0.]),0.,psi,.64,BLUE,0.9)
+    arc_between(cax,np.array([0.,0.]),psi,gamma,.40,INK,0.9)
+    arc_between(cax,np.array([0.,0.]),0.,gamma,1.08,RED,0.9)
+    put(cax,(.65,.25),r'$\Psi$',color=BLUE)
+    put(cax,(-.05,.70),r'$\theta^{N-2}$',color=INK)
+    put(cax,(.70,1.15),r'$\gamma$',color=RED)
+
+    cax.text(0, -1.15, r'$\mathbf{t}^{N-2}\ \mathrm{(out\ of\ page)}$', ha='center', fontsize=7.5)
+    cax.text(0, -1.40, r'$\theta^{N-2}=\gamma-\Psi$', color=INK, ha='center', fontsize=8.0)
+
+    cax.set_xlim(-1.50, 1.45); cax.set_ylim(-1.60, 1.40)
+    cax.set_aspect('equal')
+
+
+    for ext in ('png','pdf','svg'):
+        destination=OUT/f'fig06_rod_model.{ext}'
+        fig.savefig(destination,dpi=350 if ext=='png' else 200, facecolor='white',transparent=False)
+        print('saved:',destination)
+    print(f'Angle check: Psi={np.rad2deg(psi):.2f}°, gamma={np.rad2deg(gamma):.2f}°, theta_end={np.rad2deg(theta[-1]):.2f}°')
+    plt.close(fig)
+
+
+if __name__ == "__main__":
+    main()

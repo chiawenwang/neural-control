@@ -1,6 +1,6 @@
 """Layout preview of Fig. 1 at the final size (a placement reference for Illustrator).
 
-    python -m paper_figures.fig01.preview
+    python -m paper_figures.fig_teaser.preview
 
 Places the exported components (their 600 dpi PNGs) at the positions recorded
 in ``out/fig01/manifest.json`` on the exact 3.5 x 2.45 in canvas: panel (a)
