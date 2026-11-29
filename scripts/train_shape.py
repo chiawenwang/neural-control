@@ -122,6 +122,37 @@ def opt_settings(cfg, optimizer):
 def make_env(cfg, pegs=True):
     """Environment at the settled initial equilibrium: ``(env, checkpoint)``."""
     specs = (cfg.get("task") or {}).get("shape_targets") or {}
+    approach = next((spec["initial_approach"] for spec in specs.values()
+                     if spec.get("initial_approach")), None)
+    if approach:
+        path = _ROOT / approach
+        with np.load(path, allow_pickle=False) as data:
+            precursor = data["precursor"]
+            controls = data["controls"]
+        if not np.array_equal(controls[-1], initial_control(cfg)):
+            raise ValueError("initial approach must end at the configured starting pose")
+        c = load_config_copy(cfg)
+        c["start"].update(u_left=precursor[:6].tolist(), u_right=precursor[6:].tolist())
+        env = build_env(c)
+        reset_env(env, c)
+        rest_lengths, rest_curvature = env.energy.refLen.copy(), env.energy.kappaBar.copy()
+        settle_initial(env, c)
+        rep = T.rollout(env, env.get_state(), controls, keep_J="last")
+        if not rep["ok"]:
+            raise RuntimeError(f"initial approach failed: {rep['reason']}")
+        if not (np.array_equal(rest_lengths, env.energy.refLen)
+                and np.array_equal(rest_curvature, env.energy.kappaBar)):
+            raise RuntimeError("initial approach changed the stress-free rod geometry")
+        if pegs:
+            return env, env.get_state()
+        c["peg"]["enabled"] = False
+        free = build_env(c)
+        reset_env(free, c)
+        free.set_state(env.get_state())
+        info = free.settle(initial_control(cfg))
+        if not (info["converged"] and info["stable"]):
+            raise RuntimeError("approach checkpoint did not settle after removing pegs")
+        return free, free.get_state()
     if any(spec.get("sagged_start") for spec in specs.values()):
         return sagged_initial_env(cfg, pegs)
     if not pegs:
@@ -239,6 +270,28 @@ def designed_commands(u0, spec, M):
     return U
 
 
+def audit_peg_interpolation(env, states):
+    """Audit 20 subdivisions per control interval, including snap intervals."""
+    pegs = T.pegs_of(env)
+    fractions = np.linspace(0.0, 1.0, 21)
+    worst = (0.0, 0, 0.0)
+    for k, (q0, q1) in enumerate(zip(states, states[1:]), 1):
+        low, high = env.positions(q0), env.positions(q1)
+        x = low[None, :, :] + fractions[:, None, None] * (high - low)[None, :, :]
+        for peg in pegs:
+            offset = x[:, :-1, [0, 2]] - (peg.cx, peg.cz)
+            edge = np.diff(x[..., [0, 2]], axis=1)
+            sq = np.sum(edge**2, axis=-1)
+            coeff = np.clip(-np.sum(offset * edge, axis=-1) / np.maximum(sq, 1e-25), 0.0, 1.0)
+            center_distance = np.linalg.norm(offset + coeff[..., None] * edge, axis=-1)
+            y = x[:, :-1, 1] + coeff * np.diff(x[..., 1], axis=1)
+            within_axis = abs(y - peg.cy) <= peg.half_length
+            penetration = np.where(within_axis, peg.radius + env.R_outer - center_distance, 0.0)
+            i = int(np.unravel_index(penetration.argmax(), penetration.shape)[0])
+            worst = max(worst, (float(penetration[i].max()), k, float(fractions[i])))
+    return dict(max_penetration=worst[0], step=worst[1], fraction=worst[2], subdivisions=20)
+
+
 def cmd_targets(args):
     cfg = experiment_config(args.config)
     env, checkpoint = make_env(cfg)
@@ -256,7 +309,7 @@ def cmd_targets(args):
           f"contact model {cfg.peg.get('model', 'smooth')} (delta {cfg.peg.get('smoothing', 1e-4):g} m)")
     print(f"Start rod: clearance to the pegs {[round(c * 1e3, 1) for c in start_clear]} mm (rod surface)")
     crit = target_criteria(cfg)
-    ws = workspace_bounds(cfg, len(u0) - len(u0) // 2) if cfg.train.workspace == "reject" else None
+    ws = workspace_bounds(cfg, len(u0) - len(u0) // 2)
     failed = []
     for name in names:
         desc, spec = paths[name]
@@ -316,11 +369,40 @@ def cmd_targets(args):
             # a target may admit a snap-through on its designed motion (terminal objective)
             "no_snap": (res["snap_steps"], "allowed" if spec.get("allow_snap") else [],
                         res["snaps"] == 0 or bool(spec.get("allow_snap", False))),
-            "in_workspace": (ws_rep["violation"], 0.0, ws_rep["violation"] <= 1e-9),
+            "in_workspace": (ws_rep["violation"], cfg.train.workspace,
+                             cfg.train.workspace != "reject" or ws_rep["violation"] <= 1e-9),
             "e_fit": (e_fit, crit["e_fit_ratio"] * solve, e_fit <= crit["e_fit_ratio"] * solve),
             "designed_error_below_solve": (designed_error, solve, designed_error < solve),
             "max_bend_strain": (strain["max"], crit["max_bend_strain"], strain["max"] <= crit["max_bend_strain"]),
         }
+        if spec.get("start_policy"):
+            policy = spec["start_policy"]
+            starts = [p.report(q0) for p in pegs]
+            initial = env.positions(q0)
+            d = float(np.linalg.norm(initial[-1] - initial[0]))
+            stretch = float(np.max(abs(np.linalg.norm(np.diff(initial, axis=0), axis=1) / env.energy.refLen - 1)))
+            bend = float(RT.bend_strain(initial, env.R_outer).max())
+            checks["start_distance"] = (d, .475, d <= .475)
+            checks["start_stretch"] = (stretch, .001, stretch <= .001)
+            checks["start_bend"] = (bend, .10, bend <= .10)
+            if policy == "light_left_contact":
+                del checks["start_clearance"]
+                force = starts[0]["force"]
+                ok = (force <= .5 and starts[0]["touching_edges"].any()
+                      and not starts[1]["touching_edges"].any()
+                      and max(p["max_penetration"] for p in starts) < crit["max_penetration"])
+                checks["light_left_contact"] = (force, "≤0.5 N and right peg clear", ok)
+        if spec.get("early_contact_exempt"):
+            del checks["no_contact_first_fraction"]
+        if spec.get("contact_fraction"):
+            count = int(rec["touching"].any(axis=(1, 2)).sum())
+            required = int(np.ceil(float(spec["contact_fraction"]) * M))
+            checks["min_contact_steps"] = (count, required, count >= required)
+        interval_audit = None
+        if getattr(args, "audit_interpolation", False):
+            interval_audit = audit_peg_interpolation(env, [q0, *res["q_list"]])
+            pen = interval_audit["max_penetration"]
+            checks["interpolated_penetration"] = (pen, crit["max_penetration"], pen < crit["max_penetration"])
         if spec.get("frozen_target"):
             checks["no_peg_target_rms"] = (rms_free, 0.005, rms_free is not None and rms_free >= 0.005)
             checks["required_pegs_bear_force"] = ([res["final_force"][i] for i in req], "> 0 N",
@@ -363,6 +445,8 @@ def cmd_targets(args):
                             min_clearance=rec["min_clearance"], force=rec["force"],
                             touching=rec["touching"], bend_strain=strain["per_step"],
                             bend_strain_node=strain["node"])
+        if interval_audit is not None:
+            rec_json["interpolation"] = interval_audit
         json.dump(rec_json, open(out / f"{name}.json", "w"), indent=1, default=_json_default)
         if not rec_json["criteria_ok"]:
             failed.append(name)
@@ -682,8 +766,10 @@ def admissible(ev, cfg):
     r = ev["res"]
     checks = {"all_steps_stable": bool(r["ok"]),
               "no_self_contact": r.get("min_self_clearance", np.inf) >= 0.0,
-              "penetration_le_max": r["max_penetration"] <= float(cfg.train.max_penetration),
               "no_cap_contact": not r["end_contact"]}
+    specs = cfg.task.get("shape_targets") or {}
+    if not any(spec.get("record_penetration") for spec in specs.values()):
+        checks["penetration_le_max"] = r["max_penetration"] <= float(cfg.train.max_penetration)
     if cfg.train.workspace == "reject":
         checks["in_workspace"] = r.get("ws_violation", 0.0) <= 1e-9
     return all(checks.values()), checks
@@ -693,6 +779,8 @@ def admissible(ev, cfg):
 
 def cmd_train(args):
     cfg = experiment_config(args.config)
+    if getattr(args, "batch_output", False):
+        cfg["output"].update(run_log=False, save_gif=False)
     tr = cfg["train"]
     for key in ("optimizer", "grad_method", "grad_impl", "param", "init", "epochs", "max_rollouts",
                 "stop_rms", "workspace"):
@@ -716,7 +804,7 @@ def cmd_train(args):
                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    run_dir = Path(run.artifact_dir) if getattr(run, "artifact_dir", None) else out
+    run_dir = out if getattr(args, "batch_output", False) else Path(run.artifact_dir or out)
     run_dir.mkdir(parents=True, exist_ok=True)
     ocfg = opt_settings(cfg, optimizer)
     start = start_record(cfg, args.seed, out, name)
@@ -1142,9 +1230,10 @@ def cmd_check(args):
         print(f"   proxy vs state per rate ({label}): first contact at step {onset}; median rel diff "
               f"steps 30..{ref}: {report[f'per_rate_{label}']['median_before']}, after: "
               f"{report[f'per_rate_{label}']['median_after']}, last rate: {rel[-1]:.2e}")
-    out = Path(args.out) / "checks"
+    out = Path(args.checks_out) if args.checks_out else Path(args.out) / "checks"
     out.mkdir(parents=True, exist_ok=True)
     f = out / f"check_{args.target}_{cfg.train.param}_s{args.seed}.json"
+    report["repro"] = start_record(cfg, args.seed, out, f.stem)["repro"]
     json.dump(report, open(f, "w"), indent=1, default=_json_default)
     print(f"   -> {f}")
 
@@ -1541,6 +1630,9 @@ def main():
     ap = argparse.ArgumentParser(description=f"3D shape formation against pegs ({cmd})")
     ap.add_argument("--config", default=str(DEFAULT_CONFIG))
     ap.add_argument("--out", required=cmd != "figure", help="experiment directory (targets/ lives in it)")
+    if cmd == "targets":
+        ap.add_argument("--audit-interpolation", action="store_true",
+                        help="check inter-step rod/peg penetration for the designed motion")
     if cmd in ("targets", "jobs", "sweep"):
         ap.add_argument("--targets", nargs="+", default=None)
     if cmd == "sweep":
@@ -1561,6 +1653,8 @@ def main():
         ap.add_argument("--param", choices=T.PARAMETERIZATIONS, default=None)
         ap.add_argument("--init", choices=("designed", "random"), default=None)
     if cmd == "train":
+        ap.add_argument("--batch-output", action="store_true",
+                        help="store artifacts in --out and defer GIF rendering")
         ap.add_argument("--optimizer", choices=T.OPTIMIZERS, default=None)
         ap.add_argument("--grad-method", dest="grad_method", choices=GRAD_METHODS, default=None)
         ap.add_argument("--grad-impl", dest="grad_impl", choices=T.GRAD_IMPLS, default=None,
@@ -1587,6 +1681,7 @@ def main():
         ap.add_argument("--log-every", dest="log_every", type=int, default=10)
         ap.add_argument("--tag", default="")
     if cmd == "check":
+        ap.add_argument("--checks-out", type=Path)
         ap.add_argument("--dirs", type=int, default=4)
         ap.add_argument("--h", type=float, default=1e-6, help="central-difference step in xi")
         ap.add_argument("--tol-factor", dest="tol_factor", type=float, default=1e-3)
