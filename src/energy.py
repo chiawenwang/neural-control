@@ -632,21 +632,35 @@ class DERElasticEnergy3DTwist(RodEnergy):
 
     # ---------- RodEnergy interface ----------
 
-    def energy(self, q):
+    def energy_components(self, q):
+        """Return the elastic potential split into stretch, bend and twist (J)."""
+        _, stretch, bend, twist = self._elastic_energies(q)
+        return {"stretch": float(stretch), "bend": float(bend), "twist": float(twist)}
+
+    def _elastic_energies(self, q):
         pos, theta = self.split(q)
         _, _, ref, m1, m2 = self.frames(q)
-        E = 0.0
+        stretch = bend = twist = 0.0
         for c in range(self.ne):
             l_k = self.refLen[c]
-            E += 0.5 * self.EA * l_k * (np.linalg.norm(pos[c + 1] - pos[c]) / l_k - 1.0) ** 2
+            stretch += 0.5 * self.EA * l_k * (np.linalg.norm(pos[c + 1] - pos[c]) / l_k - 1.0) ** 2
+        total = stretch
         for c in range(1, self.ne):
             l_k = self.voronoiRefLen[c]
             dk = _curvature(pos[c - 1], pos[c], pos[c + 1],
                             m1[c - 1], m2[c - 1], m1[c], m2[c]) - self.kappaBar[c]
-            E += 0.5 * self.EI / l_k * float(dk @ dk)
+            bend_term = 0.5 * self.EI / l_k * float(dk @ dk)
             tau = theta[c] - theta[c - 1] + ref[c] - self.twistBar[c]
-            E += 0.5 * self.GJ / l_k * tau ** 2
-        return float(E)
+            twist_term = 0.5 * self.GJ / l_k * tau ** 2
+            bend += bend_term
+            twist += twist_term
+            # Keep the original accumulation order for the solver.
+            total += bend_term
+            total += twist_term
+        return total, stretch, bend, twist
+
+    def energy(self, q):
+        return float(self._elastic_energies(q)[0])
 
     def _assemble(self, q, need_hess):
         """``(dE/dq, d2E/dq2 or None)``, assembled stencil by stencil as in 263F."""

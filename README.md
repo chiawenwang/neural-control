@@ -1,24 +1,10 @@
 # Neural Control: Manipulating DLOs by Shaping Their Energy Landscape
 
-Gradient-based trajectory optimization for quasi-static manipulation of deformable linear objects (DLOs). A gripper moves one end of an elastic rod; the rod settles into a local energy minimum selected by the history of the motion, possibly after snap-through; contact with rigid pegs enters the same energy. The method computes the **exact gradient of the whole rollout** by local implicit differentiation of each loss-bearing equilibrium and optimizes the gripper trajectory with L-BFGS.
+This repository implements quasi-static simulation and control of deformable
+linear objects using NumPy and SciPy. Start with the standalone DER demo to
+see a clamped rod bend, twist, and interact with a peg.
 
-Pure NumPy/SciPy, no PyTorch.
-
-## Main ideas and advantages
-
-**Key observation.** History selects the equilibrium branch; on a selected regular branch, each equilibrium is a local function of the current boundary alone. The sequential problem therefore reduces to one implicit differentiation per loss-bearing step, coupled only through the pose Jacobian of the trajectory.
-
-| | State-based adjoint (this repo) | Frozen tangent (prior work) |
-|---|---|---|
-| Gradient | Exact for the discrete rollout, also across earlier snap-through (terminal objectives) | Biased: credit assigned with the sensitivity of the wrong step; bias does not vanish as the homotopy is refined |
-| Third derivatives / solver differentiation | None | None |
-| Adjoint solves | 1 per loss-bearing step (**1** for a terminal objective) | M, always |
-| Factorization | Reuses the Cholesky factor of the stability check | Refactors |
-| Memory | Independent of the horizon M (online) | Stores every Hessian |
-
-Verified against central finite differences of full rollouts to ~1e-9 relative error, with contact, substeps and snap-through (`scripts/check_adjoint.py`).
-
-## Rod model: 3D discrete elastic rod (Bergou et al. 2010)
+## 1. Discrete elastic rod (DER)
 
 Same formulation as the [MAE 263F DER code](https://github.com/StructuresComp/mae-263F/tree/main/src/der).
 
@@ -32,12 +18,85 @@ Same formulation as the [MAE 263F DER code](https://github.com/StructuresComp/ma
 - **Boundary.** Each clamp prescribes two end nodes and the end-edge angle. Gripper pose $u=(p,\alpha,\beta,\gamma)$: position, azimuth, elevation, roll; $R = R_z(\alpha)R_y(-\beta)R_x(\gamma)$. The Euler chart is singular at $|\beta|=\pi/2$ (warning near it, error at it).
 - **Quasi-static stepping.** Each step solves $\nabla_x E = F_{\mathrm{ext}}$ by globalized Newton, warm-started (optionally first-order predicted), with continuation substeps, a Cholesky stability check, and energy descent at folds (snap-through). The frame state is committed only on accepted states and rolled back on failure.
 
-## Control optimization
+### DER simulation demo
+
+This simulation-only demo compares a quasi-static 3D discrete elastic rod
+with and without smooth peg contact. It shows bending and twist and records
+any snap-through detected by the continuation solver. It uses no neural
+controller or trajectory optimization.
+
+The two clamps start at the same height, 0.465 m apart on a 0.5 m rod.
+Both point down into the span, giving the rod a pronounced sag in the
+`x–z` plane. The right clamp holds its position
+while its tangent and material frame rotate together through 180° about
+`+x`. The tangent sweeps a cone from downward through sideways to upward.
+A horizontal peg along `y` sits directly above the sag at midspan, with its
+axis 44 mm below the clamp plane. The dashed curve traces the right tangent
+tip, and the short purple arrows show the rod's material directors.
+
+```bash
+conda env create -f requirement.yml
+conda activate neural-control
+python scripts/demo_der_rotation.py
+python scripts/demo_der_rotation.py --direction -1 --steps 90 --span-ratio 0.95 \
+    --no-gif --out outputs/demo_der/reverse
+```
+
+The default run takes 180 steps and about 35 seconds on a CPU. Use
+`--span-ratio` to change clamp separation
+as a fraction of rod length and `--peg-height` to set the peg axis height in
+metres relative to the clamp plane. `--frames` selects the exported progress
+fractions and `--fps` sets GIF playback speed.
+
+- `outputs/demo_der/{with_peg,no_peg}/` contains each case's `rollout.gif`,
+  `frame_*.png`, and `traj.npz`. The archive stores equilibrated node
+  positions, edge angles, material directors, energy terms, signed surface
+  clearance, contact force, and solver diagnostics. If a step fails, the
+  archive keeps the completed equilibria and records the failure.
+- `comparison.gif` synchronizes the two cases, `comparison_keyframes.png`
+  shows the same progress values in two rows, and `comparison_peg_axis.png`
+  projects the keyframes onto the `x–z` plane along the peg axis. `energy.png`
+  compares energy terms and marks any snap-through steps.
+
+In the default run the rod initially sags 85 mm below the clamps. Smooth
+contact reaches the reporting threshold at step 78, with a minimum signed
+surface clearance of +0.025 mm. Both rollouts converge through 180° without
+snap-through.
+
+![Synchronized DER rotation with and without a peg](img/demo_der/comparison.gif)
+
+![Five DER rotation keyframes for each contact condition](img/demo_der/comparison_keyframes.png)
+
+![The same keyframes projected along the peg axis onto the x-z plane](img/demo_der/comparison_peg_axis.png)
+
+## 2. Neural Control
+
+Neural Control optimizes gripper motions through the DER simulator. The
+rollout history selects an equilibrium branch, and local implicit
+differentiation gives the sensitivity on the selected branch. A terminal
+objective needs one adjoint solve at the final equilibrium. The online
+implementation reuses the solver's Cholesky factors.
 
 - **Trajectory.** Pose rates $\dot u(\lambda;\xi)$, integrated as $u_k = u_{k-1} + \Delta\lambda\,\dot u(\lambda_{k-1};\xi)$. Parameterizations: MLP $1\!-\!64\!-\!64\!-\!6$ (tanh), direct rates, or end-pose offset.
 - **Objectives.** Terminal shape (snap-through admitted) or trajectory tracking of the midpoint (snap-through rejected).
 - **Gradient.** At each loss-bearing step $k$: $G_{x,k}\eta_k = a_k$, $\pi_k = -B_k^\top G_{z,k}^\top\eta_k$, $\nabla_\xi L = \sum_k w_k J_k^\top \pi_k$. Accumulated **online** during the forward rollout (`train.grad_impl: online`, default); a reverse implementation and the frozen-tangent baseline are kept for comparison.
 - **Optimizer.** L-BFGS with strong-Wolfe line search (Armijo fallback) on full rollouts. A trial is infeasible if it leaves the workspace, fails to reach a stable equilibrium, tunnels through a peg, or (trajectory objectives) snaps through. Adam is available for comparison.
+
+### Training and checks
+
+```bash
+# correctness checks (run after any change)
+python scripts/check_twist.py
+python scripts/check_continuation.py
+python scripts/check_adjoint.py
+
+# one training run (proposed method)
+python scripts/train_shape.py train --config configs/task_shape_pegs_3d.yaml \
+    --out runs/n31/S1 --target S1 --seed 0 \
+    --param net --grad-method state --optimizer lbfgs
+```
+
+Use `--grad-method proxy --grad-impl reverse` for the frozen-tangent baseline.
 
 ## Repository layout
 
@@ -64,6 +123,7 @@ src/
   env_factory.py, config.py  config loading, env and peg construction
   utils.py, runlog.py        plotting, run logging
 scripts/
+  demo_der_rotation.py       standalone DER rotation and peg comparison
   train_shape.py             S tasks: targets, train, greedy, jobs, verify, report
   train_path.py              P tasks: targets, inits, train, greedy, jobs, verify, report
   load_run.py                load a saved run, diagnostic figure
@@ -75,24 +135,6 @@ scripts/
 paper_figures/               figure scripts for the paper
 runs/                        run outputs (only runs/n31/*/targets and inits are tracked)
 ```
-
-## Usage
-
-```bash
-conda env create -f requirement.yml
-
-# correctness checks (run after any change)
-python scripts/check_twist.py
-python scripts/check_continuation.py
-python scripts/check_adjoint.py
-
-# one training run (proposed method)
-python scripts/train_shape.py train --config configs/task_shape_pegs_3d.yaml \
-    --out runs/n31/S1 --target S1 --seed 0 \
-    --param net --grad-method state --optimizer lbfgs
-```
-
-Use `--grad-method proxy --grad-impl reverse` for the frozen-tangent baseline.
 
 ## References
 
