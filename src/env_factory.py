@@ -323,31 +323,14 @@ def settle_initial(env, cfg):
 # --------------------------------------------------------- controls / tasks
 
 def initial_control(cfg) -> np.ndarray:
-    """The initial absolute control u0 (both ends concatenated).
-
-    ``start.u_left_twist`` / ``u_right_twist`` (6 entries each) when they are
-    not null, else ``start.u_left_3d`` / ``u_right_3d`` (5 or 6 entries; a
-    5-entry pose, without yaw, gets ``yaw = 0``).
-    """
-    dim = env_dim(cfg)
-    if cfg.start.get("u_left_twist") is not None:
-        left, right = cfg.start.u_left_twist, cfg.start.u_right_twist
-        keys = ("start.u_left_twist", "start.u_right_twist")
-        sizes = (6,)
-    else:
-        left, right = cfg.start.u_left_3d, cfg.start.u_right_3d
-        keys = ("start.u_left_3d", "start.u_right_3d")
-        sizes = (5, 6)
-
+    """The initial absolute control u0: ``start.u_left`` + ``start.u_right``, 6 entries each
+    ``(x, y, z, theta, phi, yaw)``."""
     ends = []
-    for key, vec in zip(keys, (left, right)):
-        vec = list(vec)
-        if len(vec) not in sizes:
-            raise ValueError(
-                f"{key} must have {' or '.join(map(str, sizes))} entries for dim={dim}, "
-                f"got {len(vec)}")
-        ends += vec + [0.0] * (end_control_dim(dim) - len(vec))
-
+    for key in ("u_left", "u_right"):
+        vec = list(cfg.start.get(key) or [])
+        if len(vec) != 6:
+            raise ValueError(f"start.{key} must have 6 entries (x, y, z, theta, phi, yaw), got {len(vec)}")
+        ends += vec
     return np.array(ends, dtype=float)
 
 

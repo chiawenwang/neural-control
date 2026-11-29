@@ -62,6 +62,11 @@ _RENAMED = {
                                      "Cholesky, `newton.continuation` subdivides the "
                                      "step, and `newton.snap_rule` descends the energy "
                                      "(its `snap_kick` breaks an exact symmetry)",
+    "start.u_left_3d": "start.u_left (6 entries: x, y, z, theta, phi, yaw)",
+    "start.u_right_3d": "start.u_right (6 entries: x, y, z, theta, phi, yaw)",
+    "start.u_left_twist": "start.u_left (6 entries: x, y, z, theta, phi, yaw)",
+    "start.u_right_twist": "start.u_right (6 entries: x, y, z, theta, phi, yaw)",
+    "rod.twist": "nothing: the rod always carries torsion",
 }
 
 

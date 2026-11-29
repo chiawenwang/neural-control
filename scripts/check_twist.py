@@ -448,29 +448,42 @@ m_exact = 1200 * np.pi * 0.003 ** 2 * 1.0
 report("sum of node masses vs rho A L", abs(m_total - m_exact) / m_exact, 1e-14)
 
 # ------------------------------------------------------------------ 2g
-print("\n2g. old 5-value-pose config (default.yaml's u_*_3d, rod.twist: false set in memory)")
+print("\n2g. old pose formats are rejected, not padded (u_*_3d / u_*_twist, rod.twist, 5 values, 10D)")
+import tempfile                                                          # noqa: E402
+rejected = {}
+for name, text in (("u_right_3d", "start:\n  u_right_3d: [1.0, 0.0, 0.0, 0.0, 0.0]\n"),
+                   ("rod.twist", "rod:\n  twist: true\n")):
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as fh:
+        fh.write(text)
+    try:
+        load_config(fh.name)
+        rejected[name] = ""
+    except ValueError as exc:
+        rejected[name] = str(exc)
+cfg = load_config()
+cfg["start"]["u_right"] = [1.0, 0.0, 0.0, 0.0, 0.0]
+try:
+    initial_control(cfg)
+    five = False
+except ValueError:
+    five = True
 cfg = load_config()
 cfg["rod"]["nv"] = 21
-cfg["rod"]["twist"] = False
-with warnings.catch_warnings(record=True) as w:
-    warnings.simplefilter("always")
-    env = build_env(cfg)
-    reset_env(env, cfg)
+env = build_env(cfg)
+reset_env(env, cfg)
 u0 = initial_control(cfg)
-print(f"       u0 = {u0.tolist()}  ({len(cfg.start.u_right_3d)} values per end in the config);"
-      f" n_dof = {env.n_dof}; fixed = {env.fixed_index.tolist()}")
-print(f"       warnings: {[str(x.message) for x in w]}")
-both = env.n_pos in env.fixed_index and env.n_dof - 1 in env.fixed_index
-ok = True
-for k in range(1, 4):
-    u10 = np.r_[u0[0:5], u0[6:11]]                 # the old 10D layout
-    u10[5] -= 0.01 * k
-    _, _, info = env.step(u10)
-    ok &= bool(info["converged"])
-report("u0 padded with yaw = 0 (12 values)", 0.0 if u0.size == 12 and u0[5] == u0[11] == 0 else 1.0, 0.5)
-report("builds; theta^0 and theta^(ne-1) clamped", 0.0 if both else 1.0, 0.5)
-report("rod.twist: false reported once", abs(sum("rod.twist" in str(x.message) for x in w) - 1), 0.5)
-report("three 10D steps converge", 0.0 if ok else 1.0, 0.5)
+try:
+    env.step(np.r_[u0[0:5], u0[6:11]])                 # the old 10D layout
+    ten = False
+except ValueError:
+    ten = True
+print(f"       u_right_3d: {rejected['u_right_3d'].splitlines()[1:2]}; rod.twist: "
+      f"{rejected['rod.twist'].splitlines()[1:2]}")
+report("start.u_right_3d rejected, pointing to start.u_right",
+       0.0 if "start.u_right (6 entries" in rejected["u_right_3d"] else 1.0, 0.5)
+report("rod.twist rejected", 0.0 if "rod.twist" in rejected["rod.twist"] else 1.0, 0.5)
+report("a 5-value start.u_right raises", 0.0 if five else 1.0, 0.5)
+report("a 10D control raises", 0.0 if ten else 1.0, 0.5)
 
 
 # ============================================ 3. frame state in the stepping

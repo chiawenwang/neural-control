@@ -18,7 +18,6 @@ env:
   dim: 3
 rod:
   material: tpu_cord_8mm        # EI = 0.0201 N*m^2, mu g L^3 / EI = 3.68
-  twist: true
   nv: 31                        # node spacing 16.7 mm (peg radius 15 mm; contact samples every 4.2 mm)
   dt: 0.01
   total_time: 2.0               # -> M = 200 control steps
@@ -28,10 +27,8 @@ rod:
 start:
   # the clamps of S (configs/task_shape_pegs_3d.yaml): tangent up at the origin,
   # horizontal gripper at (0.62, 0, 0.62), both rolls zero -> untwisted quarter arc
-  u_left_3d:  [0.0, 0.0, 0.0, 0.0, 1.5707]
-  u_right_3d: [0.31, 0.0, 0.31, 0.0, 0.0]
-  u_left_twist:  [0.0, 0.0, 0.0, 0.0, 1.5707, 0.0]
-  u_right_twist: [0.31, 0.0, 0.31, 0.0, 0.0, 0.0]
+  u_left:  [0.0, 0.0, 0.0, 0.0, 1.5707, 0.0]    # (x, y, z, theta, phi, yaw)
+  u_right: [0.31, 0.0, 0.31, 0.0, 0.0, 0.0]
 task:
   path_targets:
     P2:

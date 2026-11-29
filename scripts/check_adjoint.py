@@ -23,7 +23,7 @@ NumPy only.  Checks, in order:
        - task_path_peg_3d, trajectory objective (MidTracking), DirectRates
      The frozen-tangent proxy is reported, not asserted.
   d. the state gradient across the quasi-static stepping (paper Prop. 1),
-     terminal objective, example_3d_twist (nv = 21): one rollout whose steps
+     terminal objective, example_3d (nv = 21): one rollout whose steps
      the stepping subdivides (Newton capped at 10 iterations; no snap), and one
      that turns the end tangent of a buckled arch down so the arch snaps
      through mid-rollout.  (The old check_grad_method substep case -- compress
@@ -138,7 +138,7 @@ for ph in (0.0, 0.5, -0.5):
 
 # ------------------------------------------------------------------ b
 print("\nb. one step from an equilibrium with slack: dx_free/du = S B vs re-solved central differences")
-cfg = load_config(_ROOT / "configs" / "example_3d_twist.yaml")
+cfg = load_config(_ROOT / "configs" / "example_3d.yaml")
 cfg["workspace"]["enabled"] = False
 env = build_env(cfg)
 reset_env(env, cfg)
@@ -164,7 +164,7 @@ for i in range(12):
         q.append(inf["q"][fr])
     Gf[:, i] = (q[0] - q[1]) / (2 * h)
 pos = fr < env.n_pos
-print(f"       example_3d_twist, nv = {env.nv}, right end moved by {ub[6:12] - u0[6:12]} from u0 "
+print(f"       example_3d, nv = {env.nv}, right end moved by {ub[6:12] - u0[6:12]} from u0 "
       f"(stable {info['stable']}); h = {h:g}; |dx/du| max {np.abs(G).max():.3e}")
 report("position rows, all 12 columns", rel(G[pos], Gf[pos]), 1e-6)
 report("theta rows, all 12 columns", rel(G[~pos], Gf[~pos]), 1e-6)
@@ -307,14 +307,14 @@ import implicit_grad_tools as igt                                        # noqa:
 
 
 def example_scene(M, pre=None, n_pre=20, tight=1e-5):
-    """example_3d_twist (nv = 21, an M-step horizon) settled at u0, then ``pre``
+    """example_3d (nv = 21, an M-step horizon) settled at u0, then ``pre``
     (right-end increment) in n_pre steps.
 
     The horizon has to be M: traj_opt.Evaluator integrates the rates with
     dlam = 1 / env.Nsteps.  The Newton tolerance is tightened 1e-5 here: at
     1e-3 the snap case's +-h rollouts can fail at the fold instead of snapping.
     """
-    cfg = load_config(_ROOT / "configs" / "example_3d_twist.yaml")
+    cfg = load_config(_ROOT / "configs" / "example_3d.yaml")
     cfg["workspace"]["enabled"] = False
     cfg["rod"]["nv"] = 21
     cfg["rod"]["total_time"] = M * cfg["rod"]["dt"]
@@ -618,7 +618,7 @@ def peak_of(fn):
 
 print(f"       {'M':>5s}  {'objective / param':28s} {'reverse':>12s} {'online':>12s}   (KiB, nv = 15)")
 for M in (50, 100, 200):
-    cfg = load_config(_ROOT / "configs" / "example_3d_twist.yaml")
+    cfg = load_config(_ROOT / "configs" / "example_3d.yaml")
     cfg["workspace"]["enabled"] = False
     cfg["rod"]["nv"] = 15
     cfg["rod"]["total_time"] = M * cfg["rod"]["dt"]

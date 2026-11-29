@@ -5,7 +5,7 @@ environments' step()::
 
     python scripts/check_continuation.py
 
-1. Compression.  configs/example_3d_twist.yaml, nv = 21: the rod is settled
+1. Compression.  configs/example_3d.yaml, nv = 21: the rod is settled
    at its initial control u0 (the equilibrium under gravity), then the right
    end is pushed 0.3 m along -x in N = 10, 50 and 200 steps.  Every step has
    to converge to a stable equilibrium, the rod has to bend *down* (mid node
@@ -50,7 +50,7 @@ def check(name, ok, detail=""):
 
 
 def make_env(N, options=None):
-    cfg = load_config(_ROOT / "configs/example_3d_twist.yaml")
+    cfg = load_config(_ROOT / "configs/example_3d.yaml")
     cfg["rod"]["nv"] = 21
     cfg["rod"]["total_time"] = N * cfg["rod"]["dt"]
     cfg["workspace"]["enabled"] = False

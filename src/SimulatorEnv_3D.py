@@ -14,8 +14,7 @@ obstacles              ``SphereObstacle``, ``PegObstacle``
 
 The rod always carries torsion: one material angle per edge behind the
 positions, with reference frames carried in time (energy.DERElasticEnergy3DTwist,
-src/rodframes.py).  A 5-value pose per end (no yaw) is accepted and gets
-``yaw = 0``.
+src/rodframes.py).  Each end's pose has 6 values (x, y, z, theta, phi, yaw).
 
 End-effector pose
 -----------------
@@ -366,8 +365,6 @@ class SimulatorEnv_3D:
         accepted state's end tangent, where the frame was last committed; away
         from it the carried director adds a term of the order of the angle
         between the two tangents.
-
-        A 10-value pose (no yaw) is padded with ``yaw = 0``.
         """
         u = self._check_control(control_vec)
         dL = self.deltaL
@@ -515,14 +512,12 @@ class SimulatorEnv_3D:
         return self._get_observation()
 
     def _check_control(self, control):
-        """The 12D control; a 10D one (a pose without yaw per end) gets ``yaw = 0``."""
+        """The 12D control ``[x_l, y_l, z_l, th_l, ph_l, yaw_l, x_r, ..., yaw_r]``."""
         control = np.asarray(control, dtype=float).flatten()
-        if control.shape[0] == 10:
-            control = np.insert(control, [5, 10], 0.0)
         if control.shape[0] != self.control_size:
             raise ValueError(
                 "control must be a 12D vector [x_l, y_l, z_l, th_l, ph_l, yaw_l, "
-                "x_r, y_r, z_r, th_r, ph_r, yaw_r] (or 10D without the yaws)")
+                f"x_r, y_r, z_r, th_r, ph_r, yaw_r], got {control.shape[0]} values")
         return control
 
     def _commit(self, control, res):
@@ -596,7 +591,6 @@ class SimulatorEnv_3D:
         """
         Single simulation step.
           control: 12D vector [x_l, y_l, z_l, th_l, ph_l, yaw_l, x_r, ..., yaw_r]
-                   (10D without the yaws is padded with yaw = 0)
         Returns:
           obs, done, info
         """

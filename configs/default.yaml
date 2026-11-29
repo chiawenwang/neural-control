@@ -15,7 +15,7 @@
 # The 2D simulator was removed; it is in the git tag before-remove-2d.
 env:
   dim: 3                   # must be 3
-  # Both rod ends are clamped: the left at start.u_left_3d (fixed), the right
+  # Both rod ends are clamped: the left at start.u_left (fixed), the right
   # driven by the controller.
   # 3D only: the gripper's yaw reference R(theta, phi) e_z degenerates at a
   # vertical tangent (theta and yaw become the same rotation). Beyond
@@ -52,7 +52,7 @@ env:
 #
 # Each entry sets five properties: the cross-section (R_outer, r_inner), the
 # Young's modulus E_al, the density rho_al, and the Poisson ratio poisson.
-# `poisson` matters only when rod.twist is on: for the circular section it
+# `poisson` sets the torsional stiffness: for the circular section it
 # turns bending stiffness into torsional stiffness, GJ = EI / (1 + poisson).
 # It is a property of the material, not a solver knob, which is why it lives
 # here -- aluminium, nylon, steel and silicone genuinely differ. It may be
@@ -147,14 +147,10 @@ rod:
   rod_length: 1.0          # undeformed rod length [m]
   max_newton_iter: 1000    # max Newton-Raphson iterations per equilibrium solve
   gravity: [0.0, 0.0, -9.81]  # gravity vector [gx, gy, gz]. z is up.
-
-  # DEPRECATED, ignored: the 3D rod always carries torsion (one material angle
-  # per edge, DOFs 3*nv + (nv-1); each gripper has 6 control DOFs
-  # (x, y, z, theta, phi, yaw)). Kept only so older configs still load; a
-  # `false` here is reported once. See src/rodframes.py and energy.py
-  # (der3d_twist). GJ = EI / (1 + poisson) comes from the material preset;
-  # validate the model with scripts/check_twist.py.
-  twist: null
+  # The rod always carries torsion: one material angle per edge, DOFs
+  # 3*nv + (nv-1); each gripper has 6 control DOFs (x, y, z, theta, phi, yaw).
+  # GJ comes from the material preset's poisson; see src/energy.py
+  # (der3d_twist) and scripts/check_twist.py.
 
 # Elastic energy model of the rod.
 #
@@ -187,13 +183,9 @@ start:
   init_yaw: 0.0           # 3D only: initial material angle of every edge
                           # (a uniform angle is twist-free; only differences cost energy)
 
-  # --- end poses (5 entries: yaw = 0; 6: x, y, z, theta, phi, yaw) ---
-  u_left_3d: [0.0, 0.0, 0.0, 0.0, 0.0]   # left-end pose (x, y, z, theta, phi) — held fixed
-  u_right_3d: [1.0, 0.0, 0.0, 0.0, 0.0]  # right-end initial pose (x, y, z, theta, phi)
-
-  # --- older 3D key: when set (not null) it takes precedence over u_*_3d ---
-  u_left_twist: null      # (x, y, z, theta, phi, yaw)
-  u_right_twist: null
+  # --- end poses, 6 entries each: (x, y, z, theta, phi, yaw) ---
+  u_left:  [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]    # left-end pose, held fixed
+  u_right: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]    # right gripper's initial pose
 
 # Control task definition.
 # What the rod is asked to do.

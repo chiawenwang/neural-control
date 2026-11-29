@@ -50,7 +50,7 @@ solve is deterministic, including the stability kicks.
 ## Inputs
 
 * `src/` (simulator), `configs/default.yaml` (material presets),
-  `configs/example_3d_twist.yaml` (provisional tiles).
+  `configs/example_3d.yaml` (provisional tiles).
 * `data/rollouts/<task>/` (tiles), in the standard rollout format below.
 
 ## Outputs
@@ -112,7 +112,7 @@ Panel (b): four tiles of 0.82 x 0.82 in in one row at y = 0
 | task | today |
 |---|---|
 | `shape_formation` | provisional: 2D, two `CircleObstacle` pegs, scripted gripper path |
-| `routing` | provisional: `configs/example_3d_twist.yaml`, scripted gripper motion with a full turn of yaw (no pegs yet) |
+| `routing` | provisional: `configs/example_3d.yaml`, scripted gripper motion with a full turn of yaw (no pegs yet) |
 | `hardware` | placeholder |
 
 The provisional tiles are scripted replays, not optimized trajectories.

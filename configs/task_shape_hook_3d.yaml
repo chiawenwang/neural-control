@@ -22,7 +22,6 @@ env:
   dim: 3
 rod:
   material: soft_strip          # EI = 0.127 N*m^2, sags visibly under gravity
-  twist: true
   nv: 31                        # node spacing 3.3 cm (< peg radius); a 100-step rollout ~15 s
   dt: 0.01
   total_time: 1.0               # -> 100 control steps, as the S1-S3 experiment
@@ -37,10 +36,8 @@ start:
   # of twist (Phi = pi, 0.46 J against 0.17 J of bending) -- an accident of
   # rounding. At 1.5707 (0.006 deg from vertical) the rod starts untwisted
   # (Phi = 0) and |Psi| stays below 0.5 rad on P1-P3. Changed 2026-11-24.
-  u_left_3d:  [0.0, 0.0, 0.0, 0.0, 1.5707]   # (x, y, z, theta, phi): tangent straight up
-  u_right_3d: [0.62, 0.0, 0.62, 0.0, 0.0]    # horizontal gripper, tangent +x
-  u_left_twist:  [0.0, 0.0, 0.0, 0.0, 1.5707, 0.0]
-  u_right_twist: [0.62, 0.0, 0.62, 0.0, 0.0, 0.0]
+  u_left:  [0.0, 0.0, 0.0, 0.0, 1.5707, 0.0]    # (x, y, z, theta, phi, yaw)
+  u_right: [0.62, 0.0, 0.62, 0.0, 0.0, 0.0]
 task:
   # Common initialization (train.init: designed): the designed motion of the
   # target plus lambda * e + sin(pi lambda) * b on the gripper, e and b drawn

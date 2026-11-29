@@ -3,7 +3,7 @@
 #
 # Point-to-point: drive the mid node to task.target_xyz.
 #
-#   python scripts/train_point_to_point.py --config configs/example_3d_twist.yaml
+#   python scripts/train_point_to_point.py --config configs/example_3d.yaml
 #
 # Validate the torsion model itself with:
 #   python scripts/check_twist.py
@@ -15,8 +15,6 @@ env:
   dim: 3
 
 rod:
-  twist: true                # torsion on: a yaw per gripper, and the
-                             # twist the rod carries between them
   material: soft_strip       # stiff rods buckle almost immediately under
                              # compression; a soft strip keeps the useful
                              # range wide (see `materials:` in default.yaml).
@@ -29,8 +27,8 @@ rod:
 start:
   # 6 DOFs per end now: (x, y, z, theta, phi, yaw).
   # theta/phi aim the tangent, yaw is the spin about it.
-  u_left_twist:  [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]   # held fixed all horizon
-  u_right_twist: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+  u_left:  [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]    # (x, y, z, theta, phi, yaw)
+  u_right: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
   init_yaw: 0.0
 
 # The task is picked by the script, not the config:
