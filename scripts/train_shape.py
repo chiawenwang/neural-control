@@ -55,7 +55,7 @@ Outputs of ``train`` (OUT/<name>.json/.npz, the latest of each job, and a copy
 in the run's own folder OUT/runs/...): the summary and every evaluation's log
 (json), and the arrays (npz) -- parameters at the start, best and end, the
 commands and rod states of the initial and final rollouts, their contact per
-peg and edge, snap flags, holonomy and twist per step, and the per-node error.
+peg and edge, snap flags, total twist per step, and the per-node error.
 """
 import sys
 from pathlib import Path
@@ -289,7 +289,7 @@ def cmd_targets(args):
                     "start_clearance": start_clear, "onset_step": onset,
                     "final_force": res["final_force"], "touching_nodes_final": touching_nodes,
                     "max_penetration": res["max_penetration"], "max_strain": res["max_strain"],
-                    "max_abs_holonomy": res["max_abs_holonomy"],
+                    "max_abs_twist": res["max_abs_twist"],
                     "rms_free_vs_target": rms_free, "min_self_clearance": res["min_self_clearance"],
                     "rms_straight_vs_target": rms_straight,
                     "straight_move": "ok" if rs["ok"] else rs["reason"],
@@ -696,7 +696,7 @@ def cmd_train(args):
         "solved": solved, "admissible": adm, "admissibility": adm_checks,
         "final_snaps": fin["res"]["snaps"], "final_snap_steps": fin["res"]["snap_steps"],
         "final_max_penetration": fin["res"]["max_penetration"], "final_max_strain": fin["res"]["max_strain"],
-        "final_max_abs_holonomy": fin["res"]["max_abs_holonomy"], "final_ws_violation": fin["res"]["ws_violation"],
+        "final_max_abs_twist": fin["res"]["max_abs_twist"], "final_ws_violation": fin["res"]["ws_violation"],
         "final_onset": fin["res"]["onset"], "final_touching": fin["res"].get("final_touching"),
         "final_force": fin["res"].get("final_force"),
         "snaps_total": int(np.nansum(ev_fn.log["snaps"])),
@@ -898,7 +898,7 @@ def cmd_greedy(args):
         "solved": solved, "admissible": adm, "admissibility": adm_checks,
         "final_snaps": rep["snaps"], "final_snap_steps": rep["snap_steps"],
         "final_max_penetration": rep["max_penetration"], "final_max_strain": rep["max_strain"],
-        "final_max_abs_holonomy": rep["max_abs_holonomy"], "final_ws_violation": ws,
+        "final_max_abs_twist": rep["max_abs_twist"], "final_ws_violation": ws,
         "final_onset": rep["onset"], "final_touching": rep.get("final_touching"),
         "final_force": rep.get("final_force"), "snaps_total": rep["snaps"],
         "iterates": [{"eval": i, "rms": float(r)} for i, r in enumerate(rms_steps)],
@@ -918,7 +918,7 @@ def cmd_greedy(args):
               "eval_rollouts": np.concatenate([[0.0], np.cumsum(trials[1:])]) / env.Nsteps,
               "eval_time": np.linspace(0.0, t_run, len(rms_steps)),
               "greedy_alpha": np.asarray(res["alpha"], float), "greedy_cap": np.asarray(res["cap"], float),
-              "greedy_snap": np.asarray(res["snap"], bool), "greedy_holonomy": np.asarray(res["holonomy"], float)}
+              "greedy_snap": np.asarray(res["snap"], bool), "greedy_twist": np.asarray(res["twist"], float)}
     for key, val in (rep.get("rec") or {}).items():
         arrays[f"final_{key}"] = val
     if fin["ok"]:
@@ -1324,15 +1324,15 @@ def report(out, config=None):
 _REQ_JSON = ("task", "status", "target_name", "param", "grad_method", "optimizer", "seed", "stop",
              "train_time", "updates", "rollouts", "failures", "init_rms", "final_rms", "final_ok",
              "solved", "admissible", "admissibility", "final_snaps", "final_max_penetration",
-             "final_max_strain", "final_max_abs_holonomy", "final_ws_violation", "final_onset",
+             "final_max_strain", "final_max_abs_twist", "final_ws_violation", "final_onset",
              "final_touching", "final_force", "iterates", "target")
 _REQ_NPZ_TRAIN = ("target_shape", "U_ref", "xi_init", "xi_final", "xi_best", "U_init", "U_final",
                   "q_init", "q_traj_init", "q_traj", "eval_loss", "eval_rms", "eval_ok",
                   "eval_rollouts", "eval_time", "iter_rms", "iter_eval",
                   "init_min_clearance", "init_force", "init_touching", "init_snap", "init_substeps",
-                  "init_holonomy", "init_twist", "init_shape", "init_node_err",
+                  "init_twist", "init_shape", "init_node_err",
                   "final_min_clearance", "final_force", "final_touching", "final_snap",
-                  "final_substeps", "final_holonomy", "final_twist", "final_shape", "final_node_err")
+                  "final_substeps", "final_twist", "final_shape", "final_node_err")
 _REQ_NPZ_GREEDY = ("target_shape", "U_ref", "U_final", "q_init", "q_traj", "iter_rms", "eval_rms",
                    "eval_ok", "eval_rollouts", "eval_time", "final_min_clearance", "final_force",
                    "final_touching", "final_snap", "final_shape", "final_node_err")

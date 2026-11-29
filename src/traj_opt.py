@@ -354,7 +354,7 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     out = {"ok": True, "reason": "", "steps": 0, "J_list": [] if keep_J == "none" else [None] * M,
            "snaps": 0, "snap_steps": [],
            "max_substeps": 0, "newton_iterations": 0, "unstable": 0, "max_penetration": 0.0,
-           "max_strain": 0.0, "max_abs_holonomy": 0.0, "end_contact": False,
+           "max_strain": 0.0, "max_abs_twist": 0.0, "end_contact": False,
            "min_self_clearance": np.inf,
            "onset": [None] * len(pegs), "q_list": []}
     out.update(max_dalpha_ref=0.0, max_drefTwist=0.0, descents=0, descent_failed=0, step_reason="")
@@ -367,7 +367,7 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
                       "force": np.full((M, len(pegs)), np.nan),
                       "touching": np.zeros((M, len(pegs), nseg), dtype=bool),
                       "snap": np.zeros(M, dtype=bool), "substeps": np.zeros(M, dtype=int),
-                      "holonomy": np.full(M, np.nan), "twist": np.full(M, np.nan),
+                      "twist": np.full(M, np.nan),
                       "u": np.full((M, nu), np.nan),
                       "a1_ref": np.full((M, ne, 3), np.nan),
                       "refTwist_ref": np.full((M, env.nv), np.nan),
@@ -434,8 +434,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         out["max_strain"] = max(out["max_strain"], float(strain))
         clear = self_clearance(X, getattr(env, "R_outer", 0.0))
         out["min_self_clearance"] = min(out["min_self_clearance"], clear)
-        H = float(env.energy.holonomy(q)) if getattr(env, "twist", False) else 0.0   # lifted
-        out["max_abs_holonomy"] = max(out["max_abs_holonomy"], abs(H))
+        Phi = float(env.energy.total_twist(q))       # theta^{ne-1} - theta^0 + sum refTwist
+        out["max_abs_twist"] = max(out["max_abs_twist"], abs(Phi))
         for j, peg in enumerate(pegs):
             rep = peg.report(q)
             out["max_penetration"] = max(out["max_penetration"], rep["max_penetration"])
@@ -451,9 +451,7 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
             rec = out["rec"]
             rec["snap"][k] = bool(info.get("snap"))
             rec["substeps"][k] = int(info.get("substeps", 1) or 1)
-            rec["holonomy"][k] = H
-            if getattr(env, "twist", False):
-                rec["twist"][k] = float(env.energy.total_twist(q))
+            rec["twist"][k] = Phi
             rec["u"][k] = u_k
             if frame_now is not None:
                 rec["alpha_ref"][k], rec["refTwist_ref"][k] = frame_now
@@ -719,7 +717,7 @@ class Evaluator:
 
     LOG_KEYS = ("loss", "rms", "gnorm", "ok", "reason", "time", "rollouts", "snaps",
                 "max_substeps", "newton_iterations", "max_penetration", "max_strain",
-                "max_abs_holonomy", "min_self_clearance", "ws_violation", "end_contact", "onset",
+                "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
                 "final_touching",
                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
                 "max_dalpha_ref", "max_drefTwist", "descents", "descent_failed", "step_reason")
@@ -898,7 +896,7 @@ class Evaluator:
         lg["time"].append(time.time() - self.t0)
         lg["rollouts"].append(self.n_rollouts)
         for k in ("snaps", "max_substeps", "newton_iterations", "max_penetration", "max_strain",
-                  "max_abs_holonomy", "min_self_clearance", "ws_violation", "end_contact"):
+                  "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact"):
             lg[k].append(res.get(k, np.nan))
         lg["onset"].append([(-1 if o is None else o) for o in res.get("onset", [])])
         lg["final_touching"].append(res.get("final_touching", []))

@@ -57,7 +57,7 @@ Outputs of ``train`` / ``greedy`` (OUT/<name>.json/.npz, and a copy in the run
 folder): the summary with the log of every evaluation (json); the reference
 path, the commands and rod states of the initial and final rollouts, the mid
 node's trajectory and error per step, contact per peg and edge per step, snap
-flags, holonomy and twist per step, parameters at the start, best and end
+flags, total twist per step, parameters at the start, best and end
 (npz).
 """
 import sys
@@ -196,7 +196,7 @@ def cmd_targets(args):
     print(f"Rod: {material_summary(cfg)}\nHorizon: {M} steps, nv = {env.nv}, mid node {node} at "
           f"{np.round(m0, 4).tolist()}, {len(pegs)} peg(s), contact model {cfg.peg.get('model', 'smooth')}")
     print(f"Start rod: clearance to the pegs {[round(c * 1e3, 1) for c in start_clear]} mm (rod surface), "
-          f"holonomy {float(env.energy.holonomy(q0)):+.3f} rad")
+          f"total twist {float(env.energy.total_twist(q0)):+.3f} rad")
     crit = target_criteria(cfg)
     for key in ("start_clearance", "free_start", "min_contact", "mid_clearance"):
         if getattr(args, key) is not None:          # command-line overrides of the config
@@ -283,7 +283,7 @@ def cmd_targets(args):
                     "start_clearance": start_clear, "onset_step": onset, **cs,
                     "final_force": res["final_force"], "max_force": float(np.nanmax(rec["force"])),
                     "max_penetration": res["max_penetration"], "max_strain": res["max_strain"],
-                    "max_abs_holonomy": res["max_abs_holonomy"], "min_self_clearance": res["min_self_clearance"],
+                    "max_abs_twist": res["max_abs_twist"], "min_self_clearance": res["min_self_clearance"],
                     "mid_clearance": mid_clear, "snap_steps": res["snap_steps"],
                     "max_substeps": res["max_substeps"], "newton_iterations": res["newton_iterations"],
                     "rollout_time": time.time() - t0, "u_final": U[-1].tolist(),
@@ -594,7 +594,7 @@ def tracking_summary(prefix, ev):
             f"{prefix}_touching_at_end": ev["contact"]["touching_at_end"],
             f"{prefix}_onset": r["onset"], f"{prefix}_snaps": r["snaps"], f"{prefix}_snap_steps": r["snap_steps"],
             f"{prefix}_max_penetration": r["max_penetration"], f"{prefix}_max_strain": r["max_strain"],
-            f"{prefix}_max_abs_holonomy": r["max_abs_holonomy"], f"{prefix}_ws_violation": r["ws_violation"],
+            f"{prefix}_max_abs_twist": r["max_abs_twist"], f"{prefix}_ws_violation": r["ws_violation"],
             f"{prefix}_min_self_clearance": r["min_self_clearance"],
             f"{prefix}_final_touching": r.get("final_touching"), f"{prefix}_final_force": r.get("final_force")}
 
@@ -1083,14 +1083,14 @@ _REQ_JSON = ("task", "status", "target_name", "param", "grad_method", "optimizer
              "solved", "admissible", "admissibility", "iterates", "target")
 _REQ_JSON_OK = ("final_max_err", "final_end_err", "final_contact_fraction", "final_contact_transitions",
                 "final_touching_at_end", "final_onset", "final_snaps", "final_max_penetration",
-                "final_max_strain", "final_max_abs_holonomy", "final_ws_violation", "final_final_touching",
+                "final_max_strain", "final_max_abs_twist", "final_ws_violation", "final_final_touching",
                 "final_final_force")
 _REQ_NPZ_TRAIN = ("ref", "U_ref", "xi_init", "xi_final", "xi_best", "U_init", "U_final", "q_init",
                   "q_traj_init", "q_traj", "eval_loss", "eval_rms", "eval_ok", "eval_rollouts", "eval_time",
                   "eval_snaps", "iter_rms", "iter_eval", "init_mids", "init_err",
                   "init_min_clearance", "init_force", "init_touching", "init_snap", "init_substeps",
-                  "init_holonomy", "init_twist", "final_min_clearance", "final_force", "final_touching",
-                  "final_snap", "final_substeps", "final_holonomy", "final_twist", "final_mids", "final_err")
+                  "init_twist", "final_min_clearance", "final_force", "final_touching",
+                  "final_snap", "final_substeps", "final_twist", "final_mids", "final_err")
 _REQ_NPZ_GREEDY = ("ref", "U_ref", "U_final", "q_init", "q_traj", "greedy_err", "greedy_alpha",
                    "final_min_clearance", "final_force", "final_touching", "final_snap", "final_mids", "final_err")
 

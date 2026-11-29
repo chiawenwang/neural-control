@@ -254,7 +254,7 @@ class ComputeAudit:
         Relative-distance ladder used by the report.
     trace_kernels : bool
         Also instrument the per-stencil kernels (``_bend_stencil``,
-        ``psi_grad_hess``, ...).  These are called tens of millions of times in
+        ``_stretch_stencil``, where the energy has them).  These are called tens of millions of times in
         a full run, so the instrumentation itself becomes a measurable cost --
         useful to answer "does the Hessian assembly redo the gradient's work",
         but off by default.
@@ -434,8 +434,6 @@ class ComputeAudit:
 
     def _install_kernels(self, energy):
         """Per-stencil kernels.  High call counts: only enable deliberately."""
-        import rodframes
-
         bend = getattr(energy, "_bend", energy)
         for attr, nm in (("_bend_stencil", "kernel.bend_stencil"),
                          ("_stretch_stencil", "kernel.stretch_stencil")):
@@ -444,15 +442,6 @@ class ComputeAudit:
                            lambda a, kw: np.concatenate([np.asarray(x, float).ravel()
                                                          for x in a]),
                            detail=False)
-        if hasattr(rodframes, "psi_grad_hess"):
-            self._wrap_global(rodframes, "psi_grad_hess", "kernel.psi_grad_hess",
-                       lambda a, kw: np.concatenate([np.asarray(x, float).ravel()
-                                                     for x in a[:3]]),
-                       detail=False)
-        if hasattr(rodframes, "holonomy"):
-            self._wrap_global(rodframes, "holonomy", "kernel.holonomy",
-                       lambda a, kw: np.asarray(a[0], dtype=float).ravel(),
-                       detail=False)
 
     def restore(self):
         for owner, attr, orig in reversed(self._patched):

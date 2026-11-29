@@ -263,17 +263,6 @@ task:
     min_contact_fraction: 0.30 # P: steps with the required pegs touched
     e_fit_ratio: 0.4           # e_fit <= ratio * train.solve_rms (regular targets)
     max_bend_strain: 0.05      # r |kappa| on every step of the designed motion
-  # Read only by scripts/greedy_helix.py: the target is a helix of `turns`
-  # turns over the whole rod, starting at the left clamp along its tangent
-  # (+x), axis horizontal (in the x-y plane). pitch_ratio = cos of the angle
-  # between tangent and axis = axial rise per unit arc length; one turn of a
-  # 1 m rod then has radius sqrt(1 - h^2) / 2 pi and pitch h. The Bishop
-  # holonomy of one turn is 2 pi (1 - h); keep it under pi (h > 0.5), since
-  # the twist model's holonomy wraps at pi (src/rodframes.py, Limits).
-  helix:
-    pitch_ratio: 0.7
-    turns: 1.0
-    handedness: right          # right | left
 
 # Rigid peg: a cylinder whose axis is parallel to y, i.e. perpendicular to the
 # vertical x-z plane (contact.PegObstacle, built by env_factory.attach_peg; see

@@ -19,9 +19,8 @@ real physics.  The increment is found in two parts:
    rule; src/continuation.py), and the trial with the lowest objective is
    kept if it lowers the objective.  Otherwise the trust radius halves; it
    grows back by 1.5x after every accepted step.  A trial that fails to
-   converge, ends unstable, hits the singular vertical gripper tangent or
-   wraps the twist model's holonomy (|dH| > pi in one step, where the twist
-   energy is discontinuous, src/rodframes.py) is rejected.
+   converge, ends unstable or hits the singular vertical gripper tangent is
+   rejected.
 
 The objective is the mean squared node error against the current target plus
 an optional quadratic penalty ``reg`` on the controlled DOFs' distance from a
@@ -73,18 +72,6 @@ def shape_sensitivity(env, J, u, cols):
     G[env.free_index] = dxf @ B
     G[env.fixed_index] = B
     return G[:env.n_pos][:, cols]
-
-
-def _holonomy(env):
-    """The holonomy of the current state, lifted (continuous across +-pi) when
-    the energy tracks its branch (energy.DERElasticEnergy3DTwist.holonomy);
-    otherwise its principal value."""
-    if not getattr(env, "twist", False):
-        return None
-    if hasattr(env.energy, "holonomy"):
-        return float(env.energy.holonomy(env.q))
-    from rodframes import holonomy
-    return float(holonomy(env.positions()))
 
 
 def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None, log=print,
@@ -139,8 +126,8 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
     dlam = float(o["dlam"])
     retreats = 0
     rec = {k: [] for k in ("step", "lam", "u", "q", "objective", "rms_target", "rms_final",
-                           "holonomy", "twist", "snap", "substeps", "alpha", "cap", "trials")}
-    rejected = {"newton": 0, "unstable": 0, "singular": 0, "wrap": 0, "no_decrease": 0}
+                           "twist", "snap", "substeps", "alpha", "cap", "trials")}
+    rejected = {"newton": 0, "unstable": 0, "singular": 0, "no_decrease": 0}
     snap_trials = 0                                       # trials (kept or not) that snapped
 
     def record(k, tgt, info=None, alpha=0.0, trials=0):
@@ -152,8 +139,7 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
         rec["objective"].append(objective(X, u, tgt)[0])
         rec["rms_target"].append(rms(X, tgt))
         rec["rms_final"].append(rms(X, final))
-        rec["holonomy"].append(_holonomy(env))
-        rec["twist"].append(env.energy.total_twist(env.q) if getattr(env, "twist", False) else None)
+        rec["twist"].append(env.energy.total_twist(env.q))
         rec["snap"].append(bool(info["snap"]) if info else False)
         rec["substeps"].append(int(info["substeps"]) if info else 0)
         rec["alpha"].append(alpha)
@@ -196,7 +182,6 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
             d *= cap / big
 
         state = env.get_state()
-        H0 = _holonomy(env)
         best = None
         trials = 0
         for a in o["alphas"]:
@@ -215,9 +200,6 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
                 continue
             if info["stable"] is False:
                 rejected["unstable"] += 1
-                continue
-            if H0 is not None and abs(_holonomy(env) - H0) > np.pi:
-                rejected["wrap"] += 1
                 continue
             obj, _ = objective(env.positions(), un, tgt)
             if best is None or obj < best[0]:
@@ -247,11 +229,9 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
         cap = min(float(o["step_cap"]), 1.5 * cap)
         record(k, tgt, info, a, trials)
         if log and k % log_every == 0:
-            hol = rec["holonomy"][-1]
             log(f"  step {k:4d}  lam {lam:.2f}  rms target {1e3 * rec['rms_target'][-1]:6.1f} mm  "
-                f"helix {1e3 * rec['rms_final'][-1]:6.1f} mm  u_c {np.round(u[cols], 3)}"
-                + (f"  H {hol:+.2f}  twist {rec['twist'][-1]:+.2f}" if hol is not None else "")
-                + f"  {time.time() - t0:.0f}s")
+                f"final target {1e3 * rec['rms_final'][-1]:6.1f} mm  u_c {np.round(u[cols], 3)}"
+                f"  twist {rec['twist'][-1]:+.2f}  {time.time() - t0:.0f}s")
         p = int(o["patience"])
         if lam >= 1.0 and len(rec["objective"]) > p and rec["lam"][-p - 1] >= 1.0:
             old = rec["objective"][-p - 1]
@@ -259,8 +239,7 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
                 stop = f"objective dropped < {o['rel_tol']:g} (relative) over {p} steps"
                 break
 
-    out = {key: np.array(v) if key not in ("holonomy", "twist") else
-           np.array([np.nan if x is None else x for x in v]) for key, v in rec.items()}
+    out = {key: np.array(v) for key, v in rec.items()}
     out.update(stop=stop, rejected=rejected, snap_trials=snap_trials, time=time.time() - t0,
                lam_final=lam, retreats=retreats,
                steps=k, iterations=it + 1 if o["max_steps"] else 0)

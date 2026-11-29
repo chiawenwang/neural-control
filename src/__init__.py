@@ -1,10 +1,7 @@
 from .SimulatorEnv_3D import SimulatorEnv_3D, tangent_from_angles, boundary_jacobian
 from .rodframes import (
-    bishop_directors,
     gripper_director,
-    holonomy,
-    holonomy_grad_hess,
-    material_frames,
+    gripper_rotation,
     parallel_transport,
     signed_angle,
 )
@@ -17,7 +14,6 @@ from .implicit_grad_tools import (
 )
 from .energy import (
     RodEnergy,
-    DERElasticEnergy3D,
     DERElasticEnergy3DTwist,
     register_energy,
     build_energy,
