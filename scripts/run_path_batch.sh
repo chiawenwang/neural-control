@@ -11,12 +11,16 @@
 #   5. figure         re-render every run's figures next to its data (3 snapshots, no title)
 #   6. verify, report every run complete and consistent; the summary table and curves
 #
-# The Adam rate is train.adam.lr of the config (3e-4, that of S; no sweep).
+# The Adam rate is train.adam.lr of the config (3e-4; no sweep).
 #
-# Usage:
-#   bash scripts/run_path_batch.sh TARGET OUT NPROC [SEEDS] [EXTRA]
-#   bash scripts/run_path_batch.sh P1 runs/path_p1 6                                 # the real batch
-#   bash scripts/run_path_batch.sh P1 runs/path_smoke 2 "0" "--epochs 2 --no-gif"    # a smoke test
+# Usage (CONFIG is required: the scene's config; TARGET its target, named as the scene):
+#   CONFIG=configs/task_path_peg_3d.yaml bash scripts/run_path_batch.sh TARGET OUT NPROC [SEEDS] [EXTRA]
+#   CONFIG=configs/task_path_peg_3d.yaml   bash scripts/run_path_batch.sh P1 runs/n31/P1 6      # P1
+#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/n31/P2 6      # P2
+#   CONFIG=configs/task_path_peg_3d.yaml   bash scripts/run_path_batch.sh P1 runs/n31_smoke/P1 2 "0" "--epochs 1 --no-gif"
+#
+# The frozen-tangent (proxy) lines carry --grad-impl reverse (train.grad_impl: online is the
+# default and computes the state gradient only).
 #
 # EXTRA is appended to every train / greedy command. RESUME=1 skips every run whose
 # OUT/<name>.json exists. Everything goes to OUT/logs; the script stops at the first
@@ -27,7 +31,7 @@ OUT=${2:?output directory}
 NPROC=${3:-4}
 SEEDS=${4:-"0 1 2 3 4"}
 EXTRA=${5:-}
-C=${CONFIG:-configs/task_path_peg_3d.yaml}
+C=${CONFIG:?set CONFIG to the scene config, e.g. CONFIG=configs/task_path_peg_3d.yaml}
 PY=${PYTHON:-python}
 cd "$(dirname "$0")/.."
 mkdir -p "$OUT/logs"
@@ -42,7 +46,10 @@ run_parallel() {
     done | sed "s| > | $EXTRA > |" | xargs -P "$NPROC" -I{} sh -c "{}"
 }
 echo "== 1. targets"; $PY scripts/train_path.py targets --config "$C" --out "$OUT" --targets "$TARGET" | tee "$OUT/logs/targets.log"
-grep -q "criteria: all OK" "$OUT/logs/targets.log" || { echo "design criteria not met"; exit 1; }
+grep -q "criteria: all OK" "$OUT/logs/targets.log" || {
+    echo "design criteria not met: scene $TARGET ($C) -- failed criteria, value vs limit:"
+    grep -E "criteria:|criteria NOT met" "$OUT/logs/targets.log"
+    exit 1; }
 echo "== 2a. common initializations (one per seed, in parallel)"
 for s in $SEEDS; do
     echo "python scripts/train_path.py inits --config $C --out $OUT --target $TARGET --seeds $s > $OUT/logs/init_s$s.log 2>&1"

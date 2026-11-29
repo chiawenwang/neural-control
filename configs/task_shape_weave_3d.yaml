@@ -1,36 +1,34 @@
 # =============================================================================
-# Shape formation, target W1: WEAVE between two pegs -- under the left one,
-# over the right one.
+# Scene S2 (paper Sec. VII): shape formation, an S (two opposite circular
+# arcs) woven between two pegs -- under the left one, over the right one --
+# in the vertical x-z plane. The rod passes between the pegs and snaps on
+# the way; at the end peg L presses it from below and peg R from above.
+# Greedy fails here: the error has to grow first (the gripper goes around R).
 #
-#   CONFIG=configs/task_shape_weave_3d.yaml bash scripts/run_shape_batch.sh W1 runs/shape_w1 <nproc>
+#   CONFIG=configs/task_shape_weave_3d.yaml bash scripts/run_shape_batch.sh S2 runs/n31/S2 6
 #
-# Both rod ends are clamped horizontally (tangent +x), the left at the origin,
-# the gripper at (0.85, 0, 0): the 1 m rod sags to z = -0.23 under gravity.
-# Two pegs L (0.30, 0.05) and R (0.60, 0.05) sit above it. The designed motion
-# takes the gripper left under R, up through the gap between the pegs, back
-# right over R and down: the rod ends under L (pressing it from below, 2.5 N)
-# and over R (pressing it from above, 1.2 N). The rod swings out of the plane
-# on the way (to y = 0.15) and snaps twice (steps 22 and 68; admitted, the
-# objective being terminal). The straight move to the same end pose ends
-# 57 mm from the target, the designed motion without the pegs 127 mm.
-# Designed 2026-11-24. The workspace is not enforced (train.workspace: record).
+# Rod (since 2026-11-28): L = 0.5 m TPU cord, 8 mm, nv = 31. The earlier 1 m
+# weave (W1) scaled by 0.5 -- clamps, pegs, via-point positions; angles
+# unchanged -- with the clamps 0.44 m apart (sag strain). The target is the
+# S curve fitted to the designed end shape (regular: s_curve). The workspace
+# is enforced (train.workspace: reject), as in the other scenes.
 # =============================================================================
 env:
   dim: 3
 rod:
-  material: soft_strip          # EI = 0.127 N*m^2, sags visibly under gravity
+  material: tpu_cord_8mm        # EI = 0.0201 N*m^2, mu g L^3 / EI = 3.68
   twist: true
-  nv: 31                        # node spacing 3.3 cm (< peg radius); a 100-step rollout ~15 s
+  nv: 31                        # node spacing 16.7 mm (< peg radius 20 mm)
   dt: 0.01
-  total_time: 1.0               # -> 100 control steps, as the S1-S3 experiment
-  rod_length: 1.0
+  total_time: 1.0               # -> M = 100 control steps
+  rod_length: 0.5
   max_newton_iter: 200
   gravity: [0.0, 0.0, -9.81]
 start:
   u_left_3d:  [0.0, 0.0, 0.0, 0.0, 0.0]      # left clamp at the origin, tangent +x (horizontal)
-  u_right_3d: [0.85, 0.0, 0.0, 0.0, 0.0]     # gripper at (0.85, 0, 0), tangent +x
+  u_right_3d: [0.44, 0.0, 0.0, 0.0, 0.0]     # gripper at (0.44, 0, 0), tangent +x
   u_left_twist:  [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-  u_right_twist: [0.85, 0.0, 0.0, 0.0, 0.0, 0.0]
+  u_right_twist: [0.44, 0.0, 0.0, 0.0, 0.0, 0.0]
 task:
   # Common initialization (train.init: designed): the designed motion of the
   # target plus lambda * e + sin(pi lambda) * b on the gripper, e and b drawn
@@ -42,41 +40,49 @@ task:
   # without a snap (train_shape.calibrated_init, cached in OUT/inits/).
   shape_init:
     seed_base: 1000
-    rms_band: [0.03, 0.05]     # [m] initial shape RMS the perturbation is scaled into (RSS: 32-52 mm)
+    rms_band: [0.015, 0.025]   # [m] initial shape RMS the perturbation is scaled into
     require_contact: true      # the initial trajectory must end touching every peg (RSS)
-    end_pos: 0.02
+    end_pos: 0.01
     end_ang: 0.05
     end_yaw: 0.05
-    bump_pos: 0.02
+    bump_pos: 0.01
     bump_ang: 0.05
     bump_yaw: 0.05
   shape_targets:
-    W1:
-      # via points: [lambda, dx, dy, dz, dtheta, dphi, dyaw] over u0 = (0.85, 0, 0, 0, 0, 0)
+    S2:
+      # via points: [lambda, dx, dy, dz, dtheta, dphi, dyaw] over u0 = (0.44, 0, 0, 0, 0, 0);
+      # the earlier W1 with the positions x 0.5
       via:
-        - [0.25, -0.38, 0.0, -0.06, 0.0, 0.3, 0.0]    # left, under R, into the gap
-        - [0.45, -0.39, 0.0, 0.22, 0.0, 1.2, 0.0]     # up through the gap between the pegs
-        - [0.70, -0.13, 0.0, 0.20, 0.0, 0.0, 0.0]     # back right, over R
-        - [1.00, 0.03, 0.0, -0.05, 0.0, -0.4, 0.0]    # down and out: the rod presses on R from above
+        - [0.25, -0.19, 0.0, -0.03, 0.0, 0.3, 0.0]    # left, under R, into the gap
+        - [0.45, -0.195, 0.0, 0.11, 0.0, 1.2, 0.0]    # up through the gap between the pegs
+        - [0.70, -0.065, 0.0, 0.10, 0.0, 0.0, 0.0]    # back right, over R
+        - [1.00, 0.015, 0.0, -0.025, 0.0, -0.4, 0.0]  # down and out: the rod presses on R from above
+      regular: s_curve
       touch: [0, 1]
-      allow_snap: true              # the designed motion snaps twice (rod flips out of the plane)
+      allow_snap: true              # the designed motion snaps (terminal objective)
       description: "weave: under L, through the gap, over R; L pressed from below, R from above"
+  target_criteria:              # paper Appendix C, distances x 0.5
+    start_clearance: 0.0135
+    free_fraction: 0.30
+    max_penetration: 2.5e-4
+    e_fit_ratio: 0.4            # S: e_fit <= 0.4 solve_rms
+    max_bend_strain: 0.05
 peg:
   enabled: true
-  center_xz: [0.30, 0.05]       # L: above the sagging rod
+  center_xz: [0.15, 0.025]      # L: above the sagging rod
   center_y: 0.0
-  half_length_y: 0.25
-  radius: 0.04
-  k_contact: 1.0e+7             # [N/m^2] per unit rod length (smooth model)
+  half_length_y: 0.125
+  radius: 0.02
+  k_contact: 2.53e+7            # [N/m^2] per unit rod length; k_c L^4 / EI = 7.86e7 as before
   model: smooth
-  smoothing: 1.0e-4
+  smoothing: 5.0e-5
   samples_per_edge: 4
   extra:
-    - {center_xz: [0.60, 0.05], center_y: 0.0}   # R
+    - {center_xz: [0.30, 0.025], center_y: 0.0}  # R
 workspace:
   enabled: true                 # check_targets.py samples in it; train_shape.py reads train.workspace
-  position_min_3d: [0.20, -0.40, 0.20]   # the gripper starts at (0.62, 0, 0.62)
-  position_max_3d: [1.00, 0.40, 0.95]
+  position_min_3d: [0.10, -0.20, 0.10]   # x 0.5 of the earlier box
+  position_max_3d: [0.50, 0.20, 0.475]
   orientation_limits_3d: [[-1.0, 1.0], [-1.0, 1.0]]   # theta, phi [rad]
 newton:
   continuation: true
@@ -84,7 +90,8 @@ newton:
   stability_check: true
   snap_rule: true
   predictor: tangent            # first-order predictor of each step's Newton start
-  max_node_step: 0.02           # [m] half a peg radius: no jump of the rod across a peg
+  max_node_step: 0.01           # [m] half a peg radius: no jump of the rod across a peg
+  snap_kick: 5.0e-4             # [m]
 train:
   grad_method: state            # state (ours) | proxy (frozen tangent baseline)
   optimizer: adam               # adam | lbfgs (RSS protocol; --optimizer overrides)
@@ -92,15 +99,15 @@ train:
   init: designed                # designed: perturbed designed motion, fitted (task.shape_init) | random
   jac_reg: 0.0                  # exact adjoint (no shift of the Hessian)
   # Stop at whichever comes first:
-  stop_rms: 1.0e-4              # [m] shape RMS of an admissible rollout (0.1 mm; keep it well below
-                                #     solve_rms, or the final errors are censored at the threshold)
+  stop_rms: null                # stop at e_fit + stop_margin (the regular target's residual)
+  stop_margin: 5.0e-5
   epochs: 500                   # update cap (Adam: 1 rollout per update; L-BFGS: >= 1)
   max_rollouts: 500             # rollout cap, every rollout counted (RSS: 500)
   max_failures: 20              # failed rollouts (RSS: a run stops after 20)
   # Evaluation (fixed before the runs, paper Sec. VII-A):
-  solve_rms: 5.0e-3             # [m] solved threshold
-  max_penetration: 5.0e-4       # [m] admissible penetration of the rod surface
-  workspace: record             # W1: the workspace is not enforced (recorded only)
+  solve_rms: 2.5e-3             # [m] solved threshold
+  max_penetration: 2.5e-4       # [m] admissible penetration of the rod surface
+  workspace: reject             # enforced, as in S1, P1, P2
   adam:
     lr: 3.0e-4                  # from `train_shape.py sweep` on P1, seed 0, frozen tangent (run
                                 # 2026-11-24 before the untwisted-start fix; kept by decision, not
@@ -113,9 +120,11 @@ train:
     c2: 0.9                     # curvature (strong Wolfe)
     max_ls: 20                  # rollouts per line search
     first_step: 0.1             # norm of the first trial step in xi (empty memory)
-output:
-  experiment_name: shape_weave_3d
-  save_gif: true
+greedy:                         # lengths x 0.5 of the defaults
+  step_cap: 0.005
+  angle_scale: 0.05
+  step_min: 5.0e-5
+  advance_tol: 0.01
 output:
   experiment_name: shape_weave_3d
   save_gif: true

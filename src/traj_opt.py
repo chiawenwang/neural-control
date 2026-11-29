@@ -41,10 +41,12 @@ line search shortens the step).
 """
 from __future__ import annotations
 
+import json
 import time
 
 import numpy as np
 
+import newton
 from implicit_grad_tools import multistep_adjoint_gradient, step_pull, N_ADJOINT_SOLVES
 
 OPTIMIZERS = ("adam", "lbfgs", "none")
@@ -333,7 +335,14 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     ``on_step(k, info, u_k)`` is called for every step that passed every check
     -- the step's committed result, after substeps, snaps and rollbacks; a
     failed step does not reach it.  ``record`` adds the per-step arrays the
-    figures and the analysis need (states, contact per peg and edge).
+    figures and the analysis need (states, commands, frame state, contact
+    per peg and edge, energies; see ``REC_KEYS``).  Whatever ``record`` is,
+    the result carries the O(1) diagnostics of every step: the largest
+    per-step change of the frame state's ``alpha_ref`` and ``refTwist_ref``
+    (the 2 pi branch choice), the energy descents (``descents``), and for a
+    failed step the solver's own reason (``step_reason``,
+    ``descent_failed``).  Recording only reads the committed state; it never
+    changes what is computed.
     ``reject_snap``: a step flagged as a snap-through fails the rollout
     (trajectory objectives: the rod must stay on the initial branch).
     Returns a dict; ``ok`` is False with ``reason`` on a failed rollout.
@@ -348,12 +357,30 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
            "max_strain": 0.0, "max_abs_holonomy": 0.0, "end_contact": False,
            "min_self_clearance": np.inf,
            "onset": [None] * len(pegs), "q_list": []}
+    out.update(max_dalpha_ref=0.0, max_drefTwist=0.0, descents=0, descent_failed=0, step_reason="")
+    energy = env.energy
+    frame_prev = _frame_diag(energy)
     if record:
+        nu = int(getattr(env, "control_size", 12))      # not U[0]: online commands are made in order
+        ne = getattr(energy, "ne", nseg)
         out["rec"] = {"min_clearance": np.full((M, len(pegs)), np.nan),
                       "force": np.full((M, len(pegs)), np.nan),
                       "touching": np.zeros((M, len(pegs), nseg), dtype=bool),
                       "snap": np.zeros(M, dtype=bool), "substeps": np.zeros(M, dtype=int),
-                      "holonomy": np.full(M, np.nan), "twist": np.full(M, np.nan)}
+                      "holonomy": np.full(M, np.nan), "twist": np.full(M, np.nan),
+                      "u": np.full((M, nu), np.nan),
+                      "a1_ref": np.full((M, ne, 3), np.nan),
+                      "refTwist_ref": np.full((M, env.nv), np.nan),
+                      "alpha_ref": np.full((M, 2), np.nan),
+                      "stable": np.zeros(M, dtype=np.int8),
+                      "newton_iterations": np.zeros(M, dtype=int),
+                      "snap_by": np.zeros(M, dtype=np.int8),
+                      "descent_iterations": np.zeros(M, dtype=int),
+                      "descent_energy_drop": np.zeros(M),
+                      "penetration": np.full((M, len(pegs)), np.nan),
+                      "energy_elastic": np.full(M, np.nan), "energy_contact": np.full(M, np.nan),
+                      "energy_gravity": np.full(M, np.nan),
+                      "strain": np.full(M, np.nan), "self_clearance": np.full(M, np.nan)}
     for k in range(M):
         u_k = U[k]
         try:
@@ -366,11 +393,22 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         out["max_substeps"] = max(out["max_substeps"], int(info.get("substeps", 1) or 1))
         if not info["converged"]:
             out.update(ok=False, reason=f"newton_failed at step {k}")
+            _failed_step(out, info)
             break
         if info.get("stable") is False:
             out["unstable"] += 1
             out.update(ok=False, reason=f"unstable at step {k}")
+            _failed_step(out, info)
             break
+        frame_now = _frame_diag(energy)
+        if frame_prev is not None and frame_now is not None:
+            out["max_dalpha_ref"] = max(out["max_dalpha_ref"],
+                                        float(np.abs(frame_now[0] - frame_prev[0]).max()))
+            out["max_drefTwist"] = max(out["max_drefTwist"],
+                                       float(np.abs(frame_now[1] - frame_prev[1]).max()))
+        frame_prev = frame_now
+        descents = [s for s in (info.get("snaps") or []) if s.get("kind") == "descent"]
+        out["descents"] += len(descents)
         q = info["q"]
         q_prev = out["q_list"][-1] if out["q_list"] else checkpoint["q"]
         hit = [j for j, peg in enumerate(pegs) if tunneled(peg, q_prev, q)]
@@ -394,8 +432,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         X = env.positions(q)
         strain = np.abs(np.linalg.norm(np.diff(X, axis=0), axis=1) / env.deltaL - 1.0).max()
         out["max_strain"] = max(out["max_strain"], float(strain))
-        out["min_self_clearance"] = min(out["min_self_clearance"],
-                                        self_clearance(X, getattr(env, "R_outer", 0.0)))
+        clear = self_clearance(X, getattr(env, "R_outer", 0.0))
+        out["min_self_clearance"] = min(out["min_self_clearance"], clear)
         H = float(env.energy.holonomy(q)) if getattr(env, "twist", False) else 0.0   # lifted
         out["max_abs_holonomy"] = max(out["max_abs_holonomy"], abs(H))
         for j, peg in enumerate(pegs):
@@ -408,17 +446,58 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
                 out["rec"]["min_clearance"][k, j] = rep["min_clearance"]
                 out["rec"]["force"][k, j] = rep["force"]
                 out["rec"]["touching"][k, j] = rep["touching_edges"]
+                out["rec"]["penetration"][k, j] = rep["max_penetration"]
         if record:
-            out["rec"]["snap"][k] = bool(info.get("snap"))
-            out["rec"]["substeps"][k] = int(info.get("substeps", 1) or 1)
-            out["rec"]["holonomy"][k] = H
+            rec = out["rec"]
+            rec["snap"][k] = bool(info.get("snap"))
+            rec["substeps"][k] = int(info.get("substeps", 1) or 1)
+            rec["holonomy"][k] = H
             if getattr(env, "twist", False):
-                out["rec"]["twist"][k] = float(env.energy.total_twist(q))
+                rec["twist"][k] = float(env.energy.total_twist(q))
+            rec["u"][k] = u_k
+            if frame_now is not None:
+                rec["alpha_ref"][k], rec["refTwist_ref"][k] = frame_now
+                rec["a1_ref"][k] = energy.a1_ref
+            rec["stable"][k] = {True: 1, False: -1}.get(info.get("stable"), 0)
+            rec["newton_iterations"][k] = int(info.get("newton_iterations", 0) or 0)
+            rec["snap_by"][k] = SNAP_BY_CODES.get(info.get("snap_by"), 0)
+            rec["descent_iterations"][k] = sum(int(s.get("iterations", 0)) for s in descents)
+            rec["descent_energy_drop"][k] = sum(float(s.get("energy_drop", 0.0)) for s in descents)
+            rec["energy_elastic"][k], rec["energy_contact"][k], rec["energy_gravity"][k] = \
+                _energies(env, q)
+            rec["strain"][k] = strain
+            rec["self_clearance"][k] = clear
     if out["ok"] and pegs:
         reps = [p.report(out["q_list"][-1]) for p in pegs]
         out["final_touching"] = [bool(r["touching_edges"].any()) for r in reps]
         out["final_force"] = [r["force"] for r in reps]
     return out
+
+
+#: ``rec["snap_by"]`` codes of :func:`rollout` (continuation's ``snap_by``).
+SNAP_BY_CODES = {None: 0, "descent": 1, "displacement": 2, "both": 3}
+
+
+def _frame_diag(energy):
+    """``(alpha_ref, refTwist_ref)`` of the frame state (copies), or None without one."""
+    a, r = getattr(energy, "alpha_ref", None), getattr(energy, "refTwist_ref", None)
+    if a is None or r is None:
+        return None
+    return np.array(a, dtype=float), np.array(r, dtype=float)
+
+
+def _failed_step(out, info):
+    """The solver's reason of a failed step; an energy descent that did not finish is counted."""
+    out["step_reason"] = str(info.get("reason") or (info.get("newton") or {}).get("reason", ""))[:200]
+    out["descent_failed"] = int("energy descent" in out["step_reason"])
+
+
+def _energies(env, q):
+    """``(elastic, contact, gravity)`` energies of ``q``; their sum is the potential Newton minimizes."""
+    from contact import get_contact_energy
+    E_el = float(env.energy.energy(q))
+    E_c = float(get_contact_energy(q, env.obstacles, dim=3, n_pos=env.n_pos))
+    return E_el, E_c, float(-env.W @ q)
 
 
 def free_nodes(env):
@@ -642,12 +721,14 @@ class Evaluator:
                 "max_substeps", "newton_iterations", "max_penetration", "max_strain",
                 "max_abs_holonomy", "min_self_clearance", "ws_violation", "end_contact", "onset",
                 "final_touching",
-                "final_force")
+                "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
+                "max_dalpha_ref", "max_drefTwist", "descents", "descent_failed", "step_reason")
 
     def __init__(self, env, checkpoint, param, u0, k_end, target_shape=None, nodes=None, *,
                  grad_method="state", jac_reg=0.0, ws_bounds=None, workspace="reject",
                  stop_rms=0.0, max_rollouts=500, max_failures=20, verbose=True, tag="",
-                 objective=None, reject_snap=False, grad_impl="reverse", online_record=True):
+                 objective=None, reject_snap=False, grad_impl="reverse", online_record=True,
+                 log_path=None):
         if grad_impl not in GRAD_IMPLS:
             raise ValueError(f"grad_impl must be one of {GRAD_IMPLS}, got {grad_impl!r}")
         if grad_impl == "online":
@@ -678,6 +759,19 @@ class Evaluator:
         self.best = None                 # lowest-loss admissible evaluation
         self.threshold_eval = None
         self.grad_time = []
+        # recording only: what the optimizer is evaluating (init / ls / step),
+        # and a JSON-lines file with one record per evaluation and per iterate
+        self.kind = "eval"
+        self.log_path = log_path
+        if log_path is not None:
+            open(log_path, "w").close()
+
+    def write_log(self, rec):
+        """Append one record to ``log_path`` (flushed at once; nothing without a path)."""
+        if self.log_path is None:
+            return
+        with open(self.log_path, "a") as f:
+            f.write(json.dumps(_jsonable(rec)) + "\n")
 
     # -------------------------------------------------------------- core
     def rollout_xi(self, xi, record=False):
@@ -744,6 +838,9 @@ class Evaluator:
             self._halt(f"rollout budget ({self.max_rollouts}) used")
         xi = np.asarray(xi, dtype=float).copy()
         acc = None
+        t_start = time.perf_counter()
+        counters0 = dict(newton.COUNTERS)
+        n_grad = len(self.grad_time)
         try:
             if self.grad_impl == "online":
                 acc, res = self.rollout_online(xi)
@@ -775,6 +872,9 @@ class Evaluator:
                 self.best = ev
         else:
             self.n_failures += 1
+        t_grad = float(sum(self.grad_time[n_grad:]))
+        ev["timing"] = {"t_total": time.perf_counter() - t_start, "t_grad": t_grad}
+        ev["counters"] = {k: v - counters0.get(k, 0) for k, v in newton.COUNTERS.items()}
         self._record(ev)
         if not res["ok"] and self.n_failures >= self.max_failures:
             self._halt(f"{self.n_failures} failed rollouts (last: {res['reason']})")
@@ -803,6 +903,17 @@ class Evaluator:
         lg["onset"].append([(-1 if o is None else o) for o in res.get("onset", [])])
         lg["final_touching"].append(res.get("final_touching", []))
         lg["final_force"].append(res.get("final_force", []))
+        tm = ev["timing"]
+        lg["kind"].append(self.kind)
+        lg["steps"].append(int(res.get("steps", 0)))
+        lg["t_total"].append(tm["t_total"])
+        lg["t_grad"].append(tm["t_grad"])
+        lg["t_mech"].append(tm["t_total"] - tm["t_grad"])
+        lg["counters"].append(ev["counters"])
+        for k in ("max_dalpha_ref", "max_drefTwist", "descents", "descent_failed"):
+            lg[k].append(res.get(k, np.nan))
+        lg["step_reason"].append(res.get("step_reason", ""))
+        self.write_log({"type": "eval", "idx": ev["idx"], **{k: v[-1] for k, v in lg.items()}})
 
 
 # ===================================================================== optimizers
@@ -816,6 +927,7 @@ def run_adam(ev_fn, xi0, lr, max_iters, betas=(0.9, 0.999), eps=1e-8, log_every=
     accepted iterates (dicts with ``eval``) -- iterate 0 is the start.
     """
     b1, b2 = betas
+    ev_fn.kind = "init"
     cur = ev_fn(xi0)
     if not cur["ok"]:
         ev_fn._halt(f"the initial rollout failed ({cur['reason']})")
@@ -823,8 +935,11 @@ def run_adam(ev_fn, xi0, lr, max_iters, betas=(0.9, 0.999), eps=1e-8, log_every=
     v = np.zeros_like(cur["xi"])
     t = 0
     iters = ev_fn.iters
-    iters.append({"eval": cur["idx"], "loss": cur["loss"], "rms": cur["rms"]})
+    iters.append({"eval": cur["idx"], "loss": cur["loss"], "rms": cur["rms"],
+                  "gnorm": float(np.linalg.norm(cur["g"]))})
+    _log_iter(ev_fn, iters[-1])
     ev_fn.current = cur
+    ev_fn.kind = "step"
     while len(iters) - 1 < max_iters:
         g = cur["g"]
         t += 1
@@ -835,7 +950,10 @@ def run_adam(ev_fn, xi0, lr, max_iters, betas=(0.9, 0.999), eps=1e-8, log_every=
         if trial["ok"]:
             cur = trial
             ev_fn.current = cur
-            iters.append({"eval": cur["idx"], "loss": cur["loss"], "rms": cur["rms"]})
+            iters.append({"eval": cur["idx"], "loss": cur["loss"], "rms": cur["rms"],
+                          "gnorm": float(np.linalg.norm(cur["g"])), "step_norm": float(np.linalg.norm(step)),
+                          "adam_t": t})
+            _log_iter(ev_fn, iters[-1])
             n = len(iters) - 1
             if n % log_every == 0:
                 _say(ev_fn, tag, n, cur)
@@ -859,19 +977,25 @@ def run_lbfgs(ev_fn, xi0, max_iters, history=10, c1=1e-4, c2=0.9, max_ls=20,
     point is taken if there is one; otherwise the memory is cleared and the
     search retried along ``-g`` once, and the run stops if that fails too.
     """
+    ev_fn.kind = "init"
     cur = ev_fn(xi0)
     if not cur["ok"]:
         ev_fn._halt(f"the initial rollout failed ({cur['reason']})")
     S, Y = [], []
     iters = ev_fn.iters
     iters.append({"eval": cur["idx"], "loss": cur["loss"], "rms": cur["rms"], "alpha": None,
-                  "ls_evals": 0})
+                  "ls_evals": 0, "gnorm": float(np.linalg.norm(cur["g"]))})
+    _log_iter(ev_fn, iters[-1])
     ev_fn.current = cur
+    ev_fn.kind = "ls"
     retried = False
     while len(iters) - 1 < max_iters:
         g = cur["g"]
         d = -_two_loop(g, S, Y)
+        mem, reset = len(S), False
+        gamma = float((S[-1] @ Y[-1]) / (Y[-1] @ Y[-1])) if S else None
         if not S or g @ d >= 0.0:
+            reset = bool(S)
             d = -g
             S, Y = [], []
         a0 = 1.0 if S else min(1.0, first_step / max(np.linalg.norm(d), 1e-300))
@@ -883,7 +1007,7 @@ def run_lbfgs(ev_fn, xi0, max_iters, history=10, c1=1e-4, c2=0.9, max_ls=20,
                 continue
             ev_fn.stop = "line search found no admissible decrease"
             break
-        retried = False
+        retried_now, retried = retried, False
         s = new["xi"] - cur["xi"]
         y = new["g"] - g
         if s @ y > 1e-12 * np.linalg.norm(s) * np.linalg.norm(y):
@@ -892,11 +1016,17 @@ def run_lbfgs(ev_fn, xi0, max_iters, history=10, c1=1e-4, c2=0.9, max_ls=20,
             if len(S) > history:
                 S.pop(0)
                 Y.pop(0)
+        stored = len(S) > 0 and S[-1] is s
         cur = new
         ev_fn.current = cur
         iters.append({"eval": cur["idx"],
                       "loss": cur["loss"], "rms": cur["rms"], "alpha": new["alpha"],
-                      "ls_evals": ev_fn.n_evals - n_before})
+                      "ls_evals": ev_fn.n_evals - n_before,
+                      "gnorm": float(np.linalg.norm(cur["g"])), "step_norm": float(np.linalg.norm(s)),
+                      "dir_norm": float(np.linalg.norm(d)), "slope": float(g @ d),
+                      "memory": mem, "gamma": gamma, "reset_to_steepest": reset,
+                      "retried_after_failure": retried_now, "sy": float(s @ y), "pair_stored": stored})
+        _log_iter(ev_fn, iters[-1])
         if (len(iters) - 1) % log_every == 0:
             _say(ev_fn, tag, len(iters) - 1, cur, extra=f"alpha={new['alpha']:.3g} "
                                                           f"ls={ev_fn.n_evals - n_before}")
@@ -991,6 +1121,26 @@ def _interp(lo, hi):
     return float(t)
 
 
+def _jsonable(v):
+    """NumPy scalars and arrays as plain JSON values; non-finite floats as None."""
+    if isinstance(v, dict):
+        return {str(k): _jsonable(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple, np.ndarray)):
+        return [_jsonable(x) for x in (v.tolist() if isinstance(v, np.ndarray) else v)]
+    if isinstance(v, (np.bool_, bool)):
+        return bool(v)
+    if isinstance(v, (np.integer, int)):
+        return int(v)
+    if isinstance(v, (np.floating, float)):
+        return float(v) if np.isfinite(v) else None
+    return v if (v is None or isinstance(v, str)) else str(v)
+
+
+def _log_iter(ev_fn, it):
+    """An accepted iterate, to the evaluator's JSON-lines log."""
+    ev_fn.write_log({"type": "iter", "iter": len(ev_fn.iters) - 1, **it})
+
+
 def _say(ev_fn, tag, it, e, failed=False, extra=""):
     if not ev_fn.verbose:
         return
@@ -1017,9 +1167,11 @@ def optimize(ev_fn, xi0, optimizer, max_iters, opt_cfg, tag=""):
             run_adam(ev_fn, xi0, float(opt_cfg.get("lr", 1e-3)), max_iters,
                              log_every=int(opt_cfg.get("log_every", 10)), tag=tag)
         elif optimizer == "none":                # evaluate the start only (e.g. end pose, aimed)
+            ev_fn.kind = "init"
             cur = ev_fn(xi0)
             ev_fn.current = cur if cur["ok"] else None
             ev_fn.iters.append({"eval": cur["idx"], "loss": cur["loss"], "rms": cur["rms"]})
+            _log_iter(ev_fn, ev_fn.iters[-1])
             ev_fn.stop = "no optimization (evaluation only)" if cur["ok"] else f"failed: {cur['reason']}"
         elif optimizer == "lbfgs":
             run_lbfgs(ev_fn, xi0, max_iters, history=int(opt_cfg.get("history", 10)),

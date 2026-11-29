@@ -187,6 +187,11 @@ def scene(config):
     return cfg, env, env.get_state(), u0
 
 
+def first_target_du(cfg):
+    """The straight move ``du`` of the config's first shape target."""
+    return next(iter(cfg.task.shape_targets.values()))["du"]
+
+
 def straight_rates(M, du):
     return np.tile(np.asarray(du, dtype=float), (M, 1))
 
@@ -266,7 +271,7 @@ print("\nc. whole rollouts: directional derivatives vs central differences "
 # -- task_shape_pegs_3d, terminal shape
 cfg, env, cp, u0 = scene("task_shape_pegs_3d.yaml")
 M = env.Nsteps
-du = np.array(cfg.task.shape_targets.P1.du, dtype=float)
+du = np.array(first_target_du(cfg), dtype=float)
 R0 = straight_rates(M, du)
 tgt = env.positions(final_state(env, cp, u0, 1.05 * R0)["q_list"][-1])
 obj = T.TerminalShape(tgt, T.free_nodes(env))
@@ -285,7 +290,7 @@ gradient_check("pegs / terminal / NetRates", env, cp, u0, net, xi_net, obj, Fals
 # -- task_path_peg_3d, trajectory objective
 cfg, env, cp, u0 = scene("task_path_peg_3d.yaml")
 M = env.Nsteps
-du = np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0])
+du = np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]) * float(cfg.rod.rod_length)
 R0 = straight_rates(M, du)
 res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
 ref = np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]])
@@ -501,7 +506,7 @@ compare_impls("no contact / trajectory / NetRates", env, cp, u0, net, xi_n, traj
 
 cfg, env, cp, u0 = scene("task_shape_pegs_3d.yaml")
 M = env.Nsteps
-R0 = straight_rates(M, np.array(cfg.task.shape_targets.P1.du, dtype=float))
+R0 = straight_rates(M, np.array(first_target_du(cfg), dtype=float))
 term = T.TerminalShape(env.positions(final_state(env, cp, u0, 1.05 * R0)["q_list"][-1]), T.free_nodes(env))
 net = T.NetRates(M, 6, hidden=64, seed=0)
 compare_impls("pegs / terminal / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), term)
@@ -509,7 +514,7 @@ compare_impls("pegs / terminal / NetRates", env, cp, u0, net, net.from_rates(R0,
 
 cfg, env, cp, u0 = scene("task_path_peg_3d.yaml")
 M = env.Nsteps
-R0 = straight_rates(M, np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]))
+R0 = straight_rates(M, np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]) * float(cfg.rod.rod_length))
 res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
 traj = T.MidTracking(np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]]), env.mid_node)
 net = T.NetRates(M, 6, hidden=64, seed=0)

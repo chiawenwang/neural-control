@@ -118,6 +118,16 @@ materials:
     rho_al: 900
     poisson: 0.42
 
+  # TPU-like elastic plastic cord, 8 mm solid (the paper's scenes S1, S2, P1,
+  # P2 with a 0.5 m rod). EI = 2.01e-2 N*m^2, GJ = 1.39e-2, EA = 5.03e3 N,
+  # mu = 0.0603 kg/m: gravity number mu g L^3 / EI = 3.68 at L = 0.5 m.
+  tpu_cord_8mm:
+    R_outer: 0.004
+    r_inner: 0.0
+    E_al: 1.0e+8
+    rho_al: 1200
+    poisson: 0.45
+
 # Physical / geometric parameters of the manipulated object (elastic rod).
 rod:
   material: soft_strip  # which entry of `materials:` above to use.
@@ -242,6 +252,17 @@ task:
     angle_scale: 0.2           # [m per rad]
     max_step: 0.03             # [m] largest position move per step
     alphas: [1.0, 0.5, 0.25]   # trial step lengths (quasi-static steps)
+  # Design criteria of a target (paper Appendix C), read by `train_shape.py
+  # targets` (S) and `train_path.py targets` (P); distances in metres, so a
+  # scene with another rod length sets its own.
+  target_criteria:
+    start_clearance: 0.027     # [m] start rod surface to every peg (S; P sets its own)
+    free_fraction: 0.30        # required pegs untouched over this fraction of the designed motion
+    max_penetration: 5.0e-4    # [m] on the designed motion
+    mid_clearance: 0.015       # [m] P: mid node to every peg surface along the reference
+    min_contact_fraction: 0.30 # P: steps with the required pegs touched
+    e_fit_ratio: 0.4           # e_fit <= ratio * train.solve_rms (regular targets)
+    max_bend_strain: 0.05      # r |kappa| on every step of the designed motion
   # Read only by scripts/greedy_helix.py: the target is a helix of `turns`
   # turns over the whole rod, starting at the left clamp along its tangent
   # (+x), axis horizontal (in the x-y plane). pitch_ratio = cos of the angle
@@ -428,7 +449,7 @@ train:
   #            factor and a running accumulator (paper Sec. IV-D, Algorithm 1);
   #            memory independent of M. Needs grad_method: state and
   #            newton.stability_check: true.
-  grad_impl: reverse
+  grad_impl: online
   # Which update the trajectory optimizer (src/traj_opt.py) makes from that
   # gradient: adam (fixed rate, every update taken) or lbfgs (strong-Wolfe
   # line search on full rollouts), the protocol of the RSS paper. The task
@@ -436,6 +457,8 @@ train:
   optimizer: adam
   param: net                  # net (the policy network, float64) | rates (direct rates)
   init: designed              # designed (task.shape_init) | random
+  stop_margin: 5.0e-5         # [m] with stop_rms: null, stop at e_fit + stop_margin, e_fit the
+                              # target's regular-fit residual (targets/<name>.json)
   stop_rms: 1.0e-4            # [m] stop once an admissible rollout is this close
   max_rollouts: 500           # rollout cap, every rollout counted
   max_failures: 20            # stop after this many failed rollouts

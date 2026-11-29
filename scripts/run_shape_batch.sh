@@ -11,11 +11,15 @@
 #   6. figure         re-render every run's figures next to its data (3 snapshots, no title)
 #   7. verify, report every run complete and consistent; the summary table and curves
 #
-# Usage:
-#   bash scripts/run_shape_batch.sh TARGET OUT NPROC [SEEDS] [EXTRA]
-#   bash scripts/run_shape_batch.sh P1 runs/shape_p1 8                      # the real batch
-#   bash scripts/run_shape_batch.sh P1 runs/smoke 2 "0" "--epochs 2"        # a smoke test
-#   SWEEP=1 bash scripts/run_shape_batch.sh P1 runs/shape_p1 8              # with the Adam-rate sweep
+# Usage (CONFIG is required: the scene's config; TARGET its target, named as the scene):
+#   CONFIG=configs/task_shape_pegs_3d.yaml bash scripts/run_shape_batch.sh TARGET OUT NPROC [SEEDS] [EXTRA]
+#   CONFIG=configs/task_shape_pegs_3d.yaml  bash scripts/run_shape_batch.sh S1 runs/n31/S1 6     # S1
+#   CONFIG=configs/task_shape_weave_3d.yaml bash scripts/run_shape_batch.sh S2 runs/n31/S2 6     # S2
+#   CONFIG=configs/task_shape_pegs_3d.yaml  bash scripts/run_shape_batch.sh S1 runs/n31_smoke/S1 2 "0" "--epochs 1"
+#   SWEEP=1 CONFIG=... bash scripts/run_shape_batch.sh S1 runs/n31/S1 6                         # with the Adam-rate sweep
+#
+# The frozen-tangent (proxy) lines carry --grad-impl reverse (train.grad_impl: online is the
+# default and computes the state gradient only).
 #
 # EXTRA is appended to every train / greedy command (e.g. "--epochs 2").
 # RESUME=1 skips every run whose OUT/<name>.json exists (to continue after an interruption).
@@ -26,7 +30,7 @@ OUT=${2:?output directory}
 NPROC=${3:-4}
 SEEDS=${4:-"0 1 2 3 4"}
 EXTRA=${5:-}
-C=${CONFIG:-configs/task_shape_pegs_3d.yaml}
+C=${CONFIG:?set CONFIG to the scene config, e.g. CONFIG=configs/task_shape_pegs_3d.yaml}
 PY=${PYTHON:-python}
 cd "$(dirname "$0")/.."
 mkdir -p "$OUT/logs"
@@ -42,7 +46,10 @@ run_parallel() {   # read commands on stdin, append EXTRA before the redirection
     done | sed "s| > | $EXTRA > |" | xargs -P "$NPROC" -I{} sh -c "{}"
 }
 echo "== 1. targets"; $PY scripts/train_shape.py targets --config "$C" --out "$OUT" --targets "$TARGET" | tee "$OUT/logs/targets.log"
-grep -q "criteria: all OK" "$OUT/logs/targets.log" || { echo "design criteria not met"; exit 1; }
+grep -q "criteria: all OK" "$OUT/logs/targets.log" || {
+    echo "design criteria not met: scene $TARGET ($C) -- failed criteria, value vs limit:"
+    grep -E "criteria:|criteria NOT met" "$OUT/logs/targets.log"
+    exit 1; }
 echo "== 2. gradient check"; $PY scripts/train_shape.py check --config "$C" --out "$OUT" --target "$TARGET" --param net --no-pegs-too | tee "$OUT/logs/check.log"
 if [ "${SWEEP:-0}" = "1" ]; then
     echo "== 3. Adam-rate sweep (seed 0)"

@@ -1,0 +1,8 @@
+Rod: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2
+Horizon: 100 steps, nv = 31, 2 peg(s), contact model smooth (delta 5e-05 m)
+Start rod: clearance to the pegs [42.3, -0.0] mm (rod surface)
+[S1] C: one straight move from the quarter arc to a ~165 deg arc resting on two pegs above its crown
+   onset steps [57, 0], final force [0.09, 0.04] N, touching nodes [[15, 16], [18, 19]], max penetration 0.092 mm, snaps none, start->target rms 95.9 mm, free (no pegs) end shape vs target 0.5 mm, straight move to the end pose: 0.6 mm, self clearance 24.8 mm
+   regular target arc: e_fit 0.575 mm (limit 1.00), designed motion vs the regular target 0.575 mm (solve 2.5 mm); max bending strain 8.73 % at step 25, node 29; workspace: worst at step 99: phi = -1.3090 outside [-1.0000, 1.0000] by 0.3090; 24 of 100 steps outside (first 76), components ['phi']
+   criteria: {'start_clearance': 'value -4.147e-05 vs limit 0.0135', 'no_contact_first_fraction': 'value [57, 0] vs limit 30', 'in_workspace': 'value 0.309 vs limit 0', 'max_bend_strain': 'value 0.0873 vs limit 0.05'}
+criteria NOT met: ['S1'] (config configs/task_shape_pegs_3d.yaml); see targets/<name>.json criteria_values

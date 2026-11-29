@@ -1,0 +1,8 @@
+Rod: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2
+Horizon: 100 steps, nv = 31, 2 peg(s), contact model smooth (delta 5e-05 m)
+Start rod: clearance to the pegs [58.0, 51.7] mm (rod surface)
+[S2] weave: under L, through the gap, over R; L pressed from below, R from above
+   onset steps [75, 63], final force [1.84, 0.97] N, touching nodes [[9, 10], [19, 20]], max penetration 0.049 mm, snaps [24, 67], start->target rms 96.9 mm, free (no pegs) end shape vs target 45.1 mm, straight move to the end pose: 34.8 mm, self clearance 24.9 mm
+   regular target s_curve: e_fit 10.117 mm (limit 1.00), designed motion vs the regular target 10.117 mm (solve 2.5 mm); max bending strain 7.95 % at step 25, node 1; workspace: worst at step 44: phi = 1.2000 outside [-1.0000, 1.0000] by 0.2000; 79 of 100 steps outside (first 0), components ['phi', 'z']
+   criteria: {'in_workspace': 'value 0.2 vs limit 0', 'e_fit': 'value 0.01012 vs limit 0.001', 'designed_error_below_solve': 'value 0.01012 vs limit 0.0025', 'max_bend_strain': 'value 0.07952 vs limit 0.05'}
+criteria NOT met: ['S2'] (config configs/task_shape_weave_3d.yaml); see targets/<name>.json criteria_values

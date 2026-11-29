@@ -41,14 +41,17 @@ import numpy as np
 
 from greedy_control import shape_sensitivity
 
-PATH_KINDS = ("sine_xz", "line")
+PATH_KINDS = ("sine_xz", "line", "arc")
 
 
 def reference_path(spec, m0, M):
     """Rows ``p(lambda_k)``, k = 1..M, of the path ``spec`` anchored at ``m0``: (M, 3).
 
     ``kind: sine_xz``: ``m0 + (dx t, dy t, amp sin(2 pi periods t))``;
-    ``kind: line``:    ``m0 + t (end - m0)`` (``end`` absolute, or ``d`` an offset).
+    ``kind: line``:    ``m0 + t (end - m0)`` (``end`` absolute, or ``d`` an offset);
+    ``kind: arc``:     the circular arc from ``m0`` to ``m0 + chord`` whose midpoint lies
+    ``sagitta`` off the chord's midpoint along ``bulge`` (made perpendicular to the
+    chord), at constant speed in t.
     """
     kind = spec.get("kind", "sine_xz")
     m0 = np.asarray(m0, dtype=float).reshape(3)
@@ -61,12 +64,27 @@ def reference_path(spec, m0, M):
     if kind == "line":
         end = np.asarray(spec["end"], float) if "end" in spec else m0 + np.asarray(spec["d"], float)
         return m0 + t * (end - m0)
+    if kind == "arc":
+        c = np.asarray(spec["chord"], float)
+        L = float(np.linalg.norm(c))
+        e1 = c / L
+        b = np.asarray(spec["bulge"], float)
+        b = b - (b @ e1) * e1
+        b /= np.linalg.norm(b)
+        sag = float(spec["sagitta"])
+        R = (0.25 * L * L + sag * sag) / (2.0 * sag)
+        half = np.arcsin(0.5 * L / R) if sag <= R else np.pi - np.arcsin(0.5 * L / R)
+        cen = m0 + 0.5 * c + (sag - R) * b
+        ang = -half + 2.0 * half * t[:, 0]
+        return cen + R * (np.sin(ang)[:, None] * e1 + np.cos(ang)[:, None] * b)
     raise ValueError(f"path kind must be one of {PATH_KINDS}, got {kind!r}")
 
 
 def describe(spec):
     if "via" in spec:
         return f"mid-node path of a designed motion through {len(spec['via'])} via points"
+    if spec.get("kind") == "arc":
+        return f"circular arc: chord {spec['chord']} m, sagitta {spec['sagitta']} m towards {spec['bulge']}"
     if spec.get("kind", "sine_xz") == "sine_xz":
         return (f"half sine: dx {spec['dx']:+.3f} m, dy {spec['dy']:+.3f} m, z amp {spec['amp']:.3f} m "
                 f"({spec.get('periods', 0.5)} periods)")
@@ -80,11 +98,28 @@ def mid_sensitivity(env, J, u, k_end, node):
     return G[3 * node:3 * node + 3]
 
 
+def angle_schedule(spec, M):
+    """Prescribed gripper angles over u0, (M, 3) for steps k = 1..M: ``lambda end + sin(pi lambda) bump``.
+
+    ``spec = {end: [dtheta, dphi, dyaw], bump: [...]}`` (radians), as the
+    common initialization's perturbation; for designed motions only.
+    """
+    lam = (np.arange(1, M + 1) / M)[:, None]
+    end = np.asarray(spec.get("end", [0.0, 0.0, 0.0]), float)
+    bump = np.asarray(spec.get("bump", [0.0, 0.0, 0.0]), float)
+    return lam * end + np.sin(np.pi * lam) * bump
+
+
 def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_scale=0.2,
                     alphas=(1.0, 0.5, 0.25), ws_bounds=None, reject_snap=True, pegs=(),
-                    log=None, log_every=25):
+                    log=None, log_every=25, angles=None):
     """Follow ``ref`` (M, 3) with the mid node ``node``, one quasi-static step per row.
 
+    ``angles`` (M, 3), only for designed motions: the gripper's angles over u0
+    are prescribed per step (:func:`angle_schedule`) and the tracker moves the
+    position alone, its target corrected by the angles' predicted effect --
+    the redundant pose freedom the path does not fix is used as the design
+    says.  None (the greedy baseline): all six pose components are tracked.
     ``cap``: bound on ``max |du / W|`` per step (see the module docstring).
     ``ws_bounds``: ``(lo, hi)`` of the gripper's controls, or None; a trial
     is clipped into the box (the clipped pose is what is executed).
@@ -113,6 +148,14 @@ def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_
         x = env.positions(q_prev)[node]
         e = np.asarray(ref[j], float) - x
         G = mid_sensitivity(env, J, u, k_end, node) * W[None, :]
+        base = u
+        if angles is not None:
+            # the angles are set by the schedule; the positions correct for their effect
+            base = u.copy()
+            base[k_end + 3:] = np.asarray(u0, float)[k_end + 3:] + angles[j]
+            e = e - G[:, 3:] @ ((base - u)[k_end + 3:] / W[3:])
+            G = G.copy()
+            G[:, 3:] = 0.0
         smax = max(np.linalg.svd(G, compute_uv=False)[0], 1e-12)
         d = G.T @ np.linalg.solve(G @ G.T + (float(damping) * smax) ** 2 * np.eye(3), e)
         big = np.max(np.abs(d))
@@ -122,7 +165,7 @@ def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_
         best = None
         for a in alphas:
             env.set_state(st)
-            un = u.copy()
+            un = base.copy()
             un[k_end:] += a * du
             if ws_bounds is not None:
                 c = np.clip(un[k_end:], ws_bounds[0], ws_bounds[1])
@@ -151,7 +194,7 @@ def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_
         # hold the pose when no trial is admissible or none beats holding
         env.set_state(st)
         try:
-            _, _, hinfo = env.step(u.copy())
+            _, _, hinfo = env.step(base.copy())
         except (ValueError, FloatingPointError, np.linalg.LinAlgError, RuntimeError):
             hinfo = {"converged": False}
         h_ok = bool(hinfo.get("converged") and hinfo.get("stable") is not False
@@ -159,7 +202,7 @@ def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_
         if h_ok:
             eh = float(np.linalg.norm(env.positions(hinfo["q"])[node] - ref[j]))
             if best is None or eh <= best[0]:
-                best = (eh, u.copy(), env.get_state(), hinfo, 0.0)
+                best = (eh, base.copy(), env.get_state(), hinfo, 0.0)
         if best is None:
             ok = False
             env.set_state(st)

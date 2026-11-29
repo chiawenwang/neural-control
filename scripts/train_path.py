@@ -40,8 +40,8 @@ No "no obstacles" or "aimed" baseline for P.
 
 Usage
 -----
-    bash scripts/run_path_batch.sh P1 runs/path_p1 6                 # the whole batch
-    bash scripts/run_path_batch.sh P1 runs/smoke 2 "0" "--epochs 2"  # smoke test
+    CONFIG=configs/task_path_peg_3d.yaml   bash scripts/run_path_batch.sh P1 runs/n31/P1 6   # the whole batch
+    CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/n31/P2 6
 
     C=configs/task_path_peg_3d.yaml
     python scripts/train_path.py targets --config $C --out DIR [--targets P1]
@@ -72,6 +72,7 @@ limit_blas_threads()
 import argparse
 import json
 import os
+import shutil
 import time
 
 import numpy as np
@@ -83,12 +84,14 @@ from env_factory import build_env, reset_env, env_dim, env_twist, end_control_di
     material_summary
 import traj_opt as T
 import path_tracking as PT
-from runlog import RunLogger
+import regular_targets as RT
+from runlog import RunLogger, evaluation_record
 from utils import maybe_save_trajectory_gif, draw_obstacles, paper_scene
 import tro_style as ts
 from train_shape import (experiment_config as _shape_config, opt_settings, workspace_bounds,
                          rates_of, peg_sides, designed_commands, _json_default, _axes3d, INK, INK2, COLORS,
-                         GRAD_METHODS)
+                         GRAD_METHODS, start_record, end_record, rollout_diagnostics, impl_flag,
+                         stop_tolerance, target_criteria, workspace_report, criteria_failures)
 
 DEFAULT_CONFIG = _ROOT / "configs" / "task_path_peg_3d.yaml"
 
@@ -194,6 +197,12 @@ def cmd_targets(args):
           f"{np.round(m0, 4).tolist()}, {len(pegs)} peg(s), contact model {cfg.peg.get('model', 'smooth')}")
     print(f"Start rod: clearance to the pegs {[round(c * 1e3, 1) for c in start_clear]} mm (rod surface), "
           f"holonomy {float(env.energy.holonomy(q0)):+.3f} rad")
+    crit = target_criteria(cfg)
+    for key in ("start_clearance", "free_start", "min_contact", "mid_clearance"):
+        if getattr(args, key) is not None:          # command-line overrides of the config
+            crit[{"free_start": "free_fraction", "min_contact": "min_contact_fraction"}.get(key, key)] = \
+                float(getattr(args, key))
+    failed = []
     for name in names:
         spec = specs[name]
         req = [int(i) for i in spec.get("touch", range(len(pegs)))]
@@ -212,9 +221,10 @@ def cmd_targets(args):
             sine = PT.reference_path(spec, m0, M)
             # the designed motion: the tracker on the free rod (build: contact) or with the pegs (build: path)
             e_tr, c_tr = (env_free, cp_free) if build == "contact" else (env, cp)
+            angles = PT.angle_schedule(spec["angles"], M) if spec.get("angles") else None
             tr = PT.track_reference(e_tr, c_tr, u0, sine, node, cap=to["max_step"], damping=to["damping"],
                                     angle_scale=to["angle_scale"], alphas=to["alphas"], ws_bounds=ws,
-                                    reject_snap=True, pegs=T.pegs_of(e_tr))
+                                    reject_snap=True, pegs=T.pegs_of(e_tr), angles=angles)
             if not tr["ok"]:
                 raise RuntimeError(f"target {name}: the reference tracker stopped at step {tr['steps']}")
             U = tr["U"]
@@ -222,8 +232,15 @@ def cmd_targets(args):
         if not res["ok"]:
             raise RuntimeError(f"target {name}: the designed motion fails with the pegs ({res['reason']})")
         mids = mid_traj(env, res["q_list"], node)
-        ref = mids if build == "contact" else sine
+        # the reference: the regular path fitted to the designed mid-node trajectory, or
+        # (no `regular`) that trajectory itself (build: contact) or the nominal path (build: path)
+        reg = spec.get("regular")
+        fit = RT.fit_path(reg, mids) if reg else None
+        ref = fit["ref"] if fit else (mids if build == "contact" else sine)
         err = np.linalg.norm(mids - ref, axis=1)
+        e_fit = float(np.sqrt(np.mean(err ** 2)))
+        strain = RT.strain_history([env.positions(q) for q in res["q_list"]], env.R_outer)
+        ws_rep = workspace_report(U, len(u0) // 2, ws)
         free = T.rollout(env_free, cp_free, U, keep_J="last")
         mids_free = mid_traj(env_free, free["q_list"], node) if free["ok"] else None
         rec = res["rec"]
@@ -232,20 +249,29 @@ def cmd_targets(args):
         mid_clear = min(_point_clearance(p, mids) for p in pegs) if pegs else np.inf
         dev_contact = (float(np.sqrt(np.mean(np.sum((mids_free - ref) ** 2, axis=1))))
                        if mids_free is not None else None)
-        criteria = {
-            "start_clearance_ge_5mm": bool(min(start_clear) >= args.start_clearance),
-            "no_contact_first_25pct": bool(all(onset[i] is not None and onset[i] >= int(args.free_start * M)
-                                               for i in req)),
-            "required_pegs_touch_at_end": bool(all(res["final_touching"][i] for i in req)),
-            "contact_fraction_ge_30pct": bool(cs["contact_fraction"] >= args.min_contact),
-            "mid_node_off_pegs_ge_15mm": bool(mid_clear >= args.mid_clearance),
-            "max_penetration_le_0.5mm": bool(res["max_penetration"] <= 5e-4),
-            "no_cap_contact": not res["end_contact"],
-            "no_self_contact": bool(res["min_self_clearance"] >= 0.0),
-            "no_snap": res["snaps"] == 0,
-            "in_workspace": bool(T.workspace_violation(U, len(u0) // 2, ws) <= 1e-9),
-            "designed_tracks_ref": bool(np.sqrt(np.mean(err ** 2)) <= float(cfg.train.solve_rms)),
+        solve = float(cfg.train.solve_rms)
+        free_onset = int(crit["free_fraction"] * M)
+        # (value, limit, ok) of every criterion; distances from task.target_criteria
+        checks = {
+            "start_clearance": (min(start_clear), crit["start_clearance"], min(start_clear) >= crit["start_clearance"]),
+            "no_contact_first_fraction": ([onset[i] for i in req], free_onset,
+                                          all(onset[i] is not None and onset[i] >= free_onset for i in req)),
+            "required_pegs_touch_at_end": ([res["final_touching"][i] for i in req], True,
+                                           all(res["final_touching"][i] for i in req)),
+            "contact_fraction": (cs["contact_fraction"], crit["min_contact_fraction"],
+                                 cs["contact_fraction"] >= crit["min_contact_fraction"]),
+            "mid_node_off_pegs": (mid_clear, crit["mid_clearance"], mid_clear >= crit["mid_clearance"]),
+            "max_penetration": (res["max_penetration"], crit["max_penetration"],
+                                res["max_penetration"] <= crit["max_penetration"]),
+            "no_cap_contact": (res["end_contact"], False, not res["end_contact"]),
+            "no_self_contact": (res["min_self_clearance"], 0.0, res["min_self_clearance"] >= 0.0),
+            "no_snap": (res["snap_steps"], [], res["snaps"] == 0),
+            "in_workspace": (ws_rep["violation"], 0.0, ws_rep["violation"] <= 1e-9),
+            "e_fit": (e_fit, crit["e_fit_ratio"] * solve, (e_fit <= crit["e_fit_ratio"] * solve) if reg else True),
+            "designed_tracks_ref": (e_fit, solve, e_fit < solve),
+            "max_bend_strain": (strain["max"], crit["max_bend_strain"], strain["max"] <= crit["max_bend_strain"]),
         }
+        criteria = {k: bool(v[2]) for k, v in checks.items()}
         rec_json = {"name": name, "description": spec.get("description", PT.describe(spec)),
                     "spec": spec, "build": build, "require_touch": req, "N": M, "nv": int(env.nv),
                     "mid_node": int(node), "m0": m0.tolist(), "config": str(args.config),
@@ -265,8 +291,16 @@ def cmd_targets(args):
                     "ref_vs_sine_rms": float(np.sqrt(np.mean(np.sum((ref - sine) ** 2, axis=1)))),
                     "ref_vs_sine_max": float(np.linalg.norm(ref - sine, axis=1).max()),
                     "free_rod_vs_ref_rms": dev_contact,
+                    "regular": reg, "fit_params": fit["params"] if fit else None, "e_fit": e_fit,
+                    "e_fit_max": float(err.max()), "designed_error": e_fit,
+                    "max_bend_strain": strain["max"], "max_bend_strain_step": strain["step"],
+                    "max_bend_strain_node": strain["at_node"], "workspace": ws_rep["text"],
+                    "criteria_values": {k: {"value": v[0], "limit": v[1]} for k, v in checks.items()},
                     "criteria": criteria, "criteria_ok": bool(all(criteria.values()))}
-        np.savez_compressed(out / f"{name}.npz", ref=ref, sine=sine, U_ref=U, m0=m0,
+        if not rec_json["criteria_ok"]:
+            failed.append(name)
+        np.savez_compressed(out / f"{name}.npz", ref=ref, sine=sine, U_ref=U, m0=m0, mids=mids,
+                            bend_strain=strain["per_step"], bend_strain_node=strain["node"],
                             shapes=np.array([env.positions(q) for q in res["q_list"]]),
                             mids_free=mids_free if mids_free is not None else np.zeros((0, 3)),
                             min_clearance=rec["min_clearance"], force=rec["force"], touching=rec["touching"])
@@ -282,10 +316,14 @@ def cmd_targets(args):
               f"from the pegs, snaps {res['snap_steps'] or 'none'}, self clearance "
               f"{res['min_self_clearance'] * 1e3:.1f} mm\n   the same motion without the pegs: mid node "
               f"{('%.1f mm' % (dev_contact * 1e3)) if dev_contact is not None else 'failed'} (rms) from the "
-              f"reference\n   criteria: "
-              f"{'all OK' if rec_json['criteria_ok'] else {k: v for k, v in criteria.items() if not v}}",
+              f"reference\n   regular path {reg}: e_fit {e_fit * 1e3:.4f} mm (limit {crit['e_fit_ratio'] * solve * 1e3:.2f}), "
+              f"max {err.max() * 1e3:.3f} mm; max bending strain {strain['max'] * 100:.2f} % at step {strain['step']}, "
+              f"node {strain['at_node']}; workspace: {ws_rep['text'] if ws_rep['violation'] > 1e-9 else 'inside'}"
+              f"\n   criteria: {'all OK' if rec_json['criteria_ok'] else criteria_failures(checks)}",
               flush=True)
     plot_targets(out, names, env)
+    if failed:
+        print(f"criteria NOT met: {failed} (config {args.config}); see targets/<name>.json criteria_values")
 
 
 def _point_clearance(peg, pts):
@@ -503,10 +541,10 @@ def commands_of(S, xi):
 
 # ---------------------------------------------------------------- saving (train and greedy)
 
-def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None):
+def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None, best=None):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    for tag, ev in (("init", init_eval), ("final", fin)):
+    for tag, ev in (("init", init_eval), ("final", fin), ("best", best)):
         if ev is None:
             continue
         for key, val in (ev["res"].get("rec") or {}).items():
@@ -518,6 +556,8 @@ def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None):
         d.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(d / f"{name}.npz", **arrays)
         json.dump(summary, open(d / f"{name}.json", "w"), indent=1, default=_json_default)
+        if d != out and (out / f"{name}.jsonl").exists():
+            shutil.copy(out / f"{name}.jsonl", d / f"{name}.jsonl")
     env = S["env"]
     if fin["ok"]:
         plot_path_result(Path(run_dir) / f"{name}_path", env, S["ref"], fin["mids"], fin["res"]["q_list"],
@@ -529,6 +569,18 @@ def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None):
             maybe_save_trajectory_gif(cfg, fin["res"]["q_list"], env, S["ref"], save_path=str(run_dir),
                                       filename=f"{name}.gif", title=f"path tracking {name}",
                                       gripper_node=env.nv - 1)
+
+
+def evaluations(cfg, named):
+    """The paper's verdict (Sec. VII-A) of each ``(tag, ev)``, every check with its value."""
+    out = {}
+    for tag, ev in named:
+        a_ok, a_ch = admissible(ev, cfg) if ev["ok"] else (False, {"all_steps_stable": False})
+        sv = bool(ev["ok"] and a_ok and ev["rms"] <= float(cfg.train.solve_rms))
+        out[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(cfg.train.solve_rms),
+                                          float(cfg.train.max_penetration), cfg.train.workspace),
+                        diagnostics=rollout_diagnostics(ev["res"]))
+    return out
 
 
 def tracking_summary(prefix, ev):
@@ -552,7 +604,8 @@ def tracking_summary(prefix, ev):
 def cmd_train(args):
     cfg = experiment_config(args.config)
     tr = cfg["train"]
-    for key in ("optimizer", "grad_method", "param", "epochs", "max_rollouts", "stop_rms", "workspace"):
+    for key in ("optimizer", "grad_method", "grad_impl", "param", "epochs", "max_rollouts", "stop_rms",
+                "workspace"):
         v = getattr(args, key, None)
         if v is not None:
             tr[key] = v
@@ -568,18 +621,22 @@ def cmd_train(args):
     np.random.seed(args.seed)
     S = setup(args, cfg)
     env = S["env"]
+    stop, stop_note = stop_tolerance(tr, S["target_rec"])
     name = f"{args.target}_{S['label']}_{gm}_{optimizer}{args.tag}_s{args.seed}"
     run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
     run_dir = Path(run.artifact_dir) if getattr(run, "artifact_dir", None) else Path(args.out)
     ocfg = opt_settings(cfg, optimizer)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    start = start_record(cfg, args.seed, out, name)
     print(f"Task: 3D path tracking, target {args.target} -- {S['target_rec']['description']}")
     print(f"Trajectory: {S['label']} (P = {S['param'].P}), init {S['init_info']['init']}"
           + (f" (fit rms {S['init_info'].get('fit_rms_pose', 0):.2e})" if 'fit_rms_pose' in S['init_info'] else ""))
     print(f"Objective: trajectory (mid node, {S['M']} terms); snap-through: "
           f"{'rejected (infeasible trial)' if tr.reject_snap else 'admitted'}")
     print(f"Gradient: {gm}   Optimizer: {optimizer} {ocfg}")
-    print(f"Stop: rms <= {float(tr.stop_rms) * 1e3:g} mm | {tr.epochs} updates | {tr.max_rollouts} rollouts "
+    print(f"Stop: rms <= {stop * 1e3:g} mm{stop_note} | {tr.epochs} updates | {tr.max_rollouts} rollouts "
           f"| {tr.max_failures} failed rollouts;  workspace: {tr.workspace}")
     init_eval = evaluation(S, commands_of(S, S["xi0"]))
     print(f"Initial trajectory: "
@@ -589,9 +646,9 @@ def cmd_train(args):
 
     ev_fn = T.Evaluator(env, S["checkpoint"], S["param"], S["u0"], S["k_end"], objective=S["objective"],
                         reject_snap=bool(tr.reject_snap), grad_method=gm, jac_reg=float(tr.get("jac_reg", 0.0)),
-                        ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=float(tr.stop_rms),
+                        ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
-                        grad_impl=str(tr.get("grad_impl", "reverse")))
+                        grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl")
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -601,6 +658,7 @@ def cmd_train(args):
     fin = evaluation(S, commands_of(S, xi_final))
     adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
     solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms))
+    best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, commands_of(S, xi_best))
     first_below = lambda thr: next((i for i, it in enumerate(iters) if it["rms"] <= thr), None)  # noqa: E731
     reasons = [r for r, ok in zip(ev_fn.log["reason"], ev_fn.log["ok"]) if not ok]
     summary = {
@@ -608,7 +666,7 @@ def cmd_train(args):
         "param": S["label"], "grad_method": gm, "optimizer": optimizer, "optimizer_settings": ocfg,
         "reject_snap": bool(tr.reject_snap), "seed": args.seed, "P": int(S["param"].P), "init": S["init_info"],
         "nv": int(env.nv), "N": int(S["M"]), "mid_node": int(S["node"]),
-        "stop_rms": float(tr.stop_rms), "solve_rms": float(tr.solve_rms), "epochs_cap": int(tr.epochs),
+        "stop_rms": stop, "stop_rule": stop_note.strip(" ()"), "solve_rms": float(tr.solve_rms), "epochs_cap": int(tr.epochs),
         "max_rollouts": int(tr.max_rollouts), "max_failures": int(tr.max_failures),
         "workspace_mode": tr.workspace, "stop": ev_fn.stop, "train_time": t_train,
         "updates": len(iters) - 1 if iters else 0, "rollouts": ev_fn.n_rollouts,
@@ -625,16 +683,22 @@ def cmd_train(args):
         "iterates": iters, "evals": {k: v for k, v in ev_fn.log.items()},
         "target": {k: S["target_rec"].get(k) for k in ("description", "build", "onset_step", "criteria_ok",
                                                          "contact_fraction", "path_length")},
+        "best_final_rms": best.get("rms"), "best_is_final": best is fin,
+        "evaluation": evaluations(cfg, (("init", init_eval), ("final", fin), ("best", best))),
+        "grad_impl": ev_fn.grad_impl,
+        **end_record(start, ev_fn),
     }
     arrays = {"ref": S["ref"], "U_ref": S["U_ref"], "xi_init": S["xi0"], "xi_final": xi_final, "xi_best": xi_best,
-              "U_init": init_eval["U"], "U_final": fin["U"], "q_init": np.asarray(S["checkpoint"]["q"]),
+              "U_init": init_eval["U"], "U_final": fin["U"], "U_best": best["U"],
+              "q_init": np.asarray(S["checkpoint"]["q"]),
               "q_traj_init": np.array(init_eval["res"]["q_list"]), "q_traj": np.array(fin["res"]["q_list"]),
+              "q_traj_best": np.array(best["res"]["q_list"]),
               "eval_loss": np.array(ev_fn.log["loss"], float), "eval_rms": np.array(ev_fn.log["rms"], float),
               "eval_ok": np.array(ev_fn.log["ok"]), "eval_rollouts": np.array(ev_fn.log["rollouts"]),
               "eval_time": np.array(ev_fn.log["time"]), "eval_snaps": np.array(ev_fn.log["snaps"], float),
               "iter_rms": np.array([it["rms"] for it in iters], float),
               "iter_eval": np.array([it["eval"] for it in iters], int)}
-    save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval)
+    save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval, best)
     if len(iters) > 1:
         ts.loss_curve([it["rms"] * 1e3 for it in iters], run_dir / f"{name}_rms", xlabel="Update",
                       ylabel="Tracking RMS (mm)", title=f"{args.target}, {gm}, {optimizer}")
@@ -683,14 +747,16 @@ def cmd_greedy(args):
     print(f"Greedy on {args.target}: step cap {cap:.4g} (from {cap_src}), alphas {to['alphas']}, "
           f"damping {to['damping']}")
     ws = workspace_bounds(cfg, k)
+    name = f"{args.target}_greedy_state_greedy{args.tag}_s0"
+    start = start_record(cfg, 0, args.out, name)
     t0 = time.time()
     trk = PT.track_reference(env, cp, u0, ref, env.mid_node, cap=cap, damping=to["damping"],
                              angle_scale=to["angle_scale"], alphas=to["alphas"], ws_bounds=ws,
                              reject_snap=bool(cfg.train.reject_snap), pegs=T.pegs_of(env),
                              log=lambda m: print(m, flush=True), log_every=args.log_every)
     t_run = time.time() - t0
+    counters_greedy = end_record(start)["counters_total"]
     U = trk["U"]
-    name = f"{args.target}_greedy_state_greedy{args.tag}_s0"
     if len(U) == 0:
         raise SystemExit(f"[{name}] no step taken")
     S = dict(env=env, checkpoint=cp, ref=ref, U_ref=U_ref, k_end=k_end, M=env.Nsteps, ws=ws,
@@ -703,6 +769,7 @@ def cmd_greedy(args):
                   if fin["ok"] else None)
     adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
     solved = bool(fin["ok"] and adm and fin["rms"] <= float(cfg.train.solve_rms))
+    summary_rollouts = float((len(to["alphas"]) + 1) * len(trk["U"]) / env.Nsteps)
     summary = {
         "task": "path", "status": "done", "target_name": args.target, "config": str(args.config),
         "param": "greedy", "grad_method": "state", "optimizer": "greedy",
@@ -719,6 +786,10 @@ def cmd_greedy(args):
         "solved": solved, "admissible": adm, "admissibility": adm_checks,
         "iterates": [{"eval": 0, "rms": fin.get("rms", np.nan)}], "evals": {},
         "target": {kk: trec.get(kk) for kk in ("description", "build", "onset_step", "criteria_ok")},
+        "evaluation": evaluations(cfg, (("final", fin),)),
+        "counters_greedy": counters_greedy,
+        "rollout_time_mean": t_run / max(summary_rollouts, 1e-12),
+        **end_record(start),
     }
     arrays = {"ref": ref, "U_ref": U_ref, "U_final": U, "q_init": np.asarray(cp["q"]),
               "q_traj": np.array(fin["res"]["q_list"]), "greedy_err": trk["err"], "greedy_alpha": trk["alpha"],
@@ -899,7 +970,8 @@ def cmd_jobs(args):
         for gm in args.grad_methods:
             for o in args.optimizers:
                 for s in args.seeds:
-                    lines.append((f"{base} --target {t} --param net --grad-method {gm} --optimizer {o} --seed {s}",
+                    lines.append((f"{base} --target {t} --param net --grad-method {gm}{impl_flag(gm)} --optimizer {o} "
+                                  f"--seed {s}",
                                   f"{t}_net_{gm}_{o}_s{s}"))
         if args.baselines:
             for s in args.seeds:
@@ -1112,13 +1184,13 @@ def main():
     if cmd in ("targets", "jobs"):
         ap.add_argument("--targets", nargs="+", default=None)
     if cmd == "targets":
-        ap.add_argument("--start-clearance", dest="start_clearance", type=float, default=0.005,
+        ap.add_argument("--start-clearance", dest="start_clearance", type=float, default=None,
                         help="[m] start rod surface to every peg")
-        ap.add_argument("--free-start", dest="free_start", type=float, default=0.25,
+        ap.add_argument("--free-start", dest="free_start", type=float, default=None,
                         help="share of the path, from the start, in which no required peg is touched")
-        ap.add_argument("--min-contact", dest="min_contact", type=float, default=0.30,
+        ap.add_argument("--min-contact", dest="min_contact", type=float, default=None,
                         help="share of the steps on the required pegs")
-        ap.add_argument("--mid-clearance", dest="mid_clearance", type=float, default=0.015,
+        ap.add_argument("--mid-clearance", dest="mid_clearance", type=float, default=None,
                         help="[m] the mid node's distance from every peg surface")
     if cmd == "inits":
         ap.add_argument("--target", required=True)
@@ -1135,6 +1207,8 @@ def main():
     if cmd == "train":
         ap.add_argument("--optimizer", choices=T.OPTIMIZERS, default=None)
         ap.add_argument("--grad-method", dest="grad_method", choices=GRAD_METHODS, default=None)
+        ap.add_argument("--grad-impl", dest="grad_impl", choices=T.GRAD_IMPLS, default=None,
+                        help="train.grad_impl; the proxy needs reverse")
         ap.add_argument("--epochs", type=int, default=None, help="update cap (train.epochs)")
         ap.add_argument("--max-rollouts", dest="max_rollouts", type=int, default=None)
         ap.add_argument("--stop-rms", dest="stop_rms", type=float, default=None)

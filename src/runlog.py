@@ -257,3 +257,119 @@ def load_run(run_dir):
     records = _maybe("log.jsonl",
                      lambda f: [json.loads(line) for line in f if line.strip()]) or []
     return meta, config, records, summary
+
+
+# ---------------------------------------------------------------- reproducibility
+
+def _blas_info():
+    """BLAS thread settings: the environment variables and, if available, threadpoolctl's view."""
+    env = {k: os.environ.get(k) for k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                                          "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS")}
+    try:
+        from threadpoolctl import threadpool_info
+        pools = [{k: p.get(k) for k in ("user_api", "internal_api", "num_threads", "version")}
+                 for p in threadpool_info()]
+    except Exception:                          # threadpoolctl missing or failing: env vars only
+        pools = None
+    return {"env": env, "threadpools": pools}
+
+
+def _cpu_model():
+    try:
+        with open("/proc/cpuinfo") as f:
+            for line in f:
+                if line.startswith("model name"):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return platform.processor() or None
+
+
+def repro_info(cfg, root, seed=None):
+    """What a run needs to be reproduced: ``(info, diff)``.
+
+    ``info``: git commit and whether the tree had uncommitted changes (with the
+    sha256 of ``git diff HEAD``), the fully resolved config (command-line
+    overrides included), the seed, Python / NumPy / SciPy versions, the BLAS
+    threads and the machine.  ``diff``: the text of ``git diff HEAD`` when the
+    tree is dirty (to be saved next to the run), else None.
+    """
+    import hashlib
+    import scipy
+    git = _git_commit(root)
+    diff = None
+    if git.get("dirty"):
+        try:
+            diff = subprocess.run(["git", "-C", str(root), "diff", "HEAD"], capture_output=True,
+                                  text=True, timeout=10).stdout
+            git["untracked"] = subprocess.run(
+                ["git", "-C", str(root), "ls-files", "--others", "--exclude-standard"],
+                capture_output=True, text=True, timeout=10).stdout.split()
+        except Exception:
+            diff = None
+        git["diff_sha256"] = hashlib.sha256(diff.encode()).hexdigest() if diff is not None else None
+    info = {
+        "git": git,
+        "config_resolved": _jsonable(dict(cfg)),
+        "seed": seed,
+        "argv": sys.argv,
+        "started": datetime.now().isoformat(timespec="seconds"),
+        "versions": {"python": sys.version.split()[0], "numpy": np.__version__,
+                     "scipy": scipy.__version__},
+        "blas": _blas_info(),
+        "machine": {"hostname": platform.node(), "platform": platform.platform(),
+                    "cpu": _cpu_model(), "cpu_count": os.cpu_count()},
+    }
+    return info, diff
+
+
+def evaluation_record(res, checks, admissible, solved, error, solve_threshold, max_penetration,
+                      workspace_mode):
+    """The paper's feasibility verdict of one rollout, every check with its value.
+
+    ``res`` is a :func:`traj_opt.rollout` result; ``checks`` / ``admissible``
+    the script's ``admissible()``; ``error`` the task error (shape or
+    tracking RMS) and ``solved`` the verdict against ``solve_threshold``.
+    Penetration and peg-end contact are measured by ``PegObstacle.report`` at
+    16 points per edge.
+    """
+    return {
+        "admissible": bool(admissible), "solved": bool(solved), "checks": _jsonable(checks),
+        "values": _jsonable({
+            "steps_completed": res.get("steps"), "reason": res.get("reason", ""),
+            "max_penetration": res.get("max_penetration"), "max_penetration_limit": max_penetration,
+            "penetration_samples_per_edge": 16, "end_contact": res.get("end_contact"),
+            "min_self_clearance": res.get("min_self_clearance"),
+            "ws_violation": res.get("ws_violation"), "workspace_mode": workspace_mode,
+            "snaps": res.get("snaps"), "snap_steps": res.get("snap_steps"),
+            "error": error, "solve_threshold": solve_threshold}),
+    }
+
+
+def eval_diagnostics(log):
+    """Run-wide diagnostics from :class:`traj_opt.Evaluator`'s log (every rollout)."""
+    def mx(key):
+        vals = [v for v in log.get(key, []) if v is not None and np.isfinite(v)]
+        return float(max(vals)) if vals else None
+    failed = [(r, sr) for r, sr, ok in zip(log.get("reason", []), log.get("step_reason", []),
+                                           log.get("ok", [])) if not ok]
+    reasons = {}
+    for r, sr in failed:
+        key = sr or r
+        reasons[key] = reasons.get(key, 0) + 1
+    t_tot = [t for t in log.get("t_total", []) if t is not None]
+    return {
+        "max_dalpha_ref": mx("max_dalpha_ref"), "max_drefTwist": mx("max_drefTwist"),
+        "descents": int(np.nansum(log.get("descents", []) or [0])),
+        "descent_failures": int(np.nansum(log.get("descent_failed", []) or [0])),
+        "descent_failure_reasons": sorted({sr for _, sr in failed if "energy descent" in sr}),
+        "failure_reasons_detailed": reasons,
+        "rollout_time_mean": float(np.mean(t_tot)) if t_tot else None,
+        "t_mech_mean": float(np.mean(log["t_mech"])) if log.get("t_mech") else None,
+        "t_grad_mean": float(np.mean(log["t_grad"])) if log.get("t_grad") else None,
+    }
+
+
+def counters_diff(after, before):
+    """``after - before`` of two :data:`newton.COUNTERS` snapshots."""
+    return {k: int(v - before.get(k, 0)) for k, v in after.items()}

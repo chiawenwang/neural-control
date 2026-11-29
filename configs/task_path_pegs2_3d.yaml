@@ -1,80 +1,91 @@
 # =============================================================================
-# Task P, target P2 (harder): path tracking between two pegs, trajectory
-# objective, snap-through rejected -- the scene of configs/task_path_peg_3d.yaml
-# (same rod, clamps, horizon, solver, training settings) with two pegs:
-#   peg A (clamp side, outside the arc, left of the rising part): the rod is
-#     pressed onto it from 58 % of the path to the end (the required contact,
-#     2.0 N at the end);
-#   peg B (gripper side, inside the arc, under the gripper-side part): the
-#     designed motion keeps the rod clear of it; the rod runs between A and B.
-# Check (2026-11-25): designed motion snap-free, start rod 15 / 36 mm from
-# A / B; the one-step tracker (greedy) on this path presses the rod into B
-# (3 mm penetration) and lags up to 50 mm (13.6 mm RMS), while the state-based
-# gradient with L-BFGS brings a 14.5 mm initialization to 0.29 mm in 150
-# rollouts (seed 0).
-# The designed motion (via points of the gripper pose, as the shape targets
-# of S) swings the gripper tangent up and back down while moving in: it uses
-# the 3 DOF of the pose the mid-node path does not fix. The reference path is
-# its mid-node trajectory with both pegs (reachable by construction).
+# Scene P2 (paper Sec. VII): path tracking, the mid node along a circular arc
+# in a plane tilted 45 deg from the vertical, between two pegs; trajectory
+# objective, snap-through rejected. The mid-node path leaves three pose
+# components free: the designed motion uses them (the gripper tangent swings
+# up and back) and keeps the rod clear of peg B, which the one-step tracker
+# (greedy, all six components, minimum norm) sweeps into.
 #
-#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/path_p2 6
+#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/n31/P2 6
+#
+# Rod (since 2026-11-28): L = 0.5 m TPU cord, 8 mm, nv = 31; the earlier 1 m
+# scene scaled by 0.5. Designed motion: the tracker follows the nominal arc
+# with the pegs, its angles prescribed (angles: lambda end + sin(pi lambda)
+# bump, path_tracking.angle_schedule); the target is the arc fitted to its
+# mid-node trajectory at constant speed in lambda (regular: arc).
 # =============================================================================
 env:
   dim: 3
 rod:
-  material: soft_strip          # EI = 0.127 N*m^2
+  material: tpu_cord_8mm        # EI = 0.0201 N*m^2, mu g L^3 / EI = 3.68
   twist: true
-  nv: 51                        # node spacing 2 cm (< peg radius 3 cm); paper Table: N = 51
+  nv: 31                        # node spacing 16.7 mm (peg radius 15 mm; contact samples every 4.2 mm)
   dt: 0.01
   total_time: 2.0               # -> M = 200 control steps
-  rod_length: 1.0
+  rod_length: 0.5
   max_newton_iter: 200
   gravity: [0.0, 0.0, -9.81]
 start:
   # the clamps of S (configs/task_shape_pegs_3d.yaml): tangent up at the origin,
   # horizontal gripper at (0.62, 0, 0.62), both rolls zero -> untwisted quarter arc
   u_left_3d:  [0.0, 0.0, 0.0, 0.0, 1.5707]
-  u_right_3d: [0.62, 0.0, 0.62, 0.0, 0.0]
+  u_right_3d: [0.31, 0.0, 0.31, 0.0, 0.0]
   u_left_twist:  [0.0, 0.0, 0.0, 0.0, 1.5707, 0.0]
-  u_right_twist: [0.62, 0.0, 0.62, 0.0, 0.0, 0.0]
+  u_right_twist: [0.31, 0.0, 0.31, 0.0, 0.0, 0.0]
 task:
   path_targets:
     P2:
-      # gripper pose increments over u0 (dx, dy, dz, dtheta, dphi, dyaw) at lambda, linear in between
-      via: [[0.5, -0.05, -0.05, 0.05, 0.0, 0.7, 0.0], [1.0, -0.12, -0.08, -0.06, 0.2, 0.0, 0.0]]
+      kind: arc                 # nominal path: the arc from m0 to m0 + chord, sagitta along bulge
+      chord: [-0.06, -0.05, 0.0]
+      bulge: [0.453, -0.543, 0.707]   # 45 deg between the vertical and the horizontal normal of the chord
+      sagitta: 0.015
+      build: path
+      angles: {end: [0.2, 0.0, 0.0], bump: [0.0, 0.7, 0.0]}   # dtheta = 0.2 lambda, dphi = 0.7 sin(pi lambda)
+      regular: arc
       touch: [0]                # peg A must be touched (from mid-path to the end); B is kept clear
-      description: "P2, between two pegs: the rod is pressed onto peg A (clamp side, outside the arc) and runs above peg B (gripper side, inside the arc); the designed motion swings the gripper tangent up and back"
+      description: "P2, between two pegs: the mid node along an arc in a 45 deg plane; the rod is pressed onto peg A, the designed motion keeps it clear of B, which the greedy tracker sweeps into"
+  target_criteria:              # paper Appendix C, distances x 0.5
+    start_clearance: 0.0025
+    free_fraction: 0.25
+    max_penetration: 2.5e-4
+    mid_clearance: 0.0075
+    min_contact_fraction: 0.30
+    e_fit_ratio: 0.2            # P: e_fit <= 0.2 solve_rms
+    max_bend_strain: 0.05
   path_init:                    # common initialization (train_path.py, cf. task.shape_init)
     seed_base: 2000
-    rms_band: [0.01, 0.02]      # [m] initial tracking RMS the perturbation is scaled into
+    rms_band: [0.005, 0.01]     # [m] initial tracking RMS the perturbation is scaled into
     require_contact: true       # the initial trajectory must touch the peg (as the designed one)
-    end_pos: 0.02
+    end_pos: 0.01
     end_ang: 0.05
     end_yaw: 0.05
-    bump_pos: 0.02
+    bump_pos: 0.01
     bump_ang: 0.05
     bump_yaw: 0.05
   path_tracker:                 # the reference tracker: damped least squares with the exact
     damping: 0.03               # per-step mid-node sensitivity (lambda = damping * s_max)
-    angle_scale: 0.2            # [m per rad] how angles weigh against positions
-    max_step: 0.03              # [m] largest position move per step (the designed motion)
+    angle_scale: 0.1            # [m per rad] how angles weigh against positions
+    max_step: 0.015             # [m] largest position move per step (the designed motion)
     alphas: [1.0, 0.5, 0.25]    # trial step lengths, each a quasi-static step
 peg:
   enabled: true
-  center_xz: [-0.040, 0.140]    # A: clamp side, left of the rising part (touched from ~60 % on)
-  center_y: -0.029              # the middle of the path's y range
-  half_length_y: 0.12
-  radius: 0.03
-  k_contact: 1.0e+7
+  center_xz: [-0.0144, 0.0658]  # A: where node 4 of the free-rod designed motion is at lambda 0.58,
+                                # ahead of it along its later motion (rod surface just touching)
+  center_y: -0.0145
+  half_length_y: 0.06
+  radius: 0.015
+  k_contact: 2.53e+7            # [N/m^2]; k_c L^4 / EI = 7.86e7 as before
   model: smooth
-  smoothing: 1.0e-4
+  smoothing: 5.0e-5
   samples_per_edge: 4
   extra:
-    - {center_xz: [0.570, 0.550], center_y: -0.029}   # B: gripper side, inside the arc (kept clear)
+    - {center_xz: [0.285, 0.275], center_y: -0.0145}   # B: x 0.5 of the earlier B -- the planned placement
+                                                       # (a point the greedy tracker sweeps, clear of the designed
+                                                       # motion) found none (best overlaps it by 11.3 mm)
 workspace:
   enabled: true
-  position_min_3d: [0.20, -0.40, 0.20]
-  position_max_3d: [1.00, 0.40, 0.95]
+  position_min_3d: [0.10, -0.20, 0.10]   # x 0.5 of the earlier box
+  position_max_3d: [0.50, 0.20, 0.475]
   orientation_limits_3d: [[-1.0, 1.0], [-1.0, 1.0]]   # theta, phi [rad]
 newton:
   continuation: true
@@ -82,7 +93,8 @@ newton:
   stability_check: true
   snap_rule: true               # flags snaps (descent or displacement indicator); P rejects them
   predictor: tangent
-  max_node_step: 0.02
+  max_node_step: 0.01           # [m]
+  snap_kick: 5.0e-4             # [m]
 train:
   grad_method: state            # state (ours) | proxy (frozen tangent)
   optimizer: lbfgs              # lbfgs (ours) | adam
@@ -90,12 +102,13 @@ train:
   init: designed                # perturbed designed (tracker) motion, fitted
   jac_reg: 0.0
   reject_snap: true             # trajectory objective: a flagged step makes the trial infeasible
-  stop_rms: 1.0e-4              # [m] tracking RMS of an admissible rollout (0.1 mm)
+  stop_rms: null                # stop at e_fit + stop_margin (the regular target's residual)
+  stop_margin: 5.0e-5
   epochs: 500
   max_rollouts: 500
   max_failures: 20
-  solve_rms: 2.0e-3             # [m] solved threshold on the tracking RMS (fixed before the runs)
-  max_penetration: 5.0e-4
+  solve_rms: 1.0e-3             # [m] solved threshold on the tracking RMS (fixed before the runs)
+  max_penetration: 2.5e-4
   workspace: reject
   adam:
     lr: 3.0e-4                  # the rate of S, kept (no new sweep)
@@ -105,6 +118,11 @@ train:
     c2: 0.9
     max_ls: 20
     first_step: 0.1
+greedy:                         # lengths x 0.5 of the defaults
+  step_cap: 0.005
+  angle_scale: 0.05
+  step_min: 5.0e-5
+  advance_tol: 0.01
 output:
   experiment_name: path_pegs2_3d
   save_gif: true

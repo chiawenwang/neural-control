@@ -30,8 +30,8 @@ Usage
 The whole batch of one target, in order (targets, gradient check, Adam-rate
 sweep, main runs and baselines in parallel, greedy, figures, verify, report):
 
-    bash scripts/run_shape_batch.sh P1 runs/shape_p1 <nproc>
-    bash scripts/run_shape_batch.sh P1 runs/smoke 2 "0" "--epochs 2"     # smoke test
+    CONFIG=configs/task_shape_pegs_3d.yaml  bash scripts/run_shape_batch.sh S1 runs/n31/S1 <nproc>
+    CONFIG=configs/task_shape_weave_3d.yaml bash scripts/run_shape_batch.sh S2 runs/n31/S2 <nproc>
 
 Baselines (paper Sec. VII-A, Table methods): ``--param rates`` (direct
 rates), ``--train-without-pegs`` (no obstacles), ``--param endpose --window W``
@@ -67,6 +67,7 @@ limit_blas_threads()
 
 import argparse
 import json
+import shutil
 import time
 
 import numpy as np
@@ -79,8 +80,10 @@ from env_factory import (
     build_env, reset_env, settle_initial, env_dim, env_twist, control_dim, end_control_dim,
     initial_control, material_summary,
 )
+import newton
+import regular_targets as RT
 import traj_opt as T
-from runlog import RunLogger
+from runlog import RunLogger, repro_info, evaluation_record, eval_diagnostics, counters_diff
 from utils import maybe_save_trajectory_gif, draw_obstacles
 import tro_style as ts
 
@@ -95,7 +98,7 @@ def experiment_config(path):
     cfg = load_config(path)
     tr = cfg["train"]
     defaults = {"param": "net", "init": "designed", "max_rollouts": 500, "max_failures": 20,
-                "stop_rms": 1.0e-4, "solve_rms": 5.0e-3, "max_penetration": 5.0e-4,
+                "solve_rms": 5.0e-3, "max_penetration": 5.0e-4,
                 "workspace": "reject"}
     for k, v in defaults.items():
         if tr.get(k) is None:
@@ -211,17 +214,27 @@ def cmd_targets(args):
     print(f"Rod: {material_summary(cfg)}\nHorizon: {M} steps, nv = {env.nv}, {len(pegs)} peg(s), "
           f"contact model {cfg.peg.get('model', 'smooth')} (delta {cfg.peg.get('smoothing', 1e-4):g} m)")
     print(f"Start rod: clearance to the pegs {[round(c * 1e3, 1) for c in start_clear]} mm (rod surface)")
+    crit = target_criteria(cfg)
+    ws = workspace_bounds(cfg, len(u0) - len(u0) // 2) if cfg.train.workspace == "reject" else None
+    failed = []
     for name in names:
         desc, spec = paths[name]
         U = designed_commands(u0, spec, M)
         req = [int(i) for i in spec.get("touch", range(len(pegs)))]
         t0 = time.time()
+        ws_rep = workspace_report(U, len(u0) // 2, ws)
         res = T.rollout(env, checkpoint, U, keep_J="last", record=True)
         if not res["ok"]:
             raise RuntimeError(f"target {name}: designed motion failed ({res['reason']})")
-        shape = env.positions(res["q_list"][-1])
-        free = T.rollout(env_free, cp_free, U, keep_J="last")
+        designed = env.positions(res["q_list"][-1])
         nodes = T.free_nodes(env)
+        # the target: the regular curve fitted to the designed end shape (or that shape itself)
+        reg = spec.get("regular")
+        fit = RT.fit_shape(reg, designed, nodes) if reg else None
+        shape = fit["target"] if fit else designed
+        e_fit = fit["e_fit"] if fit else 0.0
+        strain = RT.strain_history([env.positions(q) for q in res["q_list"]], env.R_outer)
+        free = T.rollout(env_free, cp_free, U, keep_J="last")
         rms_free = (float(np.sqrt(np.mean(np.sum((env.positions(free["q_list"][-1])[nodes]
                                                    - shape[nodes]) ** 2, axis=1))))
                     if free["ok"] else None)
@@ -231,19 +244,32 @@ def cmd_targets(args):
             e = np.nonzero(rec["touching"][-1, j])[0]
             touching_nodes.append(sorted(set(e.tolist()) | set((e + 1).tolist())))
         onset = [None if o is None else int(o) for o in res["onset"]]
-        criteria = {
+        solve = float(cfg.train.solve_rms)
+        free_onset = int(float(crit["free_fraction"]) * M)
+        # (value, limit, ok) of every criterion; distances from task.target_criteria
+        checks = {
             # rod SURFACE to peg surface, as stated in the paper (Sec. VII-A)
-            "start_clearance_ge_27mm": bool(min(start_clear) >= 0.027),
-            # the pegs the target needs (`touch`, default all): not touched in the
-            # first 30 % of the designed motion, touched at its end
-            "no_contact_first_30pct": bool(all(onset[i] is not None and onset[i] >= int(0.3 * M) for i in req)),
-            "required_pegs_touch_at_end": bool(all(res["final_touching"][i] for i in req)),
-            "max_penetration_le_0.5mm": bool(res["max_penetration"] <= 5e-4),
-            "no_cap_contact": not res["end_contact"],
-            "no_self_contact": bool(res["min_self_clearance"] >= 0.0),
+            "start_clearance": (min(start_clear) if pegs else np.inf, crit["start_clearance"],
+                                (min(start_clear) if pegs else np.inf) >= crit["start_clearance"]),
+            # the pegs the target needs (`touch`, default all): not touched over the
+            # first free_fraction of the designed motion, touched at its end
+            "no_contact_first_fraction": ([onset[i] for i in req], free_onset,
+                                          all(onset[i] is not None and onset[i] >= free_onset for i in req)),
+            "required_pegs_touch_at_end": ([res["final_touching"][i] for i in req], True,
+                                           all(res["final_touching"][i] for i in req)),
+            "max_penetration": (res["max_penetration"], crit["max_penetration"],
+                                res["max_penetration"] <= crit["max_penetration"]),
+            "no_cap_contact": (res["end_contact"], False, not res["end_contact"]),
+            "no_self_contact": (res["min_self_clearance"], 0.0, res["min_self_clearance"] >= 0.0),
             # a target may admit a snap-through on its designed motion (terminal objective)
-            "no_snap": res["snaps"] == 0 or bool(spec.get("allow_snap", False)),
+            "no_snap": (res["snap_steps"], "allowed" if spec.get("allow_snap") else [],
+                        res["snaps"] == 0 or bool(spec.get("allow_snap", False))),
+            "in_workspace": (ws_rep["violation"], 0.0, ws_rep["violation"] <= 1e-9),
+            "e_fit": (e_fit, crit["e_fit_ratio"] * solve, e_fit <= crit["e_fit_ratio"] * solve),
+            "designed_error_below_solve": (e_fit, solve, e_fit < solve),
+            "max_bend_strain": (strain["max"], crit["max_bend_strain"], strain["max"] <= crit["max_bend_strain"]),
         }
+        criteria = {k: bool(v[2]) for k, v in checks.items()}
         # How hard (not a criterion; the RSS paper kept a scene only if neither
         # came within two thresholds): the straight constant-rate move to the
         # same end pose, and the designed motion without the pegs.
@@ -269,21 +295,79 @@ def cmd_targets(args):
                     "straight_move": "ok" if rs["ok"] else rs["reason"],
                     "rms_start_vs_target": float(np.sqrt(np.mean(np.sum(
                         (env.positions(q0)[nodes] - shape[nodes]) ** 2, axis=1)))),
+                    "regular": reg, "fit_params": fit["params"] if fit else None, "e_fit": e_fit,
+                    "e_fit_max": fit["e_max"] if fit else 0.0, "designed_error": e_fit,
+                    "max_bend_strain": strain["max"], "max_bend_strain_step": strain["step"],
+                    "max_bend_strain_node": strain["at_node"], "workspace": ws_rep["text"],
+                    "criteria_values": {k: {"value": v[0], "limit": v[1]} for k, v in checks.items()},
                     "criteria": criteria, "criteria_ok": bool(all(criteria.values()))}
-        np.savez_compressed(out / f"{name}.npz", shape=shape, U_ref=U,
+        np.savez_compressed(out / f"{name}.npz", shape=shape, designed_shape=designed, U_ref=U,
                             shapes=np.array([env.positions(q) for q in res["q_list"]]),
                             min_clearance=rec["min_clearance"], force=rec["force"],
-                            touching=rec["touching"])
-        json.dump(rec_json, open(out / f"{name}.json", "w"), indent=1, default=float)
+                            touching=rec["touching"], bend_strain=strain["per_step"],
+                            bend_strain_node=strain["node"])
+        json.dump(rec_json, open(out / f"{name}.json", "w"), indent=1, default=_json_default)
+        if not rec_json["criteria_ok"]:
+            failed.append(name)
         print(f"[{name}] {desc}\n   onset steps {onset}, final force {np.round(res['final_force'], 2).tolist()} N, "
               f"touching nodes {touching_nodes}, max penetration {res['max_penetration'] * 1e3:.3f} mm, "
               f"snaps {res['snap_steps'] or 'none'}, start->target rms {rec_json['rms_start_vs_target'] * 1e3:.1f} mm, "
               f"free (no pegs) end shape vs target {('%.1f mm' % (rms_free * 1e3)) if rms_free is not None else 'failed'}, "
               f"straight move to the end pose: {('%.1f mm' % (rms_straight * 1e3)) if rms_straight is not None else 'infeasible (' + rs['reason'] + ')'}, "
               f"self clearance {res['min_self_clearance'] * 1e3:.1f} mm"
-              f"\n   criteria: {'all OK' if rec_json['criteria_ok'] else {k: v for k, v in criteria.items() if not v}}",
+              f"\n   regular target {reg}: e_fit {e_fit * 1e3:.3f} mm (limit {crit['e_fit_ratio'] * solve * 1e3:.2f}), "
+              f"designed motion vs the regular target {e_fit * 1e3:.3f} mm (solve {solve * 1e3:g} mm); max bending "
+              f"strain {strain['max'] * 100:.2f} % at step {strain['step']}, node {strain['at_node']}; "
+              f"workspace: {ws_rep['text'] if ws_rep['violation'] > 1e-9 else 'inside'}"
+              f"\n   criteria: {'all OK' if rec_json['criteria_ok'] else criteria_failures(checks)}",
               flush=True)
     plot_targets(out, names, env)
+    if failed:
+        print(f"criteria NOT met: {failed} (config {args.config}); see targets/<name>.json criteria_values")
+
+
+def stop_tolerance(tr, target_rec):
+    """``(stop_rms, note)``: ``train.stop_rms`` if set, else the target's ``e_fit`` +
+    ``train.stop_margin`` (the regular target's residual is the designed motion's error,
+    reachable on its branch; the stop sits just above it)."""
+    if tr.get("stop_rms") is not None:
+        return float(tr.stop_rms), ""
+    e_fit = target_rec.get("e_fit")
+    if e_fit is None:
+        raise SystemExit("train.stop_rms: null needs a regular target with e_fit (rebuild the targets)")
+    margin = float(tr.get("stop_margin", 5e-5))
+    return float(e_fit) + margin, f" (e_fit {float(e_fit) * 1e3:.3f} + {margin * 1e3:g} mm)"
+
+
+def target_criteria(cfg):
+    """``task.target_criteria`` as floats (paper Appendix C; distances in metres)."""
+    return {k: float(v) for k, v in dict((cfg.get("task") or {}).get("target_criteria") or {}).items()}
+
+
+def workspace_report(U, k_end, bounds):
+    """The largest excursion of the gripper commands ``U`` from the box ``bounds``:
+    ``dict(violation, step, component, text)`` (violation 0 inside, or without a box)."""
+    if bounds is None:
+        return {"violation": 0.0, "step": None, "component": None, "text": "no workspace enforced"}
+    lo, hi = bounds
+    V = np.maximum(U[:, k_end:] - hi, 0.0) + np.maximum(lo - U[:, k_end:], 0.0)
+    k, c = np.unravel_index(int(np.argmax(V)), V.shape)
+    names = ("x", "y", "z", "theta", "phi", "yaw")
+    out = (V > 1e-9).any(axis=1)
+    comps = sorted({names[j] for j in np.nonzero((V > 1e-9).any(axis=0))[0]})
+    return {"violation": float(V[k, c]), "step": int(k), "component": names[c],
+            "text": f"worst at step {k}: {names[c]} = {U[k, k_end + c]:.4f} outside [{lo[c]:.4f}, {hi[c]:.4f}] "
+                    f"by {V[k, c]:.4f}; {int(out.sum())} of {len(U)} steps outside "
+                    f"(first {int(np.argmax(out)) if out.any() else None}), components {comps}"}
+
+
+def criteria_failures(checks):
+    """The failed criteria with value and limit, for the report."""
+    return {k: f"value {_fmt_val(v[0])} vs limit {_fmt_val(v[1])}" for k, v in checks.items() if not v[2]}
+
+
+def _fmt_val(v):
+    return f"{v:.4g}" if isinstance(v, (float, np.floating)) else str(v)
 
 
 def plot_targets(out, names, env=None):
@@ -522,7 +606,7 @@ def admissible(ev, cfg):
 def cmd_train(args):
     cfg = experiment_config(args.config)
     tr = cfg["train"]
-    for key in ("optimizer", "grad_method", "param", "init", "epochs", "max_rollouts",
+    for key in ("optimizer", "grad_method", "grad_impl", "param", "init", "epochs", "max_rollouts",
                 "stop_rms", "workspace"):
         v = getattr(args, key, None)
         if v is not None:
@@ -537,6 +621,7 @@ def cmd_train(args):
     np.random.seed(args.seed)
     S = setup(args, cfg)
     env = S["env"]
+    stop, stop_note = stop_tolerance(tr, S["target_rec"])
     variant = "_nopegs" if args.train_without_pegs else ""
     name = f"{args.target}_{S['label']}_{gm}_{optimizer}{variant}{args.tag}_s{args.seed}"
     run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
@@ -546,12 +631,13 @@ def cmd_train(args):
     run_dir = Path(run.artifact_dir) if getattr(run, "artifact_dir", None) else out
     run_dir.mkdir(parents=True, exist_ok=True)
     ocfg = opt_settings(cfg, optimizer)
+    start = start_record(cfg, args.seed, out, name)
 
     print(f"Task: 3D shape formation, target {args.target} -- {S['target_rec']['description']}")
     print(f"Trajectory: {S['label']} (P = {S['param'].P}), init {S['init_info']['init']}"
           + (f" (fit rms {S['init_info'].get('fit_rms_pose', 0):.2e})" if tr.init == 'designed' else ""))
     print(f"Gradient: {gm}   Optimizer: {optimizer} {ocfg}")
-    print(f"Stop: rms <= {float(tr.stop_rms) * 1e3:g} mm | {tr.epochs} updates | {tr.max_rollouts} rollouts "
+    print(f"Stop: rms <= {stop * 1e3:g} mm{stop_note} | {tr.epochs} updates | {tr.max_rollouts} rollouts "
           f"| {tr.max_failures} failed rollouts;  workspace: {tr.workspace}")
     print(f"Scene: {material_summary(cfg)}; {S['M']} steps, nv = {env.nv}, "
           f"{len(T.pegs_of(env))} peg(s) in training{' (trained WITHOUT pegs, evaluated with)' if variant else ''}")
@@ -563,9 +649,9 @@ def cmd_train(args):
 
     ev_fn = T.Evaluator(env, S["checkpoint"], S["param"], S["u0"], S["k_end"], S["target_shape"],
                         S["nodes"], grad_method=gm, jac_reg=float(tr.get("jac_reg", 0.0)),
-                        ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=float(tr.stop_rms),
+                        ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
-                        grad_impl=str(tr.get("grad_impl", "reverse")))
+                        grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl")
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -576,6 +662,16 @@ def cmd_train(args):
     fin = evaluation(S, xi_final)
     adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
     solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms))
+    # the best admissible rollout of the optimization (in the training scene), replayed in the
+    # evaluation scene with everything recorded; the final one when they coincide
+    best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, xi_best)
+    evals = {}
+    for tag, ev in (("init", init_eval), ("final", fin), ("best", best)):
+        a_ok, a_ch = admissible(ev, cfg) if ev["ok"] else (False, {"all_steps_stable": False})
+        sv = bool(ev["ok"] and a_ok and ev["rms"] <= float(tr.solve_rms))
+        evals[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(tr.solve_rms),
+                                            float(tr.max_penetration), tr.workspace),
+                          diagnostics=rollout_diagnostics(ev["res"]))
     first_below = lambda thr: next((i for i, it in enumerate(iters) if it["rms"] <= thr), None)  # noqa: E731
 
     summary = {
@@ -583,7 +679,7 @@ def cmd_train(args):
         "param": S["label"], "grad_method": gm, "optimizer": optimizer, "optimizer_settings": ocfg,
         "trained_without_pegs": bool(variant), "seed": args.seed, "P": int(S["param"].P),
         "init": S["init_info"], "nv": int(env.nv), "N": int(S["M"]), "n_free_nodes": int(len(S["nodes"])),
-        "stop_rms": float(tr.stop_rms), "solve_rms": float(tr.solve_rms), "epochs_cap": int(tr.epochs),
+        "stop_rms": stop, "stop_rule": stop_note.strip(" ()"), "solve_rms": float(tr.solve_rms), "epochs_cap": int(tr.epochs),
         "max_rollouts": int(tr.max_rollouts), "max_failures": int(tr.max_failures),
         "workspace_mode": tr.workspace, "stop": ev_fn.stop, "train_time": t_train,
         "updates": len(iters) - 1 if iters else 0, "rollouts": ev_fn.n_rollouts,
@@ -608,19 +704,23 @@ def cmd_train(args):
         "iterates": iters,
         "evals": {k: v for k, v in ev_fn.log.items()},
         "target": {k: S["target_rec"].get(k) for k in ("description", "du", "onset_step", "criteria_ok")},
+        "best_final_rms": best.get("rms"), "best_is_final": best is fin,
+        "evaluation": evals, "grad_impl": ev_fn.grad_impl,
+        **end_record(start, ev_fn),
     }
     arrays = {"target_shape": S["target_shape"], "U_ref": S["U_ref"],
               "xi_init": S["xi0"], "xi_final": xi_final, "xi_best": xi_best,
-              "U_init": init_eval["U"], "U_final": fin["U"],
+              "U_init": init_eval["U"], "U_final": fin["U"], "U_best": best["U"],
               "q_init": np.asarray(S["cp_eval"]["q"]),
               "q_traj_init": np.array(init_eval["res"]["q_list"]),
               "q_traj": np.array(fin["res"]["q_list"]),
+              "q_traj_best": np.array(best["res"]["q_list"]),
               "eval_loss": np.array(ev_fn.log["loss"], float), "eval_rms": np.array(ev_fn.log["rms"], float),
               "eval_ok": np.array(ev_fn.log["ok"]), "eval_rollouts": np.array(ev_fn.log["rollouts"]),
               "eval_time": np.array(ev_fn.log["time"]),
               "iter_rms": np.array([it["rms"] for it in iters], float),
               "iter_eval": np.array([it["eval"] for it in iters], int)}
-    for tag, ev in (("init", init_eval), ("final", fin)):
+    for tag, ev in (("init", init_eval), ("final", fin), ("best", best)):
         rec = ev["res"].get("rec")
         if rec:
             for key, val in rec.items():
@@ -633,6 +733,8 @@ def cmd_train(args):
     for d in dict.fromkeys([run_dir, out]):
         np.savez_compressed(d / f"{name}.npz", **arrays)
         json.dump(summary, open(d / f"{name}.json", "w"), indent=1, default=_json_default)
+        if d != out:
+            shutil.copy(out / f"{name}.jsonl", d / f"{name}.jsonl")
 
     env_e = S["env_eval"]
     if fin["ok"]:
@@ -665,6 +767,42 @@ def _json_default(o):
     if isinstance(o, (np.bool_,)):
         return bool(o)
     return str(o)
+
+
+def start_record(cfg, seed, out, name):
+    """At the start of a run: the reproducibility record and the counters' start.
+
+    A dirty tree's ``git diff HEAD`` is saved as OUT/<name>.diff (its sha256
+    is in the record)."""
+    info, diff = repro_info(cfg, _ROOT, seed)
+    if diff is not None:
+        Path(out).mkdir(parents=True, exist_ok=True)
+        (Path(out) / f"{name}.diff").write_text(diff)
+        info["git"]["diff_file"] = f"{name}.diff"
+    return {"repro": info, "counters0": dict(newton.COUNTERS), "t0": time.time()}
+
+
+def end_record(start, ev_fn=None):
+    """Summary entries every saved run carries: reproducibility, counters (the
+    whole process since ``start``, and the optimizer's rollouts alone), and the
+    diagnostics of every rollout (frame-state changes, energy descents,
+    failure reasons, timing)."""
+    rec = {"repro": start["repro"], "counters_total": counters_diff(newton.COUNTERS, start["counters0"]),
+           "wall_time": time.time() - start["t0"]}
+    if ev_fn is not None:
+        tot = {}
+        for c in ev_fn.log["counters"]:
+            for k, v in c.items():
+                tot[k] = tot.get(k, 0) + int(v)
+        rec["counters_training"] = tot
+        rec["diagnostics"] = eval_diagnostics(ev_fn.log)
+    return rec
+
+
+def rollout_diagnostics(res):
+    """The O(1) per-rollout diagnostics of one :func:`traj_opt.rollout` result."""
+    return {k: res.get(k) for k in ("max_dalpha_ref", "max_drefTwist", "descents", "descent_failed",
+                                    "step_reason", "newton_iterations", "max_substeps", "steps")}
 
 
 # ---------------------------------------------------------------- greedy baseline
@@ -717,13 +855,15 @@ def cmd_greedy(args):
     cols = np.arange(k_end, len(u0))
     print(f"Greedy on {args.target}: step cap {cap:.4g} (from {cap_src}), max steps {o['max_steps']}, "
           f"alphas {o['alphas']}")
+    name = f"{args.target}_greedy_state_greedy{args.tag}_s0"
+    start = start_record(cfg, 0, args.out, name)
     t0 = time.time()
     res = greedy_shape_control(env, u0, env._last_J, lambda lam: target_shape, cols,
                                angle_cols=cols[3:], opts=o, nodes=nodes,
                                log=lambda m: print(m, flush=True), log_every=args.log_every)
     t_run = time.time() - t0
+    counters_greedy = counters_diff(newton.COUNTERS, start["counters0"])
     U = np.asarray(res["u"])[1:]
-    name = f"{args.target}_greedy_state_greedy{args.tag}_s0"
     out = Path(args.out)
     if len(U) == 0:
         raise SystemExit(f"[{name}] no step accepted ({res['stop']})")
@@ -764,6 +904,13 @@ def cmd_greedy(args):
         "iterates": [{"eval": i, "rms": float(r)} for i, r in enumerate(rms_steps)],
         "evals": {"rms": rms_steps.tolist()},
         "target": {kk: trec.get(kk) for kk in ("description", "du", "onset_step", "criteria_ok")},
+        "evaluation": {"final": dict(evaluation_record(rep, adm_checks, adm, solved, fin.get("rms"),
+                                                       float(cfg.train.solve_rms),
+                                                       float(cfg.train.max_penetration), cfg.train.workspace),
+                                     diagnostics=rollout_diagnostics(rep))},
+        "counters_greedy": counters_greedy,
+        "rollout_time_mean": t_run / max(float(np.sum(trials) / env.Nsteps), 1e-12),
+        **end_record(start),
     }
     arrays = {"target_shape": target_shape, "U_ref": U_ref, "U_final": U, "q_init": np.asarray(cp["q"]),
               "q_traj": np.array(rep["q_list"]), "iter_rms": rms_steps,
@@ -916,9 +1063,10 @@ def _axes3d(ax, title, pts=None):
     ax.set_zlabel("z [m]", color=INK2, fontsize=8)
     if pts is not None:
         pts = np.asarray(pts, dtype=float)
-        lo, hi = pts.min(0) - 0.08, pts.max(0) + 0.08
+        span = max(float(np.ptp(pts, axis=0).max()), 1e-3)      # margins relative to the scene
+        lo, hi = pts.min(0) - 0.12 * span, pts.max(0) + 0.12 * span
         c, h = 0.5 * (lo + hi), 0.5 * (hi - lo)
-        h[1] = max(h[1], 0.25)
+        h[1] = max(h[1], 0.35 * span)
         lims = np.column_stack([c - h, c + h])
         for f, l in zip((ax.set_xlim, ax.set_ylim, ax.set_zlim), lims):
             f(*l)
@@ -994,6 +1142,13 @@ def cmd_figure(args):
 
 # ---------------------------------------------------------------- jobs / report
 
+def impl_flag(gm):
+    """The command-line flag a job with gradient ``gm`` needs: the frozen-tangent proxy has
+    only the reverse implementation, so its lines say ``--grad-impl reverse`` (no switch is
+    made silently when the config's default is online)."""
+    return " --grad-impl reverse" if gm == "proxy" else ""
+
+
 def cmd_jobs(args):
     """Print the batch: the four main methods, and with ``--baselines`` the rest.
 
@@ -1016,7 +1171,7 @@ def cmd_jobs(args):
             for o in args.optimizers:
                 for s in args.seeds:
                     name = f"{t}_{args.param}_{gm}_{o}{'_nopegs' if args.train_without_pegs else ''}_s{s}"
-                    lines.append((f"{base} --target {t} --param {args.param} --grad-method {gm} --optimizer {o} "
+                    lines.append((f"{base} --target {t} --param {args.param} --grad-method {gm}{impl_flag(gm)} --optimizer {o} "
                                   f"--seed {s}" + (f" --lr {adam_lr:g}" if (o == "adam" and adam_lr) else "")
                                   + (" --train-without-pegs" if args.train_without_pegs else ""), name))
         if args.baselines:
@@ -1065,7 +1220,7 @@ def cmd_sweep(args):
             for lr in SWEEP_LRS:
                 tag = f"_lr{lr:g}"
                 print(f"python scripts/train_shape.py train --config {args.config} --out {sw} --target {t} "
-                      f"--param {args.param} --grad-method {args.grad_method} --optimizer adam --lr {lr:g} "
+                      f"--param {args.param} --grad-method {args.grad_method}{impl_flag(args.grad_method)} --optimizer adam --lr {lr:g} "
                       f"--tag {tag} --seed 0 > {sw}/logs/{t}_{args.grad_method}_adam{tag}_s0.log 2>&1")
         return
     runs = [r for r in load_runs(sw) if r["optimizer"] == "adam" and r["grad_method"] == args.grad_method
@@ -1300,6 +1455,8 @@ def main():
     if cmd == "train":
         ap.add_argument("--optimizer", choices=T.OPTIMIZERS, default=None)
         ap.add_argument("--grad-method", dest="grad_method", choices=GRAD_METHODS, default=None)
+        ap.add_argument("--grad-impl", dest="grad_impl", choices=T.GRAD_IMPLS, default=None,
+                        help="train.grad_impl; the proxy needs reverse")
         ap.add_argument("--epochs", type=int, default=None, help="update cap (train.epochs)")
         ap.add_argument("--max-rollouts", dest="max_rollouts", type=int, default=None)
         ap.add_argument("--stop-rms", dest="stop_rms", type=float, default=None,

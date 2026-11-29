@@ -1,0 +1,193 @@
+{
+ "name": "P1",
+ "description": "P1, basic: the mid node along an oblique straight line; the rod meets one peg from about a third of the path on",
+ "spec": {
+  "kind": "line",
+  "d": [
+   -0.0625,
+   -0.06,
+   0.02
+  ],
+  "build": "path",
+  "regular": "line",
+  "touch": [
+   0
+  ],
+  "description": "P1, basic: the mid node along an oblique straight line; the rod meets one peg from about a third of the path on"
+ },
+ "build": "path",
+ "require_touch": [
+  0
+ ],
+ "N": 200,
+ "nv": 31,
+ "mid_node": 15,
+ "m0": [
+  0.08032627150424332,
+  -2.1609230437978797e-19,
+  0.22469822344604834
+ ],
+ "config": "configs/task_path_peg_3d.yaml",
+ "contact_model": "smooth",
+ "smoothing": 5e-05,
+ "tracker": {
+  "damping": 0.03,
+  "angle_scale": 0.1,
+  "max_step": 0.015,
+  "alphas": [
+   1.0,
+   0.5,
+   0.25
+  ],
+  "rms_on_sine": 0.0009144200119743133,
+  "max_on_sine": 0.0057827680441573,
+  "held": 12,
+  "rejected": {
+   "newton": 0,
+   "unstable": 0,
+   "error": 0,
+   "snap": 0,
+   "tunnel": 0,
+   "workspace_clip": 44
+  },
+  "time": 42.674243211746216
+ },
+ "designed_rms_vs_ref": 0.0008062997714915186,
+ "start_clearance": [
+  -8.941051565486413e-05
+ ],
+ "onset_step": [
+  0
+ ],
+ "contact_fraction": 0.19,
+ "contact_fraction_per_peg": [
+  0.19
+ ],
+ "contact_transitions": 2,
+ "touching_at_end": true,
+ "final_force": [
+  1.784607864078992
+ ],
+ "max_force": 2.2029280930530137,
+ "max_penetration": 8.993613207102999e-05,
+ "max_strain": 0.00629940913679361,
+ "max_abs_holonomy": 0.2725712081020048,
+ "min_self_clearance": 0.023370953505503347,
+ "mid_clearance": 0.10849853279764789,
+ "snap_steps": [],
+ "max_substeps": 1,
+ "newton_iterations": 241,
+ "rollout_time": 68.22561168670654,
+ "u_final": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  1.5707,
+  0.0,
+  0.1,
+  -0.09039924171095998,
+  0.42492626437103986,
+  0.7170674220210239,
+  -1.0,
+  -0.06190399850953686
+ ],
+ "path_length": 0.08808733418501,
+ "ref_vs_sine_rms": 0.00043132891949397486,
+ "ref_vs_sine_max": 0.000858528826485154,
+ "free_rod_vs_ref_rms": 0.0013623239923248507,
+ "regular": "line",
+ "fit_params": {
+  "a": [
+   0.08008334383803364,
+   -0.00026249107622790854,
+   0.2248787736715917
+  ],
+  "d": [
+   -0.06171550082642003,
+   -0.05918891671930275,
+   0.01944153623737954
+  ]
+ },
+ "e_fit": 0.0008062997714915186,
+ "e_fit_max": 0.004947326947756047,
+ "designed_error": 0.0008062997714915186,
+ "max_bend_strain": 0.2416528570518656,
+ "max_bend_strain_step": 187,
+ "max_bend_strain_node": 29,
+ "workspace": "worst at step 0: x = 0.3101 outside [0.1000, 0.5000] by 0.0000; 0 of 200 steps outside (first None), components []",
+ "criteria_values": {
+  "start_clearance": {
+   "value": -8.941051565486413e-05,
+   "limit": 0.0025
+  },
+  "no_contact_first_fraction": {
+   "value": [
+    0
+   ],
+   "limit": 50
+  },
+  "required_pegs_touch_at_end": {
+   "value": [
+    true
+   ],
+   "limit": true
+  },
+  "contact_fraction": {
+   "value": 0.19,
+   "limit": 0.3
+  },
+  "mid_node_off_pegs": {
+   "value": 0.10849853279764789,
+   "limit": 0.0075
+  },
+  "max_penetration": {
+   "value": 8.993613207102999e-05,
+   "limit": 0.00025
+  },
+  "no_cap_contact": {
+   "value": false,
+   "limit": false
+  },
+  "no_self_contact": {
+   "value": 0.023370953505503347,
+   "limit": 0.0
+  },
+  "no_snap": {
+   "value": [],
+   "limit": []
+  },
+  "in_workspace": {
+   "value": 0.0,
+   "limit": 0.0
+  },
+  "e_fit": {
+   "value": 0.0008062997714915186,
+   "limit": 0.0002
+  },
+  "designed_tracks_ref": {
+   "value": 0.0008062997714915186,
+   "limit": 0.001
+  },
+  "max_bend_strain": {
+   "value": 0.2416528570518656,
+   "limit": 0.05
+  }
+ },
+ "criteria": {
+  "start_clearance": false,
+  "no_contact_first_fraction": false,
+  "required_pegs_touch_at_end": true,
+  "contact_fraction": false,
+  "mid_node_off_pegs": true,
+  "max_penetration": true,
+  "no_cap_contact": true,
+  "no_self_contact": true,
+  "no_snap": true,
+  "in_workspace": true,
+  "e_fit": false,
+  "designed_tracks_ref": true,
+  "max_bend_strain": false
+ },
+ "criteria_ok": false
+}
