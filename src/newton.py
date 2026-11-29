@@ -70,7 +70,6 @@ def solve_equilibrium(q_start, *,
                       energy,
                       W,
                       free_index,
-                      dim,
                       tol,
                       obstacles=(),
                       n_pos=None,
@@ -113,7 +112,7 @@ def solve_equilibrium(q_start, *,
 
         if want_jac:
             F_el, J_el = energy.force_and_jacobian(qq)
-            Fc, Jc = get_contact_forces(qq, obstacles, dim=dim, n_pos=n_pos)
+            Fc, Jc = get_contact_forces(qq, obstacles, n_pos=n_pos)
             J = -J_el - Jc
             if use_inertia:
                 J = J + mMat / dt ** 2
@@ -121,7 +120,7 @@ def solve_equilibrium(q_start, *,
             # Force-only evaluation: the line search never needs the Hessian,
             # which is the expensive part of the assembly.
             F_el = energy.force(qq)
-            Fc = get_contact_forces(qq, obstacles, dim=dim, forces_only=True, n_pos=n_pos)
+            Fc = get_contact_forces(qq, obstacles, forces_only=True, n_pos=n_pos)
             J = None
 
         return F_in - F_el - Fc - W, J
@@ -172,7 +171,7 @@ def solve_equilibrium(q_start, *,
                 full = np.zeros_like(q)
                 full[free] = dq
                 npos_ = q.size if n_pos is None else int(n_pos)
-                alpha = step_cap_factor(full[:npos_], dim, max_node_step)
+                alpha = step_cap_factor(full[:npos_], max_node_step)
             for b in range(max_backtrack if line_search else 1):
                 q_try = q.copy()
                 q_try[free] = q[free] - alpha * dq
@@ -313,19 +312,19 @@ def is_stable(J, free_index):
     return factor_free(0.5 * (J + J.T), free_index) is not None
 
 
-def total_potential(q, *, energy, W, obstacles=(), dim=3, n_pos=None):
+def total_potential(q, *, energy, W, obstacles=(), n_pos=None):
     """``Pi(q) = E(q) + E_contact(q) - W . q`` -- the potential whose gradient
     is the quasi-static residual and whose Hessian is ``J``."""
     q = np.asarray(q, dtype=float)
     return float(energy.energy(q)
-                 + get_contact_energy(q, obstacles, dim=dim, n_pos=n_pos)
+                 + get_contact_energy(q, obstacles, n_pos=n_pos)
                  - W @ q)
 
 
-def _grad_and_hessian(q, energy, W, obstacles, dim, n_pos):
+def _grad_and_hessian(q, energy, W, obstacles, n_pos):
     """``(dPi/dq, d2Pi/dq2)`` over all DOFs, assembled as in solve_equilibrium."""
     F_el, J_el = energy.force_and_jacobian(q)
-    Fc, Jc = get_contact_forces(q, obstacles, dim=dim, n_pos=n_pos)
+    Fc, Jc = get_contact_forces(q, obstacles, n_pos=n_pos)
     return -F_el - Fc - W, -J_el - Jc
 
 
@@ -333,7 +332,6 @@ def minimize_potential(q_start, *,
                        energy,
                        W,
                        free_index,
-                       dim,
                        tol,
                        obstacles=(),
                        n_pos=None,
@@ -389,21 +387,21 @@ def minimize_potential(q_start, *,
     npos = q.size if n_pos is None else int(n_pos)
 
     def potential(qq):
-        return total_potential(qq, energy=energy, W=W, obstacles=obstacles, dim=dim, n_pos=n_pos)
+        return total_potential(qq, energy=energy, W=W, obstacles=obstacles, n_pos=n_pos)
 
     if on_accept is not None:
         on_accept(q)
     Pi = potential(q)
     Pi_start = Pi
     trace = [Pi]
-    f, J = _grad_and_hessian(q, energy, W, obstacles, dim, n_pos)
+    f, J = _grad_and_hessian(q, energy, W, obstacles, n_pos)
     mu = 0.0
     n_shifts = n_backtracks = n_kicks = 0
     stable = False
     reason = "max iterations reached"
 
     def finish(it, flag, reason):
-        disp = (q[:npos].reshape(-1, dim) - np.asarray(q_start, dtype=float)[:npos].reshape(-1, dim))
+        disp = (q[:npos].reshape(-1, 3) - np.asarray(q_start, dtype=float)[:npos].reshape(-1, 3))
         info = {
             "iterations": it,
             "residual": float(np.linalg.norm(f[free])),
@@ -477,7 +475,7 @@ def minimize_potential(q_start, *,
         if guard:
             full = np.zeros_like(q)
             full[free] = d
-            alpha = step_cap_factor(full[:npos], dim, max_node_step)
+            alpha = step_cap_factor(full[:npos], max_node_step)
         accepted = False
         for b in range(max_backtrack):
             q_try = q.copy()
@@ -505,7 +503,7 @@ def minimize_potential(q_start, *,
         trace.append(Pi)
         if on_accept is not None:
             on_accept(q)
-        f, J = _grad_and_hessian(q, energy, W, obstacles, dim, n_pos)
+        f, J = _grad_and_hessian(q, energy, W, obstacles, n_pos)
         mu = mu * 0.1 if mu > 1.0e-12 else 0.0
 
     return finish(max_iter, -1, reason)

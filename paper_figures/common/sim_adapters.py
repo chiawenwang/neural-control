@@ -86,7 +86,7 @@ def stable_env_step(env, control, *, kicks=6, amp=1e-3):
         q_try = env.q.copy()
         q_try[free] += amp * v / np.abs(v).max()
         q_new, flag, J_new, _ = solve_equilibrium(
-            q_try, energy=env.energy, W=env.W, free_index=free, dim=env.dim,
+            q_try, energy=env.energy, W=env.W, free_index=free,
             tol=env.tol, obstacles=env.obstacles, n_pos=getattr(env, "n_pos", None),
             max_iter=env.max_newton_iter)
         if flag < 0:

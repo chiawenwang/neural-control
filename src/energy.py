@@ -51,11 +51,8 @@ class RodEnergy:
     #: model also sets ``n_twist``, how many angles it appends to them.
     has_twist = False
 
-    #: Spatial dimension the model is written for (the rod is 3D).  The DOF
-    #: vector q is laid out node-major, ``q = [x0, y0, z0, x1, y1, z1, ...]``,
-    #: then any angles.  ``None`` marks a model that works in any dimension;
-    #: ``build_energy`` then passes the environment's ``dim`` to the constructor.
-    dim = 3
+    #: The DOF vector q is laid out node-major, ``q = [x0, y0, z0, x1, y1, z1, ...]``,
+    #: then any angles (the rod is 3D).
 
     # ---------- to be implemented by subclasses ----------
 
@@ -64,11 +61,11 @@ class RodEnergy:
         raise NotImplementedError(f"{type(self).__name__}.energy() not implemented")
 
     def gradient(self, q: np.ndarray) -> np.ndarray:
-        """dE/dq, shape (dim*nv,)."""
+        """dE/dq, shape (n_dof,)."""
         raise NotImplementedError(f"{type(self).__name__}.gradient() not implemented")
 
     def hessian(self, q: np.ndarray) -> np.ndarray:
-        """d2E/dq2, shape (dim*nv, dim*nv).
+        """d2E/dq2, shape (n_dof, n_dof).
 
         Must be the EXACT second derivative, not a quasi-Newton approximation:
         this matrix is reused by the adjoint gradient (implicit_grad_tools.py).
@@ -468,7 +465,6 @@ class DERElasticEnergy3DTwist(RodEnergy):
     Symmetrising it is left to the callers.
     """
 
-    dim = 3
     has_twist = True
 
     def __init__(self, EI: float, EA: float, deltaL: float, nv: int,
@@ -702,7 +698,7 @@ class DERElasticEnergy3DTwist(RodEnergy):
 ############################
 
 def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
-                 dim: int = 3, poisson: float = 0.3) -> RodEnergy:
+                 poisson: float = 0.3) -> RodEnergy:
     """Build the energy model selected by the ``energy:`` block of the config.
 
     ``energy_cfg`` may be None or a dict like::
@@ -720,13 +716,11 @@ def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
     leaving it ``null`` is honest: naming a model there would suggest it is in
     use when it is not.  With ``custom: true`` it selects a registered class,
     ``null`` still meaning the built-in default, and the choice is checked
-    against ``dim`` -- and in 3D against torsion, which the environment's
-    frame state needs -- so a mismatched model is rejected rather than
+    against torsion, which the environment's frame state needs, so a
+    mismatched model is rejected rather than
     silently misused.
     """
-    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     cfg = dict(energy_cfg or {})
-    twist = True
     default_cls, default_name = DERElasticEnergy3DTwist, "der3d_twist"
 
     if not cfg.get("custom", False):
@@ -744,21 +738,12 @@ def build_energy(energy_cfg, *, EI: float, EA: float, deltaL: float, nv: int,
         )
 
     cls = ENERGY_REGISTRY[type_name]
-    if bool(getattr(cls, "has_twist", False)) != bool(twist):
-        want = "a twist-capable" if twist else "a twist-free"
+    if not getattr(cls, "has_twist", False):
         raise ValueError(
-            f"energy.type={type_name!r} is not {want} model, but the environment "
-            f"is {dim}D (3D always carries torsion). Twist-capable: "
+            f"energy.type={type_name!r} carries no torsion, but the rod always does "
+            f"(the environment's frame state needs it). Twist-capable: "
             f"{sorted(k for k, v in ENERGY_REGISTRY.items() if getattr(v, 'has_twist', False))}."
-        )
-    cls_dim = getattr(cls, "dim", dim)
-    if cls_dim is not None and cls_dim != dim:
-        raise ValueError(
-            f"energy.type={type_name!r} is written for dim={cls.dim}, but the "
-            f"environment is {dim}D. Pick a {dim}D energy (registered: "
-            f"{sorted(k for k, v in ENERGY_REGISTRY.items() if getattr(v, 'dim', 3) in (dim, None))})."
         )
 
     params = dict(cfg.get("params") or {})
-    return cls(EI=EI, EA=EA, deltaL=deltaL, nv=nv, dim=dim,
-               poisson=poisson, **params)
+    return cls(EI=EI, EA=EA, deltaL=deltaL, nv=nv, poisson=poisson, **params)

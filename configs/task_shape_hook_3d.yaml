@@ -18,8 +18,6 @@
 # path leaves the box of P1 (x < 0.2 is not reached, but the azimuth turns
 # to pi). Violations are still recorded per run.
 # =============================================================================
-env:
-  dim: 3
 rod:
   material: soft_strip          # EI = 0.127 N*m^2, sags visibly under gravity
   nv: 31                        # node spacing 3.3 cm (< peg radius); a 100-step rollout ~15 s

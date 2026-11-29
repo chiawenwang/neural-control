@@ -494,7 +494,7 @@ def _energies(env, q):
     """``(elastic, contact, gravity)`` energies of ``q``; their sum is the potential Newton minimizes."""
     from contact import get_contact_energy
     E_el = float(env.energy.energy(q))
-    E_c = float(get_contact_energy(q, env.obstacles, dim=3, n_pos=env.n_pos))
+    E_c = float(get_contact_energy(q, env.obstacles, n_pos=env.n_pos))
     return E_el, E_c, float(-env.W @ q)
 
 
@@ -791,8 +791,7 @@ class Evaluator:
         L, a, extra = self.objective(self.env, res, self.dlam)
         g_seq = multistep_adjoint_gradient(
             U, res["J_list"], self.env.free_index, self.env.fixed_index, self.env.deltaL, a,
-            jac_reg=self.jac_reg, dim=3, twist=getattr(self.env, "twist", False),
-            grad_method=self.grad_method)
+            jac_reg=self.jac_reg, grad_method=self.grad_method)
         g_seq = g_seq[:, self.k_end:]
         if self.grad_method == "state":           # dL/dr_j = dlam * sum_{k>=j} p_k
             G = self.dlam * np.cumsum(g_seq[::-1], axis=0)[::-1]

@@ -389,17 +389,17 @@ def any_crossed(obstacles, q_prev, q_new):
     return any(o.crossed(q_prev, q_new) for o in obstacles if hasattr(o, "crossed"))
 
 
-def step_cap_factor(dq_pos, dim, max_node_step):
+def step_cap_factor(dq_pos, max_node_step):
     """Largest factor in (0, 1] keeping every node's move ``|factor * dq|`` within
     ``max_node_step`` (None or 0: no cap)."""
     if not max_node_step:
         return 1.0
-    d = np.asarray(dq_pos, dtype=float).reshape(-1, dim)
+    d = np.asarray(dq_pos, dtype=float).reshape(-1, 3)
     m = float(np.linalg.norm(d, axis=1).max()) if d.size else 0.0
     return 1.0 if m <= max_node_step else float(max_node_step) / m
 
 
-def get_contact_forces(q, obstacles, dim=3, forces_only=False, n_pos=None):
+def get_contact_forces(q, obstacles, forces_only=False, n_pos=None):
     """
     Aggregate contact force vector and Jacobian matrix from all obstacles.
 
@@ -408,8 +408,7 @@ def get_contact_forces(q, obstacles, dim=3, forces_only=False, n_pos=None):
     q         : ndarray (3*N + ...,) – DOF vector [x0, y0, z0, x1, y1, z1, … | angles]
     obstacles : list of node obstacles (SphereObstacle, PegObstacleNode) and/or
                 whole-rod obstacles such as PegObstacle (anything with ``rod_contact``)
-    dim       : int – must be 3
-    forces_only : bool – return just Fc, skipping the (dim*N, dim*N) Jacobian.
+    forces_only : bool – return just Fc, skipping the (3N, 3N) Jacobian.
                   Used by the Newton line search, which only needs the residual.
     n_pos     : int or None – how many leading entries of q are positions.
                 The twisting rod appends per-edge angles after them; contact
@@ -417,13 +416,12 @@ def get_contact_forces(q, obstacles, dim=3, forces_only=False, n_pos=None):
 
     Returns
     -------
-    Fc : ndarray (dim*N,)        – total contact force
-    Jc : ndarray (dim*N, dim*N) – total contact force Jacobian (unless forces_only)
+    Fc : ndarray (ndof,)       – total contact force
+    Jc : ndarray (ndof, ndof)  – total contact force Jacobian (unless forces_only)
     """
-    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     ndof = q.size
     npos = ndof if n_pos is None else int(n_pos)
-    N = npos // dim
+    N = npos // 3
     Fc = np.zeros(ndof)
 
     # Obstacles that see the whole rod (edges, not just nodes) expose
@@ -436,8 +434,8 @@ def get_contact_forces(q, obstacles, dim=3, forces_only=False, n_pos=None):
             Fc[:npos] += obs.rod_contact(q[:npos], want_jac=False)[0]
         for obs in node_obs:
             for k in range(N):
-                a = dim * k
-                Fc[a:a + dim] += obs.node_contact(*q[a:a + dim])[0]
+                a = 3 * k
+                Fc[a:a + 3] += obs.node_contact(*q[a:a + 3])[0]
         return Fc
 
     Jc = np.zeros((ndof, ndof))
@@ -447,15 +445,15 @@ def get_contact_forces(q, obstacles, dim=3, forces_only=False, n_pos=None):
         Jc[:npos, :npos] += J_rod
     for obs in node_obs:
         for k in range(N):
-            a = dim * k
-            F_node, J_node = obs.node_contact(*q[a:a + dim])
-            Fc[a:a + dim] += F_node
-            Jc[a:a + dim, a:a + dim] += J_node
+            a = 3 * k
+            F_node, J_node = obs.node_contact(*q[a:a + 3])
+            Fc[a:a + 3] += F_node
+            Jc[a:a + 3, a:a + 3] += J_node
 
     return Fc, Jc
 
 
-def get_contact_energy(q, obstacles, dim=3, n_pos=None):
+def get_contact_energy(q, obstacles, n_pos=None):
     """Total contact energy ``E_c(q)`` of all obstacles, the value whose
     derivatives :func:`get_contact_forces` returns.
 
@@ -463,16 +461,15 @@ def get_contact_energy(q, obstacles, dim=3, n_pos=None):
     obstacles ``node_energy(*p)``.  Used by the total potential the snap rule
     descends (src/newton.py: total_potential).
     """
-    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     q = np.asarray(q, dtype=float)
     npos = q.size if n_pos is None else int(n_pos)
-    N = npos // dim
+    N = npos // 3
     E = 0.0
     for obs in obstacles:
         if hasattr(obs, "rod_contact"):
             E += float(obs.compute_contact_energy(q[:npos]))
         else:
             for k in range(N):
-                a = dim * k
-                E += float(obs.node_energy(*q[a:a + dim]))
+                a = 3 * k
+                E += float(obs.node_energy(*q[a:a + 3]))
     return E

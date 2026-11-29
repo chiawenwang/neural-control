@@ -150,8 +150,6 @@ class RunLogger:
         if env is not None:
             meta["env"] = {
                 "class": type(env).__name__,
-                "dim": getattr(env, "dim", None),
-                "twist": bool(getattr(env, "twist", False)),
                 "nv": getattr(env, "nv", None),
                 "n_dof": int(getattr(env, "n_dof", np.size(env.q) if env.q is not None else 0)),
                 "n_free": int(len(env.free_index)),

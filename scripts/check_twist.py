@@ -592,10 +592,10 @@ J = info["J"]
 pen = [max(0.0, R_s - np.linalg.norm(p - c_s)) for p in env.positions(q)]
 print(f"       converged {ok}; {sum(x > 0 for x in pen)} nodes in contact, penetrations "
       f"{[round(x * 1e3, 3) for x in pen if x > 0]} mm, contact energy "
-      f"{total_potential(q, energy=env.energy, W=0 * env.W, obstacles=env.obstacles, dim=3, n_pos=env.n_pos) - env.energy.energy(q):.3e} J")
+      f"{total_potential(q, energy=env.energy, W=0 * env.W, obstacles=env.obstacles, n_pos=env.n_pos) - env.energy.energy(q):.3e} J")
 report("nodes in contact (want >= 1)", 0.0 if sum(x > 0 for x in pen) else 1.0, 0.5)
 report("smallest penetration above 10 h (FD stays on one side)", 0.0 if min(x for x in pen if x > 0) > 10 * 1e-5 else 1.0, 0.5)
-kw = dict(energy=env.energy, W=env.W, obstacles=env.obstacles, dim=3, n_pos=env.n_pos)
+kw = dict(energy=env.energy, W=env.W, obstacles=env.obstacles, n_pos=env.n_pos)
 Pi = lambda z: total_potential(z, **kw)                                  # noqa: E731
 h = 1e-5
 nd = q.size

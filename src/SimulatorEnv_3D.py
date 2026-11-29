@@ -130,7 +130,6 @@ def objfun_3d(q_old, u_old, dt, tol, maximum_iter,
         energy=energy,
         W=W,
         free_index=free_index,
-        dim=3,
         tol=tol,
         obstacles=obstacles or [],
         n_pos=n_pos,
@@ -162,9 +161,6 @@ class SimulatorEnv_3D:
       - Interface: reset(), step(control), render()
     """
 
-    #: Spatial dimension — lets generic code branch without isinstance checks.
-    dim = 3
-
     def __init__(self,
                  nv=51,
                  dt=0.01,
@@ -177,7 +173,6 @@ class SimulatorEnv_3D:
                  max_newton_iter=1000,
                  save_history=False,
                  gravity=(0.0, 0.0, -9.81),
-                 twist=None,
                  poisson=0.3,
                  energy_cfg=None,
                  energy=None,
@@ -196,12 +191,6 @@ class SimulatorEnv_3D:
         self.max_newton_iter = max_newton_iter
         self.save_history = save_history
         self.gravity = np.asarray(gravity, dtype=float)
-        #: The 3D rod always twists; the attribute stays for code that asks.
-        #: ``twist`` is accepted for old callers, and False is ignored.
-        if twist is not None and not twist:
-            warnings.warn("SimulatorEnv_3D: twist=False is ignored, the 3D rod always "
-                          "carries torsion", stacklevel=2)
-        self.twist = True
         #: Elevation limits of the gripper (the yaw director's chart is singular
         #: at a vertical tangent): warn once per end beyond ph_warn_deg, refuse
         #: within ph_eps rad of vertical.
@@ -232,7 +221,7 @@ class SimulatorEnv_3D:
         # is the `energy:` block of the YAML config, and `energy` lets a caller
         # inject a RodEnergy instance directly (overrides energy_cfg).
         self.energy = energy if energy is not None else build_energy(
-            energy_cfg, EI=self.EI, EA=self.EA, deltaL=self.deltaL, nv=nv, dim=3,
+            energy_cfg, EI=self.EI, EA=self.EA, deltaL=self.deltaL, nv=nv,
             poisson=self.poisson)
 
         # Node coordinates (initially a straight rod along +x)

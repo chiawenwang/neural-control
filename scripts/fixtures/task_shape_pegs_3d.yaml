@@ -38,8 +38,6 @@
 # The pegs cannot sit where the build-time straight rod (x-axis) would cut
 # them: build_env checks them against it, before the start pose exists.
 # =============================================================================
-env:
-  dim: 3
 rod:
   material: soft_strip          # EI = 0.127 N*m^2, sags visibly under gravity
   nv: 31                        # node spacing 3.3 cm (< peg radius); a 100-step rollout ~15 s

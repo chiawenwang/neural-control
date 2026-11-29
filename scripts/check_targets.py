@@ -90,8 +90,7 @@ import matplotlib.pyplot as plt
 from config import load_config
 from dlo_rrt import stable_step
 from env_factory import (
-    build_env, reset_env, settle_initial, env_dim, env_twist, end_control_dim, initial_control,
-    workspace_bounds,
+    build_env, reset_env, settle_initial, END_CONTROL_DIM, initial_control, workspace_bounds,
 )
 
 
@@ -151,7 +150,7 @@ def ready_state(env, cfg, dx, steps=20):
     Returns the ready control; ``env`` is left in the ready state.
     """
     u0 = initial_control(cfg)
-    k = end_control_dim(env.dim, env_twist(cfg))
+    k = END_CONTROL_DIM
     u_r = u0.copy()
     u_r[k] -= dx
     for j in range(1, steps + 1):
@@ -197,8 +196,8 @@ def explore(job):
     reset_env(env, cfg)
     u_ready = start_state(env, cfg, ready_dx)
     cap_solver(env)
-    k = end_control_dim(env.dim, env_twist(cfg))
-    lo, hi = workspace_bounds(cfg, env.dim, k)
+    k = END_CONTROL_DIM
+    lo, hi = workspace_bounds(cfg, k)
     peg = find_peg(env)
 
     def record(q):
@@ -389,7 +388,7 @@ def place_peg(cloud, support, m0, path_row, peg_cfg, args, centers=None, rods=No
 
 def execute(env, u_ready, state0, ref, bounds, k, peg, args):
     """Follow ``ref`` (N rows, row j = target of step j) with damped least squares."""
-    dim = env.dim
+    dim = 3
     lo, hi = bounds
     S = np.ones(k)
     S[dim:] = 1.0 / args.w_rot
@@ -469,8 +468,8 @@ def run_execution(cfg, args, ref, peg_center=None, peg_y=None, peg_enabled=None)
                      enabled=bool(cfg["peg"]["enabled"]) if peg_enabled is None else peg_enabled)
     env = build_env(cfg_x)
     reset_env(env, cfg_x)
-    k = end_control_dim(3, env_twist(cfg_x))
-    bounds = workspace_bounds(cfg_x, 3, k)
+    k = END_CONTROL_DIM
+    bounds = workspace_bounds(cfg_x, k)
     u_ready = ready_state(env, cfg_x, args.ready_dx)
     cap_solver(env)
     state0 = env.get_state()
@@ -689,7 +688,7 @@ def run_shape(cfg, args, cloud, start_rod, build_rod, out):
                            centers=config_pegs(cfg) if args.keep_peg else None)
     print(f"{len(pairs)} peg pair(s) ({time.time() - t0:.0f} s)", flush=True)
     rep = {"eligible_samples": int(len(elig)), "pairs": []}
-    k = end_control_dim(3, env_twist(cfg))
+    k = END_CONTROL_DIM
     u0 = initial_control(cfg)[k:]
     best = None
     for p in pairs:
@@ -925,8 +924,6 @@ def main():
     args = ap.parse_args()
 
     cfg = load_config(args.config)
-    if env_dim(cfg) != 3:
-        raise SystemExit("check_targets.py handles the 3D scenes (dim: 3)")
     out = Path(args.out) if args.out else _ROOT / "experiments" / "target_check" / time.strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True, exist_ok=True)
     peg_cfg = dict(cfg["peg"])
@@ -938,8 +935,8 @@ def main():
     env = build_env(with_peg(cfg, enabled=False) if shape else cfg)
     build_rod = np.asarray(env.nodes, dtype=float).reshape(-1, 3).copy()
     reset_env(env, cfg)
-    k = end_control_dim(3, env_twist(cfg))
-    if workspace_bounds(cfg, 3, k) is None:
+    k = END_CONTROL_DIM
+    if workspace_bounds(cfg, k) is None:
         raise SystemExit("the scene has no workspace; enable workspace in the config")
     start_state(env, cfg, None if shape else args.ready_dx)
     cap_solver(env)

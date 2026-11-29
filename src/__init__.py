@@ -23,10 +23,8 @@ from .contact import SphereObstacle, PegObstacle, get_contact_forces
 from .env_factory import (
     build_env,
     reset_env,
-    env_dim,
-    env_twist,
-    control_dim,
-    end_control_dim,
+    CONTROL_DIM,
+    END_CONTROL_DIM,
     initial_control,
     workspace_bounds,
     make_target_trajectory,

@@ -12,11 +12,9 @@ import numpy as np
 from SimulatorEnv_3D import boundary_jacobian
 
 
-def implicit_final_control_grad(J, free_index, fixed_index, a_free, control_6d, deltaL,
-                                 dim=3, twist=False):
+def implicit_final_control_grad(J, free_index, fixed_index, a_free, control_6d, deltaL):
     """Single-step implicit gradient ``dL/du`` (12,) of a loss on the final
-    equilibrium: :func:`step_pull` with no regularization.  ``dim`` and
-    ``twist`` are accepted for old callers and ignored (3D, always twisting)."""
+    equilibrium: :func:`step_pull` with no regularization."""
     return step_pull(J, free_index, fixed_index, a_free, control_6d, deltaL)
 
 
@@ -57,7 +55,7 @@ def local_dxf_dxb(J, free_index, fixed_index, jac_reg=0.0):
         => dq_f/dq_b = -J_ff^{-1} @ J_fb
 
     Returns:
-      dxf_dxb : shape (n_free, 4*dim)
+      dxf_dxb : shape (n_free, n_fixed)
     """
     J_ff = J[np.ix_(free_index, free_index)]
     J_fb = J[np.ix_(free_index, fixed_index)]
@@ -76,8 +74,7 @@ GRAD_METHODS = ("state", "proxy")
 
 
 def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
-                                a_free_per_step, jac_reg=0.0, dim=3, twist=False,
-                                *, grad_method):
+                                a_free_per_step, jac_reg=0.0, *, grad_method):
     """
     Per-step adjoint vectors of a T-step quasi-static rollout, for either
     gradient method (``train.grad_method``).
@@ -150,9 +147,6 @@ def multistep_adjoint_gradient(u_seq, J_list, free_index, fixed_index, deltaL,
     jac_reg : float
         Shift ``jac_reg * I`` added to ``J_ff``; 0 (the paper's) for the exact
         gradient.
-    dim, twist :
-        Accepted for old callers and ignored: the rod is 3D and always
-        twisting, so the pose is 12D and the boundary has 14 DOFs.
     grad_method : str
         ``state`` or ``proxy`` (:data:`GRAD_METHODS`).  Required, so a caller
         cannot fall back on a default without saying so.

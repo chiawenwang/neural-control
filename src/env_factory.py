@@ -2,7 +2,7 @@
 """Construction of the simulator, controls, and task targets from a config.
 
 The training scripts (``scripts/train_*.py``) build everything through this
-module.  The rod is 3D only (``env.dim`` must be 3):
+module.  The rod is 3D:
 
 =========================  ==========================================
 environment                SimulatorEnv_3D
@@ -20,48 +20,11 @@ import numpy as np
 
 # ---------------------------------------------------------------- dimensions
 
-def env_dim(cfg) -> int:
-    """Spatial dimension of the config (``env.dim``); only 3 is allowed."""
-    dim = int((cfg.get("env") or {}).get("dim", 3))
-    if dim != 3:
-        raise ValueError(f"env.dim must be 3 (the rod is 3D only), got {dim}")
-    return dim
-
-
-_warned_twist_flag = False
-
-
-def env_twist(cfg) -> bool:
-    """Whether the rod carries torsion: always.
-
-    ``rod.twist`` is deprecated and ignored (a ``false`` there is reported
-    once).
-    """
-    global _warned_twist_flag
-    env_dim(cfg)
-    flag = (cfg.get("rod") or {}).get("twist")
-    if flag is False and not _warned_twist_flag:
-        _warned_twist_flag = True
-        import warnings
-        warnings.warn("rod.twist: false is ignored, the 3D rod always carries torsion",
-                      stacklevel=2)
-    return True
-
-
-def end_control_dim(dim: int, twist=None) -> int:
-    """Control DOFs for a single rod end — what the policy net outputs.
-
-    6: ``(x, y, z, theta, phi, yaw)``.  ``theta``/``phi`` aim the tangent;
-    ``yaw`` is the spin about it, the third rotational freedom.  ``twist`` is
-    ignored (the rod always twists).
-    """
-    assert dim == 3, f"the rod is 3D only, got dim={dim}"
-    return 6
-
-
-def control_dim(dim: int, twist=None) -> int:
-    """Length of the full control vector u (both ends)."""
-    return 2 * end_control_dim(dim)
+#: Control DOFs of one rod end (what the policy outputs): ``(x, y, z, theta,
+#: phi, yaw)``; ``theta``/``phi`` aim the tangent, ``yaw`` spins about it.
+END_CONTROL_DIM = 6
+#: Length of the full control vector u (both ends).
+CONTROL_DIM = 2 * END_CONTROL_DIM
 
 
 # --------------------------------------------------------------- materials
@@ -144,24 +107,20 @@ def material_summary(cfg) -> str:
     line = (f"{name}{suffix}: R_outer={mat['R_outer']:g} m, "
             f"r_inner={mat['r_inner']:g} m, E={mat['E_al']:.3g} Pa, "
             f"rho={mat['rho_al']:g} kg/m^3, nu={mat['poisson']:g}"
-            f"  ->  EI={EI:.3g} N*m^2, EA={EA:.3g} N")
-    if env_dim(cfg) == 3:
-        line += f", GJ={EI / (1.0 + mat['poisson']):.3g} N*m^2"
+            f"  ->  EI={EI:.3g} N*m^2, EA={EA:.3g} N, GJ={EI / (1.0 + mat['poisson']):.3g} N*m^2")
     return line
 
 
 # ------------------------------------------------------------- env building
 
 def build_env(cfg, **overrides):
-    """Instantiate the environment selected by ``env.dim``.
+    """Instantiate the environment (SimulatorEnv_3D).
 
     Everything under ``rod:`` is forwarded, with the cross-section/material
     fields resolved from ``rod.material`` + the ``materials:`` presets (see
     :func:`resolve_material`); ``overrides`` wins over the config (used e.g. by
     tests that want a smaller rod).
     """
-    dim = env_dim(cfg)
-
     material = resolve_material(cfg)
     # The Poisson ratio sets GJ; the environment takes it on its own.
     poisson = material.pop("poisson")
@@ -179,7 +138,6 @@ def build_env(cfg, **overrides):
         save_history=False,
     )
 
-    env_twist(cfg)                          # reports a stale rod.twist: false
     from SimulatorEnv_3D import SimulatorEnv_3D as EnvCls
     gravity = cfg.rod.get("gravity")
     if gravity is not None:
@@ -192,11 +150,11 @@ def build_env(cfg, **overrides):
     kwargs.update(overrides)
     env = EnvCls(**kwargs)
     attach_peg(env, cfg)
-    env.workspace_box = workspace_box(cfg, dim)
+    env.workspace_box = workspace_box(cfg)
     return env
 
 
-def workspace_box(cfg, dim):
+def workspace_box(cfg):
     """``(lo, hi)`` position corners of the gripper workspace, or None when it is off.
 
     Only what the plots need (the figures and GIFs draw it); the controller
@@ -209,7 +167,7 @@ def workspace_box(cfg, dim):
             np.array(ws["position_max_3d"], dtype=float))
 
 
-def workspace_bounds(cfg, dim, k):
+def workspace_bounds(cfg, k):
     """``(lo, hi)`` over the right gripper's ``k`` controls, or None when off.
 
     Reads the ``*_3d`` keys (x, y, z, theta, phi); a control they do not list
@@ -218,11 +176,10 @@ def workspace_bounds(cfg, dim, k):
     ws = cfg.get("workspace") or {}
     if not ws.get("enabled", False):
         return None
-    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     ang = np.array(ws["orientation_limits_3d"], dtype=float).reshape(-1, 2)
     lo, hi = np.full(k, -np.inf), np.full(k, np.inf)
-    lo[:dim], hi[:dim] = ws["position_min_3d"], ws["position_max_3d"]
-    lo[dim:dim + len(ang)], hi[dim:dim + len(ang)] = ang[:, 0], ang[:, 1]
+    lo[:3], hi[:3] = ws["position_min_3d"], ws["position_max_3d"]
+    lo[3:3 + len(ang)], hi[3:3 + len(ang)] = ang[:, 0], ang[:, 1]
     return lo, hi
 
 
@@ -248,8 +205,6 @@ def attach_peg(env, cfg):
     p = cfg.get("peg") or {}
     if not p.get("enabled", False):
         return []
-    if env_dim(cfg) != 3:
-        raise ValueError("peg.enabled: true needs env.dim: 3 (the peg is a cylinder along y)")
     from contact import PegObstacle, PegObstacleNode
     opt = {k: p.get(k, v) for k, v in _PEG_MODEL_DEFAULTS.items()}
     if opt["model"] not in ("smooth", "node"):
@@ -286,7 +241,6 @@ def attach_peg(env, cfg):
 
 def reset_env(env, cfg):
     """Reset the environment using the ``start:`` block of the config."""
-    env_dim(cfg)
     return env.reset(init_x=cfg.start.init_x,
                      init_y=cfg.start.init_y,
                      init_z=cfg.start.get("init_z", 0.0),
@@ -334,9 +288,9 @@ def initial_control(cfg) -> np.ndarray:
     return np.array(ends, dtype=float)
 
 
-def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=None,
+def make_target_trajectory(N, rod_length, traj_type="circle", up_axis=None,
                            start=None, end=None, sine=None):
-    """The N-step target trajectory for the mid node, shape (N, dim).
+    """The N-step target trajectory for the mid node, shape (N, 3).
 
     ``segment`` is the default and the one to reach for: a straight line from
     where the mid node actually starts (``start``: the mid node after the first
@@ -361,9 +315,8 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=Non
     ``sine_xz`` is the half sine of the path task's targets (see
     src/path_tracking.py and scripts/check_targets.py).
     """
-    assert dim == 3, f"the rod is 3D only, got dim={dim}"
     lams = np.linspace(0, 1, N)
-    targets = np.zeros((N, dim))
+    targets = np.zeros((N, 3))
     # Index of the axis gravity acts along; the planar curves stand up in it.
     up = 2 if up_axis is None else int(up_axis)
 
@@ -374,8 +327,8 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=Non
                 "mid node at the first equilibrium) and end= (the target point).")
         p0 = np.asarray(start, dtype=float).reshape(-1)
         p1 = np.asarray(end, dtype=float).reshape(-1)
-        if p0.size != dim or p1.size != dim:
-            raise ValueError(f"segment endpoints must be {dim}D, got "
+        if p0.size != 3 or p1.size != 3:
+            raise ValueError(f"segment endpoints must be 3D, got "
                              f"{p0.size} and {p1.size}")
         targets[:] = p0 + np.outer(lams, p1 - p0)
     elif traj_type == "sine_xz":
@@ -383,8 +336,8 @@ def make_target_trajectory(N, rod_length, traj_type="circle", dim=3, up_axis=Non
         # of the mid node), drifting by (dx, dy) and bowing x by `bow` -- the keys of
         # a path target's sine_xz.  Step k targets t = (k+1)/N, so the last step
         # lands at t = 1.
-        if dim != 3 or start is None or sine is None:
-            raise ValueError("trajectory_type 'sine_xz' needs dim 3, start= and sine=")
+        if start is None or sine is None:
+            raise ValueError("trajectory_type 'sine_xz' needs start= and sine=")
         p0 = np.asarray(start, dtype=float).reshape(-1)
         t = np.arange(1, N + 1) / N
         targets[:, 0] = p0[0] + float(sine["dx"]) * t

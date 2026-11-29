@@ -156,8 +156,6 @@ class RRTPlanner:
         self.p = params or PlannerParams()
         self.u0 = np.asarray(u0, dtype=float)
         self.target = np.asarray(target, dtype=float)
-        self.dim = env.dim
-        self.twist = bool(getattr(env, "twist", False))
         self.k = len(self.u0) // 2                    # controls per end
         self.L = env.rod_length
         self.rng = np.random.default_rng(self.p.seed)
@@ -165,14 +163,14 @@ class RRTPlanner:
         self.n_solves = 0
         self.n_failed = 0
         # mid-node rows of the free DOFs, for the greedy Jacobian step
-        self.mid_rows = np.array([int(np.where(env.free_index == self.dim * env.mid_node + c)[0][0])
-                                  for c in range(self.dim)])
+        self.mid_rows = np.array([int(np.where(env.free_index == 3 * env.mid_node + c)[0][0])
+                                  for c in range(3)])
         # A free azimuth wraps, so the short way round is a different raw
         # value.  Inside angle limits the raw difference is the rotation: the
         # short way round could cross the excluded side.
         self._wrap_az = _wrap if self.p.ang_min is None else (lambda a: a)
         if self.p.ang_min is not None:
-            self._ang = slice(self.dim, self.dim + len(self.p.ang_min))
+            self._ang = slice(3, 3 + len(self.p.ang_min))
 
     # ------------------------------------------------------------ geometry
     def _right(self, u):
@@ -181,8 +179,8 @@ class RRTPlanner:
     def _pose_delta(self, ua, ub):
         """(translation, rotation) between the right-end poses of two controls."""
         ra, rb = self._right(ua), self._right(ub)
-        dp = np.linalg.norm(rb[:self.dim] - ra[:self.dim])
-        da = rb[self.dim:] - ra[self.dim:]
+        dp = np.linalg.norm(rb[:3] - ra[:3])
+        da = rb[3:] - ra[3:]
         da[0] = self._wrap_az(da[0])
         return dp, float(np.linalg.norm(da))
 
@@ -193,20 +191,20 @@ class RRTPlanner:
     def _unwrap_toward(self, u_from, u_to):
         """``u_to`` with its azimuth moved to the branch nearest ``u_from``."""
         u = u_to.copy()
-        i = self.k + self.dim
+        i = self.k + 3
         u[i] = u_from[i] + self._wrap_az(u_to[i] - u_from[i])
         return u
 
     def _valid(self, u):
         r = self._right(u)
-        p_r, p_l = r[:self.dim], u[:self.dim]
+        p_r, p_l = r[:3], u[:3]
         gap = np.linalg.norm(p_r - p_l)
         if gap > self.L - self.p.eps_stretch or gap < self.p.min_end_gap:
             return False
-        if np.any(p_r < np.asarray(self.p.box_min)[:self.dim]) or \
-           np.any(p_r > np.asarray(self.p.box_max)[:self.dim]):
+        if np.any(p_r < np.asarray(self.p.box_min)[:3]) or \
+           np.any(p_r > np.asarray(self.p.box_max)[:3]):
             return False
-        if self.dim == 3 and abs(r[self.dim + 1]) > self.p.phi_max:
+        if abs(r[4]) > self.p.phi_max:
             return False
         if self.p.ang_min is not None and (np.any(r[self._ang] < self.p.ang_min) or
                                            np.any(r[self._ang] > self.p.ang_max)):
@@ -228,39 +226,38 @@ class RRTPlanner:
         """
         u = np.array(u, dtype=float)
         r = u[self.k:2 * self.k]                      # a view: edits land in u
-        p_l = u[:self.dim]
-        r[:self.dim] = np.clip(r[:self.dim], np.asarray(self.p.box_min)[:self.dim],
-                               np.asarray(self.p.box_max)[:self.dim])
-        d = r[:self.dim] - p_l
+        p_l = u[:3]
+        r[:3] = np.clip(r[:3], np.asarray(self.p.box_min)[:3],
+                               np.asarray(self.p.box_max)[:3])
+        d = r[:3] - p_l
         gap = np.linalg.norm(d)
         g_max = self.L - self.p.eps_stretch - 1e-9
         if gap > g_max:
-            r[:self.dim] = p_l + d * (g_max / gap)
+            r[:3] = p_l + d * (g_max / gap)
         elif 0.0 < gap < self.p.min_end_gap:
-            r[:self.dim] = p_l + d * (self.p.min_end_gap / gap)
-        if self.dim == 3:
-            r[self.dim + 1] = np.clip(r[self.dim + 1], -self.p.phi_max, self.p.phi_max)
+            r[:3] = p_l + d * (self.p.min_end_gap / gap)
+        r[4] = np.clip(r[4], -self.p.phi_max, self.p.phi_max)
         if self.p.ang_min is not None:
             r[self._ang] = np.clip(r[self._ang], self.p.ang_min, self.p.ang_max)
         return u
 
     # ---------------------------------------------------------- simulation
     def _mid(self, q):
-        a = self.dim * self.env.mid_node
-        return np.asarray(q[a:a + self.dim], dtype=float)
+        a = 3 * self.env.mid_node
+        return np.asarray(q[a:a + 3], dtype=float)
 
     def _make_node(self, u, info, parent):
         q = info["q"]
         return Node(u=u.copy(), state=self.env.get_state(), J=info["J"], parent=parent,
                     mid=self._mid(q),
-                    pos=np.asarray(q[:self.dim * self.env.nv], dtype=float).reshape(-1, self.dim))
+                    pos=np.asarray(q[:3 * self.env.nv], dtype=float).reshape(-1, 3))
 
     def _n_sub(self, ua, ub):
         # Raw angle difference, not the wrapped one: simulate() interpolates
         # the raw values, so that is the rotation actually performed.
         ra, rb = self._right(ua), self._right(ub)
-        dp = np.linalg.norm(rb[:self.dim] - ra[:self.dim])
-        da = np.linalg.norm(rb[self.dim:] - ra[self.dim:])
+        dp = np.linalg.norm(rb[:3] - ra[:3])
+        da = np.linalg.norm(rb[3:] - ra[3:])
         return max(1, int(np.ceil(max(dp / self.p.sub_pos, da / self.p.sub_rot))))
 
     def simulate(self, state, u_from, u_to):
@@ -306,7 +303,7 @@ class RRTPlanner:
             return None
         s, mids, s0 = [0.0], [self._mid(info["q"])], 0.0
         for a, b in zip(U[:-1], U[1:]):
-            seg = path_length(np.stack([a, b]), self.k, self.dim, self.p.w_rot)[-1]
+            seg = path_length(np.stack([a, b]), self.k, 3, self.p.w_rot)[-1]
             n = self._n_sub(a, b)
             for j in range(1, n + 1):
                 info = self._step(a + (b - a) * (j / n))
@@ -345,8 +342,8 @@ class RRTPlanner:
         """Index of the node nearest ``u`` in the (vectorized) pose metric."""
         R = self._R[:len(self.nodes)]
         r = self._right(u)
-        dp = np.linalg.norm(R[:, :self.dim] - r[:self.dim], axis=1)
-        da = R[:, self.dim:] - r[self.dim:]
+        dp = np.linalg.norm(R[:, :3] - r[:3], axis=1)
+        da = R[:, 3:] - r[3:]
         da[:, 0] = self._wrap_az(da[:, 0])
         return int(np.argmin(dp + self.p.w_rot * np.linalg.norm(da, axis=1)))
 
@@ -379,7 +376,7 @@ class RRTPlanner:
                 return i
 
     def mid_jacobian(self, node):
-        """d(mid node) / d(right-end control) at ``node``, shape (dim, k)."""
+        """d(mid node) / d(right-end control) at ``node``, shape (3, k)."""
         env = self.env
         dxf_dxb = local_dxf_dxb(node.J, env.free_index, env.fixed_index, 1e-9)
         B = boundary_jacobian(node.u, env.deltaL)
@@ -403,14 +400,14 @@ class RRTPlanner:
         first, n_before = i, len(self.nodes)
         # Column scaling: a radian of gripper rotation costs like w_rot metres.
         S = np.ones(self.k)
-        S[self.dim:] = 1.0 / self.p.w_rot
+        S[3:] = 1.0 / self.p.w_rot
         for _ in range(self.p.greedy_steps):
             nd = self.nodes[i]
             e = m_rand - nd.mid
             if np.linalg.norm(e) < 1e-3:
                 break
             G = self.mid_jacobian(nd) * S
-            du = S * (G.T @ np.linalg.solve(G @ G.T + 1e-4 * np.eye(self.dim), e))
+            du = S * (G.T @ np.linalg.solve(G @ G.T + 1e-4 * np.eye(3), e))
             u_to = nd.u.copy()
             u_to[self.k:2 * self.k] += du
             new = self._steer(i, u_to)
@@ -428,13 +425,13 @@ class RRTPlanner:
         while True:
             u = self.u0.copy()
             r = u[self.k:2 * self.k]
-            r[:self.dim] = self.rng.uniform(self.p.box_min, self.p.box_max)[:self.dim]
+            r[:3] = self.rng.uniform(self.p.box_min, self.p.box_max)[:3]
             if self.p.ang_min is not None:
                 r[self._ang] = self.rng.uniform(self.p.ang_min, self.p.ang_max)
             else:
-                r[self.dim] = self.rng.uniform(-np.pi, np.pi)
-                if self.dim == 3:
-                    r[self.dim + 1] = self.rng.uniform(-self.p.phi_max, self.p.phi_max)
+                r[3] = self.rng.uniform(-np.pi, np.pi)
+                if 3 == 3:
+                    r[4] = self.rng.uniform(-self.p.phi_max, self.p.phi_max)
             if self._valid(u):
                 return u
 
@@ -444,8 +441,8 @@ class RRTPlanner:
             return self.target.copy(), True
         # The mid node is half a rod length along the rod from the fixed end.
         while True:
-            m = self.rng.uniform(-0.5 * self.L, 0.5 * self.L, size=self.dim)
-            if np.linalg.norm(m - self.u0[:self.dim]) < 0.5 * self.L:
+            m = self.rng.uniform(-0.5 * self.L, 0.5 * self.L, size=3)
+            if np.linalg.norm(m - self.u0[:3]) < 0.5 * self.L:
                 return m, False
 
     # ------------------------------------------------------------- planning
@@ -461,7 +458,7 @@ class RRTPlanner:
             raise RuntimeError("the start configuration does not converge")
         self.nodes, self.dead = [], set()
         self._R = np.zeros((256, self.k))
-        self._M = np.zeros((256, self.dim))
+        self._M = np.zeros((256, 3))
         self._add(self._make_node(self.u0, info, -1))
         self.start_state = start_state
 
@@ -520,7 +517,7 @@ class RRTPlanner:
         return states, pos
 
     def _positions(self, q):
-        return np.asarray(q[:self.dim * self.env.nv], dtype=float).reshape(-1, self.dim)
+        return np.asarray(q[:3 * self.env.nv], dtype=float).reshape(-1, 3)
 
     def check_path(self, U):
         """Re-simulate ``U`` from the start; (ok, mid at each waypoint, final error)."""
@@ -557,7 +554,7 @@ class RRTPlanner:
             # Take the short way round from U[i] to U[j]: shift the azimuth of
             # the whole tail by the multiple of 2*pi that does it (the same
             # gripper poses, so the cached states stay valid).
-            a = self.k + self.dim
+            a = self.k + 3
             tail_wp = U[j:].copy()
             tail_wp[:, a] += (U[i, a] + self._wrap_az(U[j, a] - U[i, a])) - U[j, a]
             info = self.simulate(states[i], U[i], tail_wp[0])

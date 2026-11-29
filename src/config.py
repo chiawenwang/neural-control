@@ -67,6 +67,7 @@ _RENAMED = {
     "start.u_left_twist": "start.u_left (6 entries: x, y, z, theta, phi, yaw)",
     "start.u_right_twist": "start.u_right (6 entries: x, y, z, theta, phi, yaw)",
     "rod.twist": "nothing: the rod always carries torsion",
+    "env.dim": "nothing: the rod is 3D",
 }
 
 

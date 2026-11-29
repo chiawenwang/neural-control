@@ -77,8 +77,7 @@ import matplotlib.pyplot as plt
 
 from config import load_config
 from env_factory import (
-    build_env, reset_env, settle_initial, env_dim, env_twist, control_dim, end_control_dim,
-    initial_control, material_summary,
+    build_env, reset_env, settle_initial, END_CONTROL_DIM, initial_control, material_summary,
 )
 import newton
 import regular_targets as RT
@@ -545,7 +544,7 @@ def setup(args, cfg):
     target_shape, U_ref, target_rec = load_target(args.out, args.target, cfg, env_eval)
     u0 = initial_control(cfg)
     k_end = len(u0) // 2
-    k = end_control_dim(env_dim(cfg), env_twist(cfg))
+    k = END_CONTROL_DIM
     M = env.Nsteps
     seed = getattr(args, "seed", 0)
     nodes = T.free_nodes(env_eval)

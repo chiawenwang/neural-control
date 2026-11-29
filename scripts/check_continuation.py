@@ -168,7 +168,7 @@ for k in range(1, 6):
     q_start = q_old.copy()
     q_start[env.fixed_index] = node
     q_ref, flag_ref, J_ref, _ = solve_equilibrium(
-        q_start, energy=env.energy, W=env.W, free_index=env.free_index, dim=3, tol=env.tol,
+        q_start, energy=env.energy, W=env.W, free_index=env.free_index, tol=env.tol,
         obstacles=env.obstacles, n_pos=env.n_pos, max_iter=env.max_newton_iter, q_old=q_old,
         u_old=env.u, dt=env.dt, m=env.m, mMat=env.mMat, use_inertia=False,
         line_search=cfg["newton"]["line_search"], max_backtrack=cfg["newton"]["max_backtrack"],

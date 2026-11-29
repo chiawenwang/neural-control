@@ -80,8 +80,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from env_factory import build_env, reset_env, env_dim, env_twist, end_control_dim, initial_control, \
-    material_summary
+from env_factory import build_env, reset_env, END_CONTROL_DIM, initial_control, material_summary
 import traj_opt as T
 import path_tracking as PT
 import regular_targets as RT
@@ -182,7 +181,7 @@ def cmd_targets(args):
     env_free, cp_free = make_env(cfg, pegs=False)
     u0 = initial_control(cfg)
     M, node = env.Nsteps, env.mid_node
-    k = end_control_dim(env_dim(cfg), env_twist(cfg))
+    k = END_CONTROL_DIM
     ws = workspace_bounds(cfg, k)
     to = tracker_opts(cfg)
     out = Path(args.out) / "targets"
@@ -479,7 +478,7 @@ def setup(args, cfg):
     ref, U_ref, trec = load_target(args.out, args.target, cfg, env)
     u0 = initial_control(cfg)
     k_end = len(u0) // 2
-    k = end_control_dim(env_dim(cfg), env_twist(cfg))
+    k = END_CONTROL_DIM
     M = env.Nsteps
     seed = getattr(args, "seed", 0)
     calib = calibrated_init(cfg, args.out, args.target, seed, env, cp, U_ref, ref, trec, u0)

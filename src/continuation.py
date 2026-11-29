@@ -73,13 +73,12 @@ from newton import factor_free, minimize_potential, total_potential
 
 def node_displacements(env, q_old, q_new):
     """Largest node displacement of the free nodes and of the clamped nodes."""
-    dim = env.dim
     n_pos = int(getattr(env, "n_pos", None) or q_old.size)
-    P0 = np.asarray(q_old, dtype=float)[:n_pos].reshape(-1, dim)
-    P1 = np.asarray(q_new, dtype=float)[:n_pos].reshape(-1, dim)
+    P0 = np.asarray(q_old, dtype=float)[:n_pos].reshape(-1, 3)
+    P1 = np.asarray(q_new, dtype=float)[:n_pos].reshape(-1, 3)
     d = np.linalg.norm(P1 - P0, axis=1)
     clamped = np.zeros(P0.shape[0], dtype=bool)
-    clamped[np.unique(env.fixed_index[env.fixed_index < n_pos] // dim)] = True
+    clamped[np.unique(env.fixed_index[env.fixed_index < n_pos] // 3)] = True
     d_free = float(d[~clamped].max()) if (~clamped).any() else 0.0
     d_bound = float(d[clamped].max()) if clamped.any() else 0.0
     return d_free, d_bound
@@ -124,7 +123,6 @@ def _descend(env, q_from, control_node, u):
         energy=env.energy,
         W=env.W,
         free_index=env.free_index,
-        dim=env.dim,
         tol=env.tol,
         obstacles=env.obstacles,
         n_pos=getattr(env, "n_pos", None),
@@ -231,7 +229,7 @@ def tangent_prediction(env, control_node):
     cap = (getattr(env, "newton_cfg", {}) or {}).get("max_node_step")
     from contact import any_crossed, step_cap_factor
     npos = int(getattr(env, "n_pos", q.size))
-    if cap and step_cap_factor((q - env.q)[:npos], env.dim, 2.0 * float(cap)) < 1.0:
+    if cap and step_cap_factor((q - env.q)[:npos], 2.0 * float(cap)) < 1.0:
         return env.q
     if any_crossed(env.obstacles, env.q, q):
         return env.q
@@ -278,7 +276,7 @@ def quasistatic_step(env, control, use_inertia=False):
                     # Pi(q_old) under the frame committed at the new state:
                     # carrying each edge's director t_old -> t_new -> t_old
                     # gives it back, so this is Pi(q_old) as it was (to rounding).
-                    kw = dict(energy=env.energy, W=env.W, obstacles=env.obstacles, dim=env.dim,
+                    kw = dict(energy=env.energy, W=env.W, obstacles=env.obstacles,
                               n_pos=getattr(env, "n_pos", None))
                     out["snaps"] = [{"kind": "jump", "substep": None, "of": None,
                                      "energy_drop": (total_potential(q_old, **kw)
