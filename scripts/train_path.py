@@ -560,13 +560,16 @@ def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None, 
             shutil.copy(out / f"{name}.jsonl", d / f"{name}.jsonl")
     env = S["env"]
     if fin["ok"]:
+        n = len(fin["res"]["q_list"]) - 1
         plot_path_result(Path(run_dir) / f"{name}_path", env, S["ref"], fin["mids"], fin["res"]["q_list"],
-                         S["checkpoint"]["q"], f"{name}: rms {fin['rms'] * 1e3:.2f} mm")
+                         S["checkpoint"]["q"], f"{name}: rms {fin['rms'] * 1e3:.2f} mm", fin["U"][n],
+                         a1=fin["res"]["rec"]["a1_ref"][n])
         plot_path_error(S["ref"], fin["err"], Path(run_dir) / f"{name}_error",
                         init_err=init_eval["err"] if (init_eval is not None and init_eval["ok"]) else None,
                         touching=fin["res"]["rec"]["touching"].any(axis=2).any(axis=1))
         if bool((cfg.get("output") or {}).get("save_gif", True)) and not getattr(args, "no_gif", False):
             maybe_save_trajectory_gif(cfg, fin["res"]["q_list"], env, S["ref"], save_path=str(run_dir),
+                                      u_traj=fin["U"], a1_traj=fin["res"]["rec"]["a1_ref"],
                                       filename=f"{name}.gif", title=f"path tracking {name}",
                                       gripper_node=env.nv - 1)
 
@@ -890,8 +893,12 @@ def cmd_check(args):
 
 # ---------------------------------------------------------------- figures
 
-def plot_path_result(path, env, ref, mids, q_list, q_init, title, n_snaps=0, view=(22, -58), workspace="off"):
-    """Initial and final rod, the reference path and the mid node's path, pegs, gripper frames."""
+def plot_path_result(path, env, ref, mids, q_list, q_init, title, u, n_snaps=0, view=(22, -58),
+                     workspace="off", a1=None):
+    """Initial and final rod, the reference path and the mid node's path, pegs, gripper frames.
+
+    ``u``: the control of the last state (the gripper axes); ``a1``: its recorded
+    ``a1_ref`` (optional: the material frames)."""
     snaps = ()
     if n_snaps > 0 and len(q_list):
         idx = np.linspace(0, len(q_list) - 1, n_snaps + 2)[1:-1].round().astype(int)
@@ -899,7 +906,8 @@ def plot_path_result(path, env, ref, mids, q_list, q_init, title, n_snaps=0, vie
     return paper_scene(path, env, rod_init=q_init, rod_final=q_list[-1], rod_snaps=snaps,
                        rod_labels=("Initial rod", "Final rod"),
                        curves=[(ref, "reference", "Reference path"), (mids, "achieved", "Mid node")],
-                       frames_q=q_list[-1], title=title, view=view, workspace=workspace)
+                       frames_q=q_list[-1], frames_u=u, frames_a1=a1, title=title, view=view,
+                       workspace=workspace)
 
 
 def plot_path_error(ref, err, path, init_err=None, touching=None, title=None):
@@ -943,10 +951,15 @@ def cmd_figure(args):
     if z["q_init"].size != env.n_dof:
         raise SystemExit(f"{npz} was run on a rod with {z['q_init'].size} DOFs; pass its --config")
     stem = Path(args.stem) if args.stem else npz.with_name(npz.stem)
+    if "final_u" not in z.files:
+        raise SystemExit(f"{npz} has no recorded controls (final_u): it predates the run records; "
+                         "the gripper axes cannot be drawn")
     if "final_mids" in z.files and len(z["q_traj"]):
         title = None if args.no_title else f"Path tracking ({meta.get('target_name', npz.stem)})"
+        n = len(z["q_traj"]) - 1
         plot_path_result(f"{stem}_path", env, z["ref"], z["final_mids"], list(z["q_traj"]), z["q_init"], title,
-                         n_snaps=args.snapshots, view=tuple(args.view), workspace=args.workspace)
+                         z["final_u"][n], n_snaps=args.snapshots, view=tuple(args.view),
+                         workspace=args.workspace, a1=z["final_a1_ref"][n])
         plot_path_error(z["ref"], z["final_err"], f"{stem}_error",
                         init_err=z["init_err"] if "init_err" in z.files else None,
                         touching=z["final_touching"].any(axis=2).any(axis=1) if "final_touching" in z.files else None)

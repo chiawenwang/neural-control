@@ -65,19 +65,8 @@ def scene(run):
     return env
 
 
-def material_frames(env, q, a1):
-    """``(midpoints, m1, m2)`` of every edge from the reference director ``a1`` at ``q``."""
-    X = env.positions(q)
-    theta = np.asarray(q)[env.n_pos:]
-    t = np.diff(X, axis=0)
-    t /= np.linalg.norm(t, axis=1, keepdims=True)
-    a2 = np.cross(t, a1)
-    c, s = np.cos(theta)[:, None], np.sin(theta)[:, None]
-    return 0.5 * (X[1:] + X[:-1]), c * a1 + s * a2, -s * a1 + c * a2
-
-
 def plot(run, path, which="final"):
-    from utils import draw_obstacles, draw_gripper_frames
+    from utils import draw_obstacles, draw_gripper_frames, material_frames
     A, S = run["arrays"], run["summary"]
     env = scene(run)
     key = {"final": "q_traj", "init": "q_traj_init", "best": "q_traj_best"}[which]
@@ -97,9 +86,9 @@ def plot(run, path, which="final"):
     ax.plot(X0[:, 0], X0[:, 1], X0[:, 2], color="0.6", lw=1.5, label="start")
     ax.plot(X[:, 0], X[:, 1], X[:, 2], "o-", color="C0", ms=2.5, lw=2, label=f"{which} rollout, end")
     L = float(np.linalg.norm(np.diff(X, axis=0), axis=1).sum())
-    draw_gripper_frames(ax, env, q, 0.12 * L, u=u)
+    draw_gripper_frames(ax, env, q, 0.12 * L, u)
     if f"{which}_a1_ref" in A:
-        mid, m1, _ = material_frames(env, q, A[f"{which}_a1_ref"][len(Q) - 1])
+        mid, _, m1, _ = material_frames(env, q, A[f"{which}_a1_ref"][len(Q) - 1])
         sel = slice(1, None, 3)
         ax.quiver(*mid[sel].T, *(0.06 * L * m1[sel]).T, color="C3", lw=1, label="material m1")
     ax.set_xlabel("x"); ax.set_ylabel("y"); ax.set_zlabel("z")

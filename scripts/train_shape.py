@@ -727,13 +727,15 @@ def cmd_train(args):
     env_e = S["env_eval"]
     if fin["ok"]:
         plot_shape_result(run_dir / f"{name}_shape", S["target_shape"], fin["res"]["q_list"][-1], env_e,
-                          f"{name}: rms {fin['rms'] * 1e3:.2f} mm", q_init=S["cp_eval"]["q"])
+                          f"{name}: rms {fin['rms'] * 1e3:.2f} mm", fin["U"][-1], q_init=S["cp_eval"]["q"],
+                          a1=fin["res"]["rec"]["a1_ref"][-1])
         plot_shape_error(S["target_shape"], fin["shape"], S["nodes"], run_dir / f"{name}_error")
     if len(iters) > 1:
         ts.loss_curve([it["rms"] * 1e3 for it in iters], run_dir / f"{name}_rms", xlabel="Update",
                       ylabel="Shape RMS (mm)", title=f"{args.target}, {gm}, {optimizer}")
     if fin["ok"]:
         maybe_save_trajectory_gif(cfg, fin["res"]["q_list"], env_e, None, save_path=str(run_dir),
+                                  u_traj=fin["U"], a1_traj=fin["res"]["rec"]["a1_ref"],
                                   filename=f"{name}.gif", title=f"shape formation {name}",
                                   gripper_node=env_e.nv - 1, target_shape=S["target_shape"])
     run.finish(task="shape", target_name=args.target, optimizer=optimizer, grad_method=gm,
@@ -917,7 +919,8 @@ def cmd_greedy(args):
     json.dump(summary, open(out / f"{name}.json", "w"), indent=1, default=_json_default)
     if fin["ok"]:
         plot_shape_result(out / f"{name}_shape", target_shape, rep["q_list"][-1], env,
-                          f"{name}: rms {fin['rms'] * 1e3:.2f} mm", q_init=cp["q"])
+                          f"{name}: rms {fin['rms'] * 1e3:.2f} mm", U[len(rep["q_list"]) - 1], q_init=cp["q"],
+                          a1=rep["rec"]["a1_ref"][len(rep["q_list"]) - 1])
         plot_shape_error(target_shape, fin["shape"], nodes, out / f"{name}_error")
     print(f"[{name}] {len(U)} steps ({res['stop']}), final rms "
           f"{('%.3f mm' % (fin['rms'] * 1e3)) if fin['ok'] else 'n/a'}, solved {solved}, admissible {adm} "
@@ -1066,14 +1069,18 @@ def _axes3d(ax, title, pts=None):
     ax.set_title(title, color=INK, fontsize=9)
 
 
-def plot_shape_result(path, target_shape, q, env, title, q_init=None, q_snaps=None,
-                      view=(22, -58), workspace="off", margin=0.04, limits=None):
-    """Final rod against the target, with the pegs and gripper frames (IEEE T-RO style)."""
+def plot_shape_result(path, target_shape, q, env, title, u, q_init=None, q_snaps=None,
+                      view=(22, -58), workspace="off", margin=0.04, limits=None, a1=None):
+    """Final rod against the target, with the pegs and gripper frames (IEEE T-RO style).
+
+    ``u``: the control ``q`` was solved under (the gripper axes); ``a1``: its
+    recorded ``a1_ref`` (optional: the material frames)."""
     from utils import paper_scene
     return paper_scene(path, env, rod_init=q_init, rod_final=q, rod_snaps=q_snaps,
                        rod_labels=("Initial rod", "Final shape"),
-                       curves=[(target_shape, "reference", "Target shape")], frames_q=q,
-                       title=title, view=view, workspace=workspace, margin=margin, limits=limits)
+                       curves=[(target_shape, "reference", "Target shape")], frames_q=q, frames_u=u,
+                       frames_a1=a1, title=title, view=view, workspace=workspace, margin=margin,
+                       limits=limits)
 
 
 def plot_shape_error(target_shape, shape, nodes, path, title=None):
@@ -1114,6 +1121,9 @@ def cmd_figure(args):
         raise SystemExit(f"{npz} was trained on a rod with {z['q_init'].size} DOFs; "
                          f"pass --config {meta.get('config', '<the run config>')}")
     target_shape, q_traj = z["target_shape"], z["q_traj"]
+    if "final_u" not in z.files:
+        raise SystemExit(f"{npz} has no recorded controls (final_u): it predates the run records; "
+                         "the gripper axes cannot be drawn")
     snaps = None
     if args.snapshots > 0 and len(q_traj):
         idx = np.linspace(0, len(q_traj) - 1, args.snapshots + 2)[1:-1].round().astype(int)
@@ -1121,8 +1131,10 @@ def cmd_figure(args):
     stem = Path(args.stem) if args.stem else npz.with_name(npz.stem)
     if "final_shape" in z.files:
         title = None if args.no_title else f"Shape formation ({meta.get('target_name', npz.stem)})"
-        plot_shape_result(f"{stem}_shape", target_shape, q_traj[-1], env, title, q_init=z["q_init"],
-                          q_snaps=snaps, view=tuple(args.view), workspace=args.workspace)
+        n = len(q_traj) - 1
+        plot_shape_result(f"{stem}_shape", target_shape, q_traj[-1], env, title, z["final_u"][n],
+                          q_init=z["q_init"], q_snaps=snaps, view=tuple(args.view), workspace=args.workspace,
+                          a1=z["final_a1_ref"][n])
         plot_shape_error(target_shape, z["final_shape"], T.free_nodes(env), f"{stem}_error")
     if "iter_rms" in z.files and len(z["iter_rms"]) > 1:
         ts.loss_curve(list(1e3 * z["iter_rms"]), f"{stem}_rms", xlabel="Update", ylabel="Shape RMS (mm)")

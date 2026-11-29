@@ -32,7 +32,6 @@ from .env_factory import (
     material_summary,
 )
 from .utils import (
-    visualize_results,
     save_trajectory_gif,
     maybe_save_trajectory_gif,
 )
