@@ -209,6 +209,45 @@ class NetRates:
                            "fit_max_ang": float(np.abs(err[:, 3:]).max()),
                            "fit_iters": int(res.nit)}
 
+    def from_piecewise_rates(self, R):
+        """Initialize the same trainable MLP on sampled, piecewise-smooth rates.
+
+        Fast tanh features encode rate jumps between samples. Smooth features
+        represent the initial perturbation, with a least-squares output layer.
+        """
+        R = np.asarray(R, dtype=float)
+        lam = self.lam[:, 0]
+        jumps = np.linalg.norm(np.diff(R, axis=0), axis=1)
+        if not len(jumps):
+            return self.from_rates(R)
+        knots = np.flatnonzero(jumps > max(0.025, 12 * np.median(jumps)))
+        if len(knots) + 36 > self.h:
+            return self.from_rates(R)
+        centers = np.r_[0.5 * (lam[knots] + lam[knots + 1]),
+                        np.tile(np.linspace(-0.2, 1.2, 12), 3)]
+        gains = np.r_[np.full(len(knots), 40.0 * self.M), np.repeat([2.0, 4.0, 7.0], 12)]
+        xi = self.get()
+        W1, b1, W2, b2, W3, b3 = self.unpack(xi)
+        channels = np.arange(len(gains))
+        W1[channels, 0] = gains
+        b1[channels] = -gains * centers
+        W2[channels] = 0
+        W2[channels, channels] = 1
+        b2[channels] = 0
+        features = np.tanh(np.tanh(self.lam * gains - gains * centers))
+        coefficients = np.linalg.lstsq(np.c_[features, np.ones(self.M)], R, rcond=1e-13)[0]
+        W3[:] = 0
+        W3[:, channels] = coefficients[:-1].T
+        b3[:] = coefficients[-1]
+        error = np.cumsum(self.rates(xi) - R, axis=0) / self.M
+        if np.max(np.abs(error)) > 1e-8:
+            return self.from_rates(R)
+        return xi, {"fit_rms_pose": float(np.sqrt(np.mean(error**2))),
+                    "fit_max_pos": float(np.abs(error[:, :3]).max()),
+                    "fit_max_ang": float(np.abs(error[:, 3:]).max()),
+                    "fit_iters": 0, "fit_method": "piecewise_tanh_least_squares",
+                    "fit_rate_jump_steps": (knots + 1).tolist()}
+
 
 class EndPose:
     """The "end pose only" baseline: a base trajectory with its final pose moved.

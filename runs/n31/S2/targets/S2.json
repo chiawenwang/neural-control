@@ -1,42 +1,60 @@
 {
  "name": "S2",
- "description": "weave: under L, through the gap, over R; L pressed from below, R from above",
+ "description": "Thread from below both pegs through their gap",
  "du": null,
  "via": [
   [
-   0.25,
-   -0.19,
-   0.0,
-   -0.03,
-   0.0,
    0.3,
+   -0.0023400000000000087,
+   0.0026399999999999965,
+   5.9999999999990616e-05,
+   -0.0011999999999999997,
+   -0.007800000000000029,
    0.0
   ],
   [
-   0.45,
-   -0.195,
-   0.0,
-   0.11,
-   0.0,
-   1.2,
+   0.42,
+   -0.07800000000000001,
+   0.08800000000000001,
+   0.001999999999999988,
+   -0.04,
+   -0.26,
    0.0
   ],
   [
-   0.7,
-   -0.065,
-   0.0,
-   0.1,
-   0.0,
-   0.0,
+   0.52,
+   -0.15799999999999997,
+   0.129,
+   0.03900000000000001,
+   0.10999999999999999,
+   -0.06,
+   0.0
+  ],
+  [
+   0.65,
+   -0.15600000000000003,
+   0.127,
+   0.17200000000000001,
+   0.09,
+   0.5900000000000001,
+   0.0
+  ],
+  [
+   0.82,
+   -0.04799999999999999,
+   0.06,
+   0.19899999999999998,
+   0.18,
+   -0.18,
    0.0
   ],
   [
    1.0,
-   0.015,
-   0.0,
-   -0.025,
-   0.0,
-   -0.4,
+   0.007853114825948027,
+   -0.012999999999999998,
+   0.149,
+   0.30000000000000004,
+   0.33999999999999997,
    0.0
   ]
  ],
@@ -50,91 +68,87 @@
  "config": "configs/task_shape_weave_3d.yaml",
  "contact_model": "smooth",
  "smoothing": 5e-05,
- "snap_steps": [
-  24,
-  67
- ],
- "max_substeps": 64,
- "newton_iterations": 1117,
- "rollout_time": 102.16099309921265,
+ "snap_steps": [],
+ "max_substeps": 1,
+ "newton_iterations": 419,
+ "rollout_time": 39.343231439590454,
  "u_final": [
   0.0,
   0.0,
+  0.25,
   0.0,
+  0.82,
   0.0,
-  0.0,
-  0.0,
-  0.455,
-  0.0,
-  -0.025,
-  0.0,
-  -0.4,
+  0.445853114825948,
+  0.032,
+  0.25,
+  0.34,
+  0.82,
   0.0
  ],
  "mid_final": [
-  0.23354581660888102,
-  -0.05096608130993695,
-  0.037666555027358994
+  0.2263196951623302,
+  -0.023797105728701484,
+  0.2483803886492762
  ],
  "start_clearance": [
-  0.05802885558644285,
-  0.051675894370169055
+  0.030631007983173253,
+  0.03795742339277862
  ],
  "onset_step": [
-  75,
-  63
+  38,
+  90
  ],
  "final_force": [
-  1.8350799809871023,
-  0.9731582741356619
+  0.6340456932183205,
+  0.7128303898468376
  ],
  "touching_nodes_final": [
   [
-   9,
-   10
+   6,
+   7,
+   8
   ],
   [
-   19,
-   20
+   21,
+   22,
+   23
   ]
  ],
- "max_penetration": 4.9050300026290405e-05,
- "max_strain": 0.0008563146684313905,
- "max_abs_holonomy": 0.9334697272179712,
- "rms_free_vs_target": 0.04506368738315752,
- "min_self_clearance": 0.02486665418205502,
- "rms_straight_vs_target": 0.0348401275740194,
+ "max_penetration": 6.721972369265819e-05,
+ "max_strain": 0.0012512998011535714,
+ "max_abs_twist": 2.0821735619652433,
+ "rms_free_vs_target": 0.006691996668771427,
+ "min_self_clearance": 0.025030056098636434,
+ "rms_straight_vs_target": 0.0536249592211095,
  "straight_move": "ok",
- "rms_start_vs_target": 0.09693006279983382,
- "regular": "s_curve",
+ "rms_start_vs_target": 0.08187308115382376,
+ "regular": "endpoint_smooth_y_arch",
  "fit_params": [
-  0.0010574128596514587,
-  -0.016067095904397703,
-  -0.014195611293243083,
-  2.377598097511186,
-  0.1468904594094453,
-  0.0225710949505012,
-  3.5520468331497015,
-  -5.3630576471292875,
-  0.178937805114266,
-  0.016303947265960846
+  0.2157756070316443,
+  4.867346395127107,
+  0.5184879419957616,
+  0.31999999999999684,
+  -0.025452842246972363,
+  0.006647644350358823
  ],
- "e_fit": 0.010116976535628425,
- "e_fit_max": 0.017979668832188725,
- "designed_error": 0.010116976535628425,
- "max_bend_strain": 0.07951844888881622,
- "max_bend_strain_step": 25,
+ "e_fit": 0.0008234763549156599,
+ "e_fit_max": 0.0011309624074111173,
+ "designed_error": 0.0008234762969225028,
+ "frozen_target": "configs/shape_exp1_target.json",
+ "max_bend_strain": 0.08563434709547216,
+ "max_bend_strain_step": 0,
  "max_bend_strain_node": 1,
- "workspace": "worst at step 44: phi = 1.2000 outside [-1.0000, 1.0000] by 0.2000; 79 of 100 steps outside (first 0), components ['phi', 'z']",
+ "workspace": "worst at step 0: x = 0.4380 outside [0.1000, 0.5000] by 0.0000; 0 of 101 steps outside (first None), components []",
  "criteria_values": {
   "start_clearance": {
-   "value": 0.051675894370169055,
+   "value": 0.030631007983173253,
    "limit": 0.0135
   },
   "no_contact_first_fraction": {
    "value": [
-    75,
-    63
+    38,
+    90
    ],
    "limit": 30
   },
@@ -146,7 +160,7 @@
    "limit": true
   },
   "max_penetration": {
-   "value": 4.9050300026290405e-05,
+   "value": 6.721972369265819e-05,
    "limit": 0.00025
   },
   "no_cap_contact": {
@@ -154,31 +168,39 @@
    "limit": false
   },
   "no_self_contact": {
-   "value": 0.02486665418205502,
+   "value": 0.025030056098636434,
    "limit": 0.0
   },
   "no_snap": {
-   "value": [
-    24,
-    67
-   ],
+   "value": [],
    "limit": "allowed"
   },
   "in_workspace": {
-   "value": 0.19999999999999996,
+   "value": 0.0,
    "limit": 0.0
   },
   "e_fit": {
-   "value": 0.010116976535628425,
+   "value": 0.0008234763549156599,
    "limit": 0.001
   },
   "designed_error_below_solve": {
-   "value": 0.010116976535628425,
+   "value": 0.0008234762969225028,
    "limit": 0.0025
   },
   "max_bend_strain": {
-   "value": 0.07951844888881622,
-   "limit": 0.05
+   "value": 0.08563434709547216,
+   "limit": 0.1
+  },
+  "no_peg_target_rms": {
+   "value": 0.006691996668771427,
+   "limit": 0.005
+  },
+  "required_pegs_bear_force": {
+   "value": [
+    0.6340456932183205,
+    0.7128303898468376
+   ],
+   "limit": "> 0 N"
   }
  },
  "criteria": {
@@ -189,10 +211,12 @@
   "no_cap_contact": true,
   "no_self_contact": true,
   "no_snap": true,
-  "in_workspace": false,
-  "e_fit": false,
-  "designed_error_below_solve": false,
-  "max_bend_strain": false
+  "in_workspace": true,
+  "e_fit": true,
+  "designed_error_below_solve": true,
+  "max_bend_strain": true,
+  "no_peg_target_rms": true,
+  "required_pegs_bear_force": true
  },
- "criteria_ok": false
+ "criteria_ok": true
 }

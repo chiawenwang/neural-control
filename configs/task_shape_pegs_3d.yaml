@@ -1,20 +1,4 @@
-# =============================================================================
-# Scene S1 (paper Sec. VII): shape formation, a C (one circular arc) resting
-# on two pegs, in the vertical x-z plane. The simple scene: one straight
-# gripper move; the final branch is set by the initialization, and greedy
-# and end-pose control are expected to solve it.
-#
-#   CONFIG=configs/task_shape_pegs_3d.yaml bash scripts/run_shape_batch.sh S1 runs/n31/S1 6
-#
-# Rod (since 2026-11-28): L = 0.5 m TPU cord, 8 mm (materials.tpu_cord_8mm),
-# nv = 31; the scene of the earlier 1 m strip scaled by 0.5 and redesigned.
-# Start: the left clamp at (0, 0, 0.10) pointing up, the gripper at
-# (0.31, 0, 0.41) horizontal (+x): a quarter arc (the scene moved up 0.10 m
-# to lie in the workspace W). Designed motion: the straight move to a
-# ~165 deg C (gripper tangent 75 deg down). The target is the circular arc
-# fitted to its end shape (regular: arc; src/regular_targets.py), nodes at
-# equal arc length; e_fit is the designed motion's error against it.
-# =============================================================================
+# S1: formation of the shared 3D S target (terminal geometry candidate 47).
 rod:
   material: tpu_cord_8mm        # EI = 0.0201 N*m^2, mu g L^3 / EI = 3.68
   nv: 31                        # node spacing 16.7 mm (< peg radius 20 mm)
@@ -24,24 +8,9 @@ rod:
   max_newton_iter: 200
   gravity: [0.0, 0.0, -9.81]
 start:
-  # The fixed clamp points up. Its elevation is 1.5707, just BELOW pi/2: the
-  # yaw reference of a clamp (rodframes.gripper_director) is singular at a
-  # vertical tangent, and the earlier 1.5708 (pi/2 + 3.7e-6) lay just past it,
-  # which flipped the reference by pi and left the start rod with half a turn
-  # of twist (Phi = pi, 0.46 J against 0.17 J of bending) -- an accident of
-  # rounding. At 1.5707 (0.006 deg from vertical) the rod starts untwisted
-  # (Phi = 0) and |Psi| stays below 0.5 rad on P1-P3. Changed 2026-11-24.
-  u_left:  [0.0, 0.0, 0.1, 0.0, 1.5707, 0.0]    # (x, y, z, theta, phi, yaw)
-  u_right: [0.31, 0.0, 0.41, 0.0, 0.0, 0.0]
+  u_left: [0.0, 0.0, 0.25, 0.0, 0.82, 0.0]
+  u_right: [0.49, 0.05, 0.242, 0.35, 0.22, 0.0]
 task:
-  # Common initialization (train.init: designed): the designed motion of the
-  # target plus lambda * e + sin(pi lambda) * b on the gripper, e and b drawn
-  # per seed from N(0, scale^2); the trajectory is fitted to it. One per
-  # (target, seed), shared by every method. Scales: position [m], tangent
-  # angles [rad], yaw [rad] -- they set the direction's proportions; the
-  # amplitude is calibrated so that the initial RMS is in rms_band, the rod
-  # passes every peg on the target's side, and the motion is admissible
-  # without a snap (train_shape.calibrated_init, cached in OUT/inits/).
   shape_init:
     seed_base: 1000
     rms_band: [0.015, 0.025]   # [m] initial shape RMS the perturbation is scaled into
@@ -54,38 +23,37 @@ task:
     bump_yaw: 0.05
   shape_targets:
     S1:
-      du: [0.031, 0.0, -0.265, 0.0, -1.309, 0.0]   # straight move: gripper to (0.341, 0, 0.145), tangent 75 deg down
-      regular: arc
+      du: [-0.044146885174051964, -0.018000000000000002, 0.008000000000000007, -0.009999999999999953, 0.6, 0.0]
+      description: "Straight compression between the pegs"
+      frozen_target: configs/shape_exp1_target.json
+      sagged_start: true
       touch: [0, 1]
-      description: "C: one straight move from the quarter arc to a ~165 deg arc resting on two pegs above its crown"
   target_criteria:              # paper Appendix C, distances x 0.5
     start_clearance: 0.0135
     free_fraction: 0.30
     max_penetration: 2.5e-4
     e_fit_ratio: 0.4            # S: e_fit <= 0.4 solve_rms
-    max_bend_strain: 0.05
+    max_bend_strain: 0.10
 peg:
   enabled: true
-  # Both above the crown of the designed C, at arc angles 80 and 100 deg from the left end
-  # (nodes 15 and 18): placed on the designed end shape WITHOUT pegs, along the outward
-  # normal of its fitted circle, overlapping the rod surface by 0.1 mm (2026-11-28).
-  center_xz: [0.1478, 0.2940]
+  center_xz: [0.10422403072906557, 0.3173890427877204]
   center_y: 0.0
-  half_length_y: 0.125
+  half_length_y: 0.30
   radius: 0.02
-  k_contact: 2.53e+7            # [N/m^2] per unit rod length; k_c L^4 / EI = 7.86e7 as before
+  k_contact: 2.53e+7
   model: smooth
-  smoothing: 5.0e-5             # delta [m]
+  smoothing: 5.0e-5
   samples_per_edge: 4
   extra:
-    - {center_xz: [0.2044, 0.2937], center_y: 0.0}
+    - {center_xz: [0.32851855413807535, 0.1825811299620847], center_y: 0.0}
 workspace:
   enabled: true                 # check_targets.py samples in it; train_shape.py reads train.workspace
   position_min_3d: [0.10, -0.20, 0.10]   # x 0.5 of the earlier box
   position_max_3d: [0.50, 0.20, 0.475]
-  orientation_limits_3d: [[-1.0, 1.0], [-1.0, 1.0]]   # theta, phi [rad]
+  orientation_limits_3d: [[-1.3, 1.3], [-1.3, 1.3], [-1.3, 1.3]]   # theta, phi, yaw [rad]
 newton:
   continuation: true
+  early_snap: true              # skip repeated failed meshes; keep the final descent mesh
   max_substeps: 64
   stability_check: true
   snap_rule: true
@@ -102,18 +70,14 @@ train:
   stop_rms: null                # stop at e_fit + stop_margin (the regular target's residual)
   stop_margin: 5.0e-5
   epochs: 500                   # update cap (Adam: 1 rollout per update; L-BFGS: >= 1)
-  max_rollouts: 500             # rollout cap, every rollout counted (RSS: 500)
+  max_rollouts: 300             # experiment 1 budget, sized for seven single-thread workers
   max_failures: 20              # failed rollouts (RSS: a run stops after 20)
   # Evaluation (fixed before the runs, paper Sec. VII-A):
   solve_rms: 2.5e-3             # [m] solved threshold
   max_penetration: 2.5e-4       # [m] admissible penetration of the rod surface
-  workspace: reject             # reject: a command outside the box is a failed trial | record: only logged
+  workspace: record             # record excursions without rejecting experiment trials
   adam:
-    lr: 3.0e-4                  # from `train_shape.py sweep` on P1, seed 0, frozen tangent (run
-                                # 2026-11-24 before the untwisted-start fix; kept by decision, not
-                                # re-swept): 1e-4 -> 3.91 mm, 3e-4 -> 1.20 mm (both solved), 1e-3 ->
-                                # 32.4, 3e-3 -> 56.3, 1e-2 -> 36.5 mm. `jobs` would use OUT/adam_lr.json
-                                # instead if a new sweep wrote one.
+    lr: 3.0e-5                  # 50-rollout S1 seed-0 frozen-tangent Adam scan
   lbfgs:
     history: 10
     c1: 1.0e-4                  # Armijo

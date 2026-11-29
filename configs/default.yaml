@@ -361,6 +361,7 @@ newton:
                               # interpolate the end-effector pose u and map it
                               # through Gamma, so the clamped edge keeps its
                               # length.
+  early_snap: false           # retry with descent after three colocated subdivision failures
   max_substeps: 64            # cap on that subdivision (a power of two is
                               # natural; the finest level tried is the largest
                               # power of two not above it)

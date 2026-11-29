@@ -184,15 +184,27 @@ def time_parallel(a1_old, pos_old, pos):
     """
     t_old = tangents(np.asarray(pos_old, dtype=float))
     t = tangents(np.asarray(pos, dtype=float))
-    a1 = np.empty_like(t)
-    a2 = np.empty_like(t)
-    for c in range(len(t)):
-        u = parallel_transport(a1_old[c], t_old[c], t[c])
-        u = u - np.dot(u, t[c]) * t[c]
-        u = u / np.linalg.norm(u)
-        a1[c] = u
-        a2[c] = _cross3(t[c], u)
-    return a1, a2
+    a1 = _parallel_transport_batch(a1_old, t_old, t)
+    a1 -= _dot_batch(a1, t) * t
+    a1 /= np.linalg.norm(a1, axis=1, keepdims=True)
+    return a1, np.cross(t, a1)
+
+
+def _dot_batch(a, b):
+    return np.sum(a * b, axis=1, keepdims=True)
+
+
+def _parallel_transport_batch(u, t_from, t_to):
+    b = np.cross(t_from, t_to)
+    nb = np.linalg.norm(b, axis=1, keepdims=True)
+    b /= np.maximum(nb, _EPS)
+    b -= _dot_batch(b, t_from) * t_from
+    b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), _EPS)
+    b -= _dot_batch(b, t_to) * t_to
+    b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), _EPS)
+    n_from, n_to = np.cross(t_from, b), np.cross(t_to, b)
+    transported = _dot_batch(u, t_from) * t_to + _dot_batch(u, n_from) * n_to + _dot_batch(u, b) * b
+    return np.where(nb < _EPS, u, transported)
 
 
 def reference_twist(a1, t, guess):
@@ -203,10 +215,14 @@ def reference_twist(a1, t, guess):
     ``guess[c]``.  Returns a new array: ``guess`` is left untouched.
     """
     ref = np.array(guess, dtype=float, copy=True)
-    for c in range(1, len(t)):
-        ut = parallel_transport(a1[c - 1], t[c - 1], t[c])
-        ut = rotate_axis_angle(ut, t[c], ref[c])
-        ref[c] = ref[c] + signed_angle(ut, a1[c], t[c])
+    axis = t[1:]
+    ut = _parallel_transport_batch(a1[:-1], t[:-1], axis)
+    angle = ref[1:-1, None]
+    c, s = np.cos(angle), np.sin(angle)
+    ut = c * ut + s * np.cross(axis, ut) + _dot_batch(axis, ut) * (1.0 - c) * axis
+    cross = np.cross(ut, a1[1:])
+    correction = np.arctan2(np.linalg.norm(cross, axis=1), _dot_batch(ut, a1[1:])[:, 0])
+    ref[1:-1] += np.where(_dot_batch(axis, cross)[:, 0] < 0.0, -correction, correction)
     return ref
 
 

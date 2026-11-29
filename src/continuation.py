@@ -324,6 +324,9 @@ def quasistatic_step(env, control, use_inertia=False):
     u_prev = getattr(env, "u_prev", None)
     if cont and u_prev is not None and max_sub >= 2:
         n = 2
+        early = snap and bool(cfg.get("early_snap", False))
+        failures = []
+        tried_early = False
         while n <= max_sub:
             finest = 2 * n > max_sub
             restore()
@@ -337,6 +340,31 @@ def quasistatic_step(env, control, use_inertia=False):
                                "snap": bool(r["snaps"]), "snaps": r["snaps"], "reason": "",
                                "factor": r["factor"]})
             out["reason"] = f"substeps {n}: {r['reason']} at substep {r['fail_at']}"
+            if early and not finest and not tried_early:
+                location = r["fail_at"] / n
+                failures.append((location, r["reason"]))
+                # Three refinements failed for the same reason within one
+                # current subinterval, measured in fractions of this pose step.
+                if len(failures) >= 3 and all(
+                    reason == r["reason"] and abs(at - location) <= 1.0 / n
+                    for at, reason in failures[-3:]
+                ):
+                    tried_early = True
+                    # Keep the production descent mesh and its warm starts.
+                    # Start that pass now, before trying intermediate meshes.
+                    fine_n = n
+                    while 2 * fine_n <= max_sub:
+                        fine_n *= 2
+                    if fine_n > 2 * n:
+                        restore()
+                        trial = _follow_path(env, np.asarray(u_prev, dtype=float), control, fine_n, check, True)
+                        iterations += trial["iterations"]
+                        if trial["ok"]:
+                            return finish({"q": trial["q"], "flag": 1, "J": trial["J"],
+                                           "newton": trial["newton"], "substeps": fine_n,
+                                           "newton_iterations": iterations, "stable": True if check else None,
+                                           "snap": bool(trial["snaps"]), "snaps": trial["snaps"], "reason": "",
+                                           "factor": trial["factor"]})
             n *= 2
     elif snap:
         restore()

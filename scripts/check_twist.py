@@ -28,7 +28,7 @@ The environment and its boundary (SimulatorEnv_3D, continuation and snap off):
   2c. pose_to_boundary's 14 x 12 Jacobian vs finite differences, both ends
   2d. rigid-motion invariance of the energy, and a closed loop of one end
   2e. elevation limits: one warning per end past ph_warn_deg, error within ph_eps;
-      task_shape_pegs_3d's near-vertical left gripper runs and warns once
+      task_shape_pegs_3d's configured left gripper runs and follows the warning threshold
   2f. total mass = rho A L
   2g. an old 5-value-pose config builds and steps
 
@@ -438,7 +438,8 @@ print(f"       task_shape_pegs_3d (nv={env.nv}, left ph = {u0[4]}): 25 steps con
       f" left edge tangent z = {t0[2]:.9f}; theta^0 = {env.q[env.n_pos]:+.6f};"
       f" E = {env.energy.energy(env.q):.4e} J; warnings {n_warn}")
 report("task_shape_pegs_3d left pose: all steps converge", 0.0 if ok else 1.0, 0.5)
-report("task_shape_pegs_3d left pose: warnings - 1", abs(n_warn - 1), 0.5)
+expected_warning = int(abs(np.degrees(u0[4])) > env.ph_warn_deg)
+report("task_shape_pegs_3d left pose: configured warning threshold", abs(n_warn - expected_warning), 0.5)
 
 # ------------------------------------------------------------------ 2f
 print("\n2f. mass")

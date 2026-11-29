@@ -74,6 +74,7 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from scipy.optimize import brentq
 
 from config import load_config
 from env_factory import (
@@ -120,12 +121,63 @@ def opt_settings(cfg, optimizer):
 
 def make_env(cfg, pegs=True):
     """Environment at the settled initial equilibrium: ``(env, checkpoint)``."""
+    specs = (cfg.get("task") or {}).get("shape_targets") or {}
+    if any(spec.get("sagged_start") for spec in specs.values()):
+        return sagged_initial_env(cfg, pegs)
     if not pegs:
         cfg = load_config_copy(cfg)
         cfg["peg"]["enabled"] = False
     env = build_env(cfg)
     reset_env(env, cfg)
     settle_initial(env, cfg)
+    return env, env.get_state()
+
+
+def sagged_initial_env(cfg, pegs):
+    """Settle a downward-bowed seed, preserving the straight rod's rest geometry."""
+    free_cfg = load_config_copy(cfg)
+    free_cfg["peg"]["enabled"] = False
+    env = build_env(free_cfg)
+    reset_env(env, free_cfg)
+    u = initial_control(cfg)
+    rest_lengths = env.energy.refLen.copy()
+    rest_curvature = env.energy.kappaBar.copy()
+    if not np.allclose(rest_lengths, env.deltaL) or not np.allclose(rest_curvature, 0):
+        raise RuntimeError("the shape experiment requires a straight stress-free rod")
+    origin = u[:3]
+    chord = u[6:9] - origin
+    normal = np.array([-chord[2], 0.0, chord[0]]) / np.hypot(chord[0], chord[2])
+    t = np.linspace(0.0, 1.0, 401)
+
+    def seed(depth):
+        X = origin + t[:, None] * chord - depth * np.sin(np.pi * t)[:, None]**2 * normal
+        lengths = np.linalg.norm(np.diff(X, axis=0), axis=1)
+        return X, np.r_[0.0, np.cumsum(lengths)]
+
+    depth = (brentq(lambda h: seed(h)[1][-1] - env.rod_length, 0.0, 0.3)
+             if np.linalg.norm(chord) < env.rod_length else 0.0)
+    X, s = seed(depth)
+    q = env.q.copy()
+    q[:env.n_pos] = np.column_stack([
+        np.interp(np.linspace(0, s[-1], env.nv), s, x) for x in X.T
+    ]).ravel()
+    env.q = env._apply_boundary(q, env._control_node_from_pose(u))
+    env.energy.commit(env.q, directors=env._yaw_directors(u))
+    env.q = env._apply_boundary(env.q, env._control_node_from_pose(u))
+    env.q[env.n_pos:] = np.linspace(env.q[env.n_pos], env.q[-1], env.n_twist)
+    env.u_prev = u.copy()
+    settle_initial(env, free_cfg)
+    if pegs:
+        checkpoint = env.get_state()
+        env = build_env(cfg)
+        reset_env(env, cfg)
+        env.set_state(checkpoint)
+        if any(peg.report(env.q)["touching_edges"].any() for peg in T.pegs_of(env)):
+            raise RuntimeError("the sagged initial equilibrium is in contact with a peg")
+        settle_initial(env, cfg)
+    if (not np.array_equal(env.energy.refLen, rest_lengths)
+            or not np.array_equal(env.energy.kappaBar, rest_curvature)):
+        raise RuntimeError("settling changed the stress-free rod geometry")
     return env, env.get_state()
 
 
@@ -211,7 +263,7 @@ def cmd_targets(args):
         U = designed_commands(u0, spec, M)
         req = [int(i) for i in spec.get("touch", range(len(pegs)))]
         t0 = time.time()
-        ws_rep = workspace_report(U, len(u0) // 2, ws)
+        ws_rep = workspace_report(np.vstack((u0, U)), len(u0) // 2, ws)
         res = T.rollout(env, checkpoint, U, keep_J="last", record=True)
         if not res["ok"]:
             raise RuntimeError(f"target {name}: designed motion failed ({res['reason']})")
@@ -219,10 +271,21 @@ def cmd_targets(args):
         nodes = T.free_nodes(env)
         # the target: the regular curve fitted to the designed end shape (or that shape itself)
         reg = spec.get("regular")
-        fit = RT.fit_shape(reg, designed, nodes) if reg else None
+        if spec.get("frozen_target"):
+            path = _ROOT / spec["frozen_target"]
+            with path.open() as f:
+                frozen = json.load(f)
+            reg = frozen["regular"]
+            fit = {"target": np.asarray(frozen["shape"], dtype=float), "params": frozen["fit_params"],
+                   "e_fit": float(frozen["e_fit"]), "e_max": float(frozen["e_max"])}
+            if fit["target"].shape != designed.shape or not np.isfinite(fit["target"]).all():
+                raise ValueError(f"invalid frozen shape in {path}")
+        else:
+            fit = RT.fit_shape(reg, designed, nodes) if reg else None
         shape = fit["target"] if fit else designed
         e_fit = fit["e_fit"] if fit else 0.0
-        strain = RT.strain_history([env.positions(q) for q in res["q_list"]], env.R_outer)
+        designed_error = float(np.sqrt(np.mean(np.sum((designed[nodes] - shape[nodes])**2, axis=1))))
+        strain = RT.strain_history([env.positions(q) for q in [q0, *res["q_list"]]], env.R_outer)
         free = T.rollout(env_free, cp_free, U, keep_J="last")
         rms_free = (float(np.sqrt(np.mean(np.sum((env.positions(free["q_list"][-1])[nodes]
                                                    - shape[nodes]) ** 2, axis=1))))
@@ -255,9 +318,13 @@ def cmd_targets(args):
                         res["snaps"] == 0 or bool(spec.get("allow_snap", False))),
             "in_workspace": (ws_rep["violation"], 0.0, ws_rep["violation"] <= 1e-9),
             "e_fit": (e_fit, crit["e_fit_ratio"] * solve, e_fit <= crit["e_fit_ratio"] * solve),
-            "designed_error_below_solve": (e_fit, solve, e_fit < solve),
+            "designed_error_below_solve": (designed_error, solve, designed_error < solve),
             "max_bend_strain": (strain["max"], crit["max_bend_strain"], strain["max"] <= crit["max_bend_strain"]),
         }
+        if spec.get("frozen_target"):
+            checks["no_peg_target_rms"] = (rms_free, 0.005, rms_free is not None and rms_free >= 0.005)
+            checks["required_pegs_bear_force"] = ([res["final_force"][i] for i in req], "> 0 N",
+                                                  all(res["final_force"][i] > 0 for i in req))
         criteria = {k: bool(v[2]) for k, v in checks.items()}
         # How hard (not a criterion; the RSS paper kept a scene only if neither
         # came within two thresholds): the straight constant-rate move to the
@@ -285,7 +352,8 @@ def cmd_targets(args):
                     "rms_start_vs_target": float(np.sqrt(np.mean(np.sum(
                         (env.positions(q0)[nodes] - shape[nodes]) ** 2, axis=1)))),
                     "regular": reg, "fit_params": fit["params"] if fit else None, "e_fit": e_fit,
-                    "e_fit_max": fit["e_max"] if fit else 0.0, "designed_error": e_fit,
+                    "e_fit_max": fit["e_max"] if fit else 0.0, "designed_error": designed_error,
+                    "frozen_target": spec.get("frozen_target"),
                     "max_bend_strain": strain["max"], "max_bend_strain_step": strain["step"],
                     "max_bend_strain_node": strain["at_node"], "workspace": ws_rep["text"],
                     "criteria_values": {k: {"value": v[0], "limit": v[1]} for k, v in checks.items()},
@@ -305,7 +373,7 @@ def cmd_targets(args):
               f"straight move to the end pose: {('%.1f mm' % (rms_straight * 1e3)) if rms_straight is not None else 'infeasible (' + rs['reason'] + ')'}, "
               f"self clearance {res['min_self_clearance'] * 1e3:.1f} mm"
               f"\n   regular target {reg}: e_fit {e_fit * 1e3:.3f} mm (limit {crit['e_fit_ratio'] * solve * 1e3:.2f}), "
-              f"designed motion vs the regular target {e_fit * 1e3:.3f} mm (solve {solve * 1e3:g} mm); max bending "
+              f"designed motion vs the regular target {designed_error * 1e3:.3f} mm (solve {solve * 1e3:g} mm); max bending "
               f"strain {strain['max'] * 100:.2f} % at step {strain['step']}, node {strain['at_node']}; "
               f"workspace: {ws_rep['text'] if ws_rep['violation'] > 1e-9 else 'inside'}"
               f"\n   criteria: {'all OK' if rec_json['criteria_ok'] else criteria_failures(checks)}",
@@ -478,12 +546,21 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
         c = 1.0
         for it in range(10):
             U = U_ref + c * P
-            res = T.rollout(env, checkpoint, U, keep_J="last")
             wsv = T.workspace_violation(U, k_end, ws)
+            if wsv > 1e-9:
+                tried.append({"attempt": attempt, "c": c, "ok": False, "reason": "outside workspace",
+                              "ws_violation": wsv})
+                c *= 0.7
+                continue
+            res = T.rollout(env, checkpoint, U, keep_J="last")
             row = {"attempt": attempt, "c": c, "ok": res["ok"], "reason": res["reason"],
-                   "snaps": res["snaps"], "ws_violation": wsv}
-            if (not res["ok"] or wsv > 1e-9 or (res["snaps"] and not trec.get("allow_snap"))
-                    or res["min_self_clearance"] < 0):
+                   "snaps": res["snaps"], "ws_violation": wsv,
+                   "min_self_clearance": res["min_self_clearance"],
+                   "max_penetration": res["max_penetration"], "end_contact": res["end_contact"]}
+            if (not res["ok"] or (res["snaps"] and not trec.get("allow_snap"))
+                    or res["min_self_clearance"] < 0
+                    or (trec.get("frozen_target") and (res["end_contact"]
+                        or res["max_penetration"] >= float(cfg.train.max_penetration)))):
                 tried.append(row)
                 c *= 0.7                       # too far: shrink and retry
                 continue
@@ -494,9 +571,23 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
             row.update(rms=rms, same_side=same, touching=touch)
             tried.append(row)
             if lo <= rms <= hi and same and (touch or not need_contact):
+                if trec.get("frozen_target"):
+                    # Compare equilibria at the same boundary pose. Following
+                    # the correction without a snap also checks branch identity.
+                    nominal = np.load(d.parent / "targets" / f"{target}.npz")["designed_shape"]
+                    command = np.linspace(U[-1], U_ref[-1], 21)[1:]
+                    recenter = T.rollout(env, env.get_state(), command, keep_J="none")
+                    branch_error = (float(np.linalg.norm(env.positions() - nominal, axis=1).max())
+                                    if recenter["ok"] else None)
+                    row.update(branch_max_node_error=branch_error, branch_snaps=recenter["snap_steps"],
+                               branch_reason=recenter["reason"])
+                    if branch_error is None or branch_error > 0.0001 or recenter["snaps"]:
+                        break
                 rec = {"target": target, "seed": seed, "attempt": attempt, "scale": c, "rms": rms,
                        "rms_band": [lo, hi], **pert, "final_touching": res.get("final_touching"),
-                       "onset": res["onset"], "max_penetration": res["max_penetration"], "tried": tried}
+                       "onset": res["onset"], "max_penetration": res["max_penetration"],
+                       "snap_steps": res["snap_steps"], "min_self_clearance": res["min_self_clearance"],
+                       "workspace_violation": wsv, "same_side": same, "tried": tried}
                 d.mkdir(parents=True, exist_ok=True)
                 np.savez_compressed(f.with_suffix(".npz"), U_init=U)
                 json.dump(rec, open(f, "w"), indent=1, default=_json_default)
@@ -504,18 +595,24 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
             if not same or (lo <= rms <= hi and need_contact and not touch):
                 break                          # wrong side / off the pegs: a new direction
             c *= aim / max(rms, 1e-6)
+    if trec.get("frozen_target"):
+        logs = d.parent / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        with (logs / f"{target}_s{seed}_init_attempts.json").open("w") as stream:
+            json.dump(tried, stream, indent=1, default=_json_default)
     raise SystemExit(f"no admissible initialization in the band {lo * 1e3:.0f}-{hi * 1e3:.0f} mm "
                      f"for {target}, seed {seed}: {tried[-3:]}")
 
 
-def initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, init, calib=None):
+def initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, init, calib=None, piecewise=False):
     if init == "designed":
         if calib is not None:
             U_init, rec = calib
             pert = {"calibration": {k: rec[k] for k in ("attempt", "scale", "rms", "rms_band")}}
         else:
             U_init, pert = initial_commands(cfg, U_ref, seed)
-        xi0, fit = param.from_rates(rates_of(U_init, u0, k_end, M))
+        fit_rates = param.from_piecewise_rates if piecewise and param.kind == "net" else param.from_rates
+        xi0, fit = fit_rates(rates_of(U_init, u0, k_end, M))
         return xi0, {"init": "designed", **pert, **fit}
     if init == "random":
         if param.kind == "rates":
@@ -557,7 +654,8 @@ def setup(args, cfg):
     else:
         param = T.make_parameterization(cfg.train.param, M, k, hidden=int(cfg.train.get("hidden", 64)),
                                         seed=seed)
-        xi0, init_info = initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, cfg.train.init, calib)
+        xi0, init_info = initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, cfg.train.init, calib,
+                                            piecewise=bool(target_rec.get("frozen_target")))
         label = cfg.train.param
     return dict(env=env, checkpoint=checkpoint, env_eval=env_eval, cp_eval=cp_eval,
                 target_shape=target_shape, U_ref=U_ref, target_rec=target_rec, u0=u0, k_end=k_end,
@@ -583,10 +681,11 @@ def admissible(ev, cfg):
     """The paper's admissibility of a motion (Sec. VII-A, Evaluation)."""
     r = ev["res"]
     checks = {"all_steps_stable": bool(r["ok"]),
-              "in_workspace": cfg.train.workspace != "reject" or r.get("ws_violation", 0.0) <= 1e-9,
               "no_self_contact": r.get("min_self_clearance", np.inf) >= 0.0,
               "penetration_le_max": r["max_penetration"] <= float(cfg.train.max_penetration),
               "no_cap_contact": not r["end_contact"]}
+    if cfg.train.workspace == "reject":
+        checks["in_workspace"] = r.get("ws_violation", 0.0) <= 1e-9
     return all(checks.values()), checks
 
 
@@ -920,6 +1019,12 @@ def cmd_greedy(args):
     arrays["frame_convention"] = np.array(FRAME_CONVENTION)
     np.savez_compressed(out / f"{name}.npz", **arrays)
     json.dump(summary, open(out / f"{name}.json", "w"), indent=1, default=_json_default)
+    with (out / f"{name}.jsonl").open("w") as stream:
+        for k, rms in enumerate(rms_steps):
+            row = {"type": "iter", "kind": "greedy", "step": k, "rms": float(rms),
+                   "trials": int(trials[k]), "snap": bool(res["snap"][k]),
+                   "substeps": int(res["substeps"][k])}
+            stream.write(json.dumps(row) + "\n")
     if fin["ok"]:
         plot_shape_result(out / f"{name}_shape", target_shape, rep["q_list"][-1], env,
                           f"{name}: rms {fin['rms'] * 1e3:.2f} mm", U[len(rep["q_list"]) - 1], q_init=cp["q"],
