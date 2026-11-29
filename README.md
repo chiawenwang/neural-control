@@ -48,6 +48,7 @@ configs/
   task_shape_weave_3d.yaml   S2  terminal shape, branch selection (snap-through)
   task_path_peg_3d.yaml      P1  midpoint path, one peg
   task_path_pegs2_3d.yaml    P2  midpoint path, two pegs (anticipation)
+  example_3d.yaml            small scene used by the checks
 src/
   energy.py                  rod energies (2010 DER) and frame state
   rodframes.py               parallel transport, reference twist, gripper frames
@@ -59,6 +60,7 @@ src/
   traj_opt.py                parameterizations, objectives, online gradient, L-BFGS / Adam
   greedy_control.py          one-step greedy baseline (S)
   path_tracking.py           reference tracker: greedy baseline (P), designed motions
+  regular_targets.py         regular targets (arc, S curve, line, arc path) fitted to designed results
   env_factory.py, config.py  config loading, env and peg construction
   utils.py, runlog.py        plotting, run logging
 scripts/
@@ -69,8 +71,9 @@ scripts/
   check_twist.py             rod model and boundary map vs MAE 263F and finite differences
   check_continuation.py      stepping, stability, snap-through
   check_adjoint.py           gradients vs finite differences; online vs reverse
+  fixtures/                  frozen scene configs the checks use
 paper_figures/               figure scripts for the paper
-runs/                        targets, initializations and run outputs
+runs/                        run outputs (only runs/n31/*/targets and inits are tracked)
 ```
 
 ## Usage
