@@ -1,0 +1,1084 @@
+diff --git a/configs/default.yaml b/configs/default.yaml
+index 818afbd..3199810 100644
+--- a/configs/default.yaml
++++ b/configs/default.yaml
+@@ -446,6 +446,7 @@ train:
+   max_failures: 20            # stop after this many failed rollouts
+   solve_rms: 5.0e-3           # [m] "solved" threshold of the evaluation
+   max_penetration: 5.0e-4     # [m] admissible penetration of the rod surface
++  penetration_limit: null  # [m] optional rollout rejection limit
+   workspace: reject           # reject | record
+   reject_snap: false          # true: a rollout with a snap flag is infeasible (trajectory objectives)
+   adam:
+@@ -462,7 +463,7 @@ output:
+   experiment_name: dlo_final_shape
+ 
+   # Per-run training log. Each run writes a self-contained directory under
+-  # experiments/<experiment_name>/runs/<timestamp>-<job>/ holding the resolved
++  # runs/<experiment_name>/runs/<timestamp>-<job>/ holding the resolved
+   # config, the environment/git metadata, one JSON record per epoch or
+   # segment (flushed as it goes, so a killed run keeps what it had), and a
+   # final summary that also records how the run ended. Read one back with
+diff --git a/paper_figures/fig08_accuracy.py b/paper_figures/fig08_accuracy.py
+index c719756..e8744ff 100644
+--- a/paper_figures/fig08_accuracy.py
++++ b/paper_figures/fig08_accuracy.py
+@@ -17,10 +17,10 @@ Data: the gradient checks of the code repository, seed 0, at the common
+ initialization of each scene (written by ``scripts/train_shape.py check`` and
+ ``scripts/train_path.py check``):
+ 
+-    S1 = ../runs/shape_p1/checks/check_P1_net_s0.json   (target P1, shape task)
+-    S2 = ../runs/shape_w1/checks/check_W1_net_s0.json   (target W1, shape task)
+-    P1 = ../runs/path_p1/checks/check_P1_net_s0.json    (path task)
+-    P2 = ../runs/path_p2/checks/check_P2_net_s0.json    (path task; added
++    S1 = ../runs/exp0_original_2008/shape_p1/checks/check_P1_net_s0.json   (target P1, shape task)
++    S2 = ../runs/exp0_original_2008/shape_w1/checks/check_W1_net_s0.json   (target W1, shape task)
++    P1 = ../runs/exp0_original_2008/path_p1/checks/check_P1_net_s0.json    (path task)
++    P2 = ../runs/exp0_original_2008/path_p2/checks/check_P2_net_s0.json    (path task; added
+          automatically as soon as the file exists)
+ 
+ Scenes whose check file is missing are skipped, so the figure grows from
+@@ -64,10 +64,10 @@ import tro_style as ts                                     # noqa: E402
+ # ------------------------------------------------------------------ inputs
+ #: (paper name, check file relative to the repository root)
+ SCENES = [
+-    ("S1", "runs/shape_p1/checks/check_P1_net_s0.json"),
+-    ("S2", "runs/shape_w1/checks/check_W1_net_s0.json"),
+-    ("P1", "runs/path_p1/checks/check_P1_net_s0.json"),
+-    ("P2", "runs/path_p2/checks/check_P2_net_s0.json"),
++    ("S1", "runs/exp0_original_2008/shape_p1/checks/check_P1_net_s0.json"),
++    ("S2", "runs/exp0_original_2008/shape_w1/checks/check_W1_net_s0.json"),
++    ("P1", "runs/exp0_original_2008/path_p1/checks/check_P1_net_s0.json"),
++    ("P2", "runs/exp0_original_2008/path_p2/checks/check_P2_net_s0.json"),
+ ]
+ 
+ # ------------------------------------------------------------------ look
+diff --git a/paper_figures/fig09_sim_results.py b/paper_figures/fig09_sim_results.py
+index 4b4ea7c..3f7af75 100644
+--- a/paper_figures/fig09_sim_results.py
++++ b/paper_figures/fig09_sim_results.py
+@@ -61,10 +61,10 @@ import tro_style as ts                                     # noqa: E402
+ # ------------------------------------------------------------------ inputs
+ #: one panel per scene; skipped if its runs are missing
+ SCENES = [
+-    dict(name="S1", task="shape", run="runs/shape_p1", tag="P1"),
+-    dict(name="S2", task="shape", run="runs/shape_w1", tag="W1"),
+-    dict(name="P1", task="path", run="runs/path_p1", tag="P1"),
+-    dict(name="P2", task="path", run="runs/path_p2", tag="P2"),
++    dict(name="S1", task="shape", run="runs/exp0_original_2008/shape_p1", tag="P1"),
++    dict(name="S2", task="shape", run="runs/exp0_original_2008/shape_w1", tag="W1"),
++    dict(name="P1", task="path", run="runs/exp0_original_2008/path_p1", tag="P1"),
++    dict(name="P2", task="path", run="runs/exp0_original_2008/path_p2", tag="P2"),
+ ]
+ SEEDS = range(5)
+ BUDGET = 500                  # rollouts
+diff --git a/path-p1-p2.patch b/path-p1-p2.patch
+index ef8baf2..6c7d826 100644
+--- a/path-p1-p2.patch
++++ b/path-p1-p2.patch
+@@ -93,7 +93,7 @@ index 0000000..05bbc20
+ +# and a rollout with a snap-through is rejected (the rod must stay on the
+ +# branch of the initial equilibrium). Run by scripts/train_path.py:
+ +#
+-+#   bash scripts/run_path_batch.sh P1 runs/path_p1 6
+++#   bash scripts/run_path_batch.sh P1 runs/exp0_original_2008/path_p1 6
+ +#
+ +# Scene: that of configs/task_tracking_peg_3d.yaml (the old pipeline,
+ +# scripts/train_tracking.py, left unchanged), with three changes that make it
+@@ -245,7 +245,7 @@ index 0000000..a8cb90a
+ +# the 3 DOF of the pose the mid-node path does not fix. The reference path is
+ +# its mid-node trajectory with both pegs (reachable by construction).
+ +#
+-+#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/path_p2 6
+++#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/exp0_original_2008/path_p2 6
+ +# =============================================================================
+ +env:
+ +  dim: 3
+@@ -361,7 +361,7 @@ index 0000000..e90090a
+ +#
+ +# Usage:
+ +#   bash scripts/run_path_batch.sh TARGET OUT NPROC [SEEDS] [EXTRA]
+-+#   bash scripts/run_path_batch.sh P1 runs/path_p1 6                                 # the real batch
+++#   bash scripts/run_path_batch.sh P1 runs/exp0_original_2008/path_p1 6                                 # the real batch
+ +#   bash scripts/run_path_batch.sh P1 runs/path_smoke 2 "0" "--epochs 2 --no-gif"    # a smoke test
+ +#
+ +# EXTRA is appended to every train / greedy command. RESUME=1 skips every run whose
+@@ -458,7 +458,7 @@ index 0000000..49e1629
+ +
+ +Usage
+ +-----
+-+    bash scripts/run_path_batch.sh P1 runs/path_p1 6                 # the whole batch
+++    bash scripts/run_path_batch.sh P1 runs/exp0_original_2008/path_p1 6                 # the whole batch
+ +    bash scripts/run_path_batch.sh P1 runs/smoke 2 "0" "--epochs 2"  # smoke test
+ +
+ +    C=configs/task_path_peg_3d.yaml
+diff --git a/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_pegs_3d.yaml b/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_pegs_3d.yaml
+index 8c071c2..924690e 100644
+--- a/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_pegs_3d.yaml
++++ b/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_pegs_3d.yaml
+@@ -41,7 +41,7 @@ task:
+     S1:
+       description: Straight compression on the target side; exempt from first 30 contact-free
+         steps
+-      frozen_target: /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/config/task_shape_pegs_3d_frozen.json
++      frozen_target: /home/sciarm20/neural-control/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_pegs_3d_frozen.json
+       allow_snap: false
+       record_penetration: true
+       contact_fraction: 0.5
+@@ -56,7 +56,7 @@ task:
+       - -0.2963119520021101
+       - 0.24202362500168262
+       - 0.27841367896138647
+-      initial_approach: /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/config/S1_initial_approach.npz
++      initial_approach: /home/sciarm20/neural-control/runs/exp1_S_20261129-1321_global_planner_baseline/config/S1_initial_approach.npz
+       early_contact_exempt: true
+   target_criteria:
+     start_clearance: 0.005
+diff --git a/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_weave_3d.yaml b/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_weave_3d.yaml
+index d8b1c51..7716ef9 100644
+--- a/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_weave_3d.yaml
++++ b/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_weave_3d.yaml
+@@ -40,7 +40,7 @@ task:
+   shape_targets:
+     S2:
+       description: Thread between both pegs from below
+-      frozen_target: /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/config/task_shape_weave_3d_frozen.json
++      frozen_target: /home/sciarm20/neural-control/runs/exp1_S_20261129-1321_global_planner_baseline/config/task_shape_weave_3d_frozen.json
+       allow_snap: true
+       record_penetration: true
+       contact_fraction: 0.5
+diff --git a/runs/exp1_S_20261129-1321_global_planner_baseline/summary.md b/runs/exp1_S_20261129-1321_global_planner_baseline/summary.md
+index 6f593d6..082b2ee 100644
+--- a/runs/exp1_S_20261129-1321_global_planner_baseline/summary.md
++++ b/runs/exp1_S_20261129-1321_global_planner_baseline/summary.md
+@@ -1,5 +1,9 @@
+ # Experiment 1 · S
+ 
++> 规则目标版本。
++
++> 归档标记：作为全局规划的对照。该批 S2 使用引导向空隙或从错误侧出发的初始化协议。
++
+ - Start 2026-11-29T13:21:49-08:00
+ - End 2026-11-29T13:59:36-08:00
+ - Commit 3cfb0cf
+diff --git a/scripts/exp1_batch.py b/scripts/exp1_batch.py
+index df5725f..f7a42c8 100644
+--- a/scripts/exp1_batch.py
++++ b/scripts/exp1_batch.py
+@@ -145,24 +145,82 @@ def supervisor_alive():
+ 
+ 
+ def show_status(jobs):
++    from collections import defaultdict
++    from statistics import mean, median
++
+     counts = dict(completed=0, running=0, failed=0, pending=0)
+     alive = supervisor_alive()
+-    failures = []
++    stamp = datetime.now().astimezone()
++    supervisor = read_json(CONTROL / "supervisor.json")
++    failures, active, durations = [], [], []
++    results = defaultdict(list)
++    def seconds(begin, end=None):
++        if not begin:
++            return 0
++        finish = datetime.fromisoformat(end) if end else stamp
++        return max(0, (finish - datetime.fromisoformat(begin)).total_seconds())
++    def time_label(value):
++        m, sec = divmod(int(value), 60)
++        h, minute = divmod(m, 60)
++        return f"{h:02d}:{minute:02d}:{sec:02d}"
+     for j in jobs:
+         prev = read_json(j.status)
+         if complete(j):
+             counts["completed"] += 1
++            if prev.get("start") and prev.get("end"):
++                durations.append(seconds(prev["start"], prev["end"]))
++            if j.method != "H1":
++                results[j.scene, j.method].append(read_json(j.result))
+         elif prev.get("state") == "running" and alive:
+             counts["running"] += 1
++            active.append((j, prev))
+         elif prev.get("state") in ("failed", "budget", "running"):
+             counts["failed"] += 1
+             failures.append(j)
+         else:
+             counts["pending"] += 1
+-    print("  ".join(f"{k}={v}" for k, v in counts.items()))
++    workers = max(1, int(supervisor.get("workers", 7)))
++    left = counts["pending"] + counts["running"]
++    eta = "—" if left and not durations else time_label(mean(durations)*left/workers if left else 0)
++    ends = [read_json(j.status).get("end") for j in jobs]
++    ended = max((x for x in ends if x), default=None) if not alive and not left else None
++    print("  ".join(f"{k}={v}" for k,v in counts.items()) +
++          f"  elapsed={time_label(seconds(supervisor.get('start'), ended))}  ETA≈{eta}")
++    if active:
++        print("Scene Method Seed Elapsed Rollouts Best RMS (mm) Infeasible")
++    for j, prev in active:
++        trials = []
++        path = j.result.with_suffix(".jsonl")
++        if path.is_file():
++            for line in path.read_text().splitlines():
++                try:
++                    entry = json.loads(line)
++                except ValueError:
++                    continue
++                if entry.get("type") == "eval":
++                    trials.append(entry)
++        loss = [v["rms"]*1000 for v in trials if v.get("ok") and v.get("rms") is not None]
++        if not trials and j.method == "greedy":
++            # Greedy writes its JSONL after evaluation.
++            progress = "— — —"
++        elif trials:
++            best = f"{min(loss):.3f}" if loss else "—"
++            progress = f"{trials[-1]['rollouts']} {best} {sum(not v['ok'] for v in trials)}"
++        else:
++            progress = "— — —"
++        print(f"{j.scene} {j.method} {j.seed} {time_label(seconds(prev.get('start')))} {progress}")
++    if results:
++        print("Completed  solved/done · median final RMS (mm)")
++    for method in sorted({m for _, m in results}):
++        cells = []
++        for scene in ("S1", "S2"):
++            rs = results.get((scene, method), [])
++            rms = [r["final_rms"]*1000 for r in rs if r.get("final_rms") is not None]
++            text = f"{median(rms):.3f}" if rms else "—"
++            cells.append(f"{scene} {sum(bool(r['solved']) for r in rs)}/{len(rs)} · {text}")
++        print(f"{method:15} " + "    ".join(cells))
+     for j in failures:
+-        print(f"{j.key}  {j.log}")
+-
++        print(f"FAILED {j.key}  {j.log}")
+ 
+ def summarize(jobs):
+     rows = []
+@@ -184,7 +242,7 @@ def summarize(jobs):
+             row["final_max_penetration"] = r.get("final_max_penetration")
+             budget, costs = recorded_errors(j.result, r)
+             for level in LEVELS_MM:
+-                hit = np.flatnonzero(costs <= floor + level / 1000)
++                hit = np.flatnonzero(costs <= level / 1000)
+                 row[f"hit_{level:g}mm"] = float(budget[hit[0]]) if len(hit) else None
+             if " <= stop_rms " in (r.get("stop") or ""):
+                 row["rollouts_to_tolerance"] = r["rollouts"]
+@@ -289,25 +347,27 @@ def run(jobs, workers):
+                     record(f"{j.key} start pid={proc.pid}")
+             if queue or active:
+                 time.sleep(0.5)
+-        rows = summarize(jobs)
++        rows = summarize(plan() if (BASE / "copied_s1.json").is_file() else jobs)
+         if stop_at is None and time.monotonic() < deadline:
+             (BASE / "figures").mkdir(exist_ok=True)
+             try:
+                 subprocess.run([sys.executable, str(ROOT / "scripts" / "render_exp1_gifs.py"),
+                                 "--base", str(BASE), "--out", str(BASE / "figures"),
+-                                "--gifs-in-scene", "--workers", str(workers)],
++                                "--gifs-in-scene", "--all-seeds", "--workers", str(workers)],
+                                env=env, check=True, timeout=max(1, deadline - time.monotonic()))
+             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                 record(f"rendering incomplete: {exc}")
+         convergence_figures(BASE, rows)
+         markdown(BASE, rows, batch_start, now())
++        from exp1_finish import export_run_details
++        export_run_details(BASE, rows)
+         record("summary written")
+ 
+ 
+-def reviewed_inputs(source):
++def reviewed_inputs(source, scenes=("S1", "S2")):
+     """Locate the complete set of reviewed targets and shared initializations."""
+     inputs = [(source / "config", BASE / "config")]
+-    for scene in ("S1", "S2"):
++    for scene in scenes:
+         for kind in ("targets", "inits"):
+             directory = source / scene / kind
+             names = [scene] if kind == "targets" else [f"{scene}_s{i}" for i in range(5)]
+@@ -316,26 +376,28 @@ def reviewed_inputs(source):
+                     if not (directory / (name + ext)).is_file():
+                         raise SystemExit(f"Missing reviewed input {directory / (name + ext)}")
+             inputs.append((directory, BASE / scene / kind))
+-    for name in ("pegs", "weave"):
++    for name in ("pegs" if scene == "S1" else "weave" for scene in scenes):
+         cfg = source / "config" / f"task_shape_{name}_3d.yaml"
+         if not cfg.is_file():
+             raise SystemExit(f"Missing reviewed config {cfg}")
+     target = []
+-    for scene in ("S1", "S2"):
++    for scene in scenes:
+         with np.load(source / scene / "targets" / f"{scene}.npz", allow_pickle=False) as archive:
+             target.append(archive["shape"])
+-    if not np.array_equal(*target):
++    if len(target) == 2 and not np.array_equal(*target):
+         raise SystemExit("S1 and S2 must have identical frozen target arrays")
+     return inputs
+ 
+ 
+-def prepare(source):
+-    inputs = reviewed_inputs(source)
++def prepare(source, scenes=("S1", "S2")):
++    inputs = reviewed_inputs(source, scenes)
+     if BASE.exists():
+         raise SystemExit(f"Experiment directory already exists: {BASE}; use resume mode")
+     snapshots = {}
+     approach_files = []
+     for scene, task in (("S1", "pegs"), ("S2", "weave")):
++        if scene not in scenes:
++            continue
+         filename = f"task_shape_{task}_3d.yaml"
+         config = yaml.safe_load((source / "config" / filename).read_text())
+         spec = config["task"]["shape_targets"][scene]
+@@ -350,7 +412,7 @@ def prepare(source):
+         if "frozen_target" in spec:
+             original = Path(spec["frozen_target"])
+             frozen = source / "config" / original.name
+-            if original.is_absolute() or not frozen.is_file():
++            if not frozen.is_file():
+                 frozen = ROOT / original
+             if not frozen.is_file():
+                 raise SystemExit(f"Missing frozen target for {scene}: {frozen}")
+@@ -374,6 +436,74 @@ def prepare(source):
+         (BASE / name).mkdir(exist_ok=True)
+ 
+ 
++def check_reuse(source, previous):
++    """Verify the source is a new initialization for the archived scene."""
++    config = "task_shape_weave_3d.yaml"
++    def protocol(root):
++        value = yaml.safe_load((root / "config" / config).read_text())
++        spec = value["task"]["shape_targets"]["S2"]
++        spec.pop("frozen_target", None)
++        spec.pop("gripper_keepout", None)
++        return value
++    if protocol(source) != protocol(previous):
++        raise SystemExit("S2 configuration differs from the previous batch")
++    for scene in ("S1", "S2"):
++        root = previous if scene == "S1" else source
++        with np.load(root / scene / "targets" / f"{scene}.npz", allow_pickle=False) as target:
++            if scene == "S1":
++                common = target["shape"]
++            elif not np.array_equal(common, target["shape"]):
++                raise SystemExit("Copied S1 and new S2 must share the same frozen target")
++    with np.load(previous / "S2/targets/S2.npz", allow_pickle=False) as old, \
++         np.load(source / "S2/targets/S2.npz", allow_pickle=False) as new:
++        if not np.array_equal(old["U_ref"], new["U_ref"]):
++            raise SystemExit("S2 design commands differ from the previous batch")
++    for seed in range(5):
++        path = Path("S2/inits") / f"S2_s{seed}.npz"
++        with np.load(previous / path, allow_pickle=False) as old, \
++             np.load(source / path, allow_pickle=False) as new:
++            if np.array_equal(old["U_init"], new["U_init"]):
++                raise SystemExit(f"S2 seed {seed} still uses the previous initialization")
++    repro = read_json(previous / "S1/S1_net_state_lbfgs_s0.json").get("repro", {})
++    commit = repro.get("git", {}).get("commit")
++    if not commit:
++        raise SystemExit("Previous S1 has no recorded commit")
++    modified = set(subprocess.check_output(["git", "diff", "--name-only", commit, "--", "src/"],
++                                           cwd=ROOT, text=True).splitlines())
++    keepout = yaml.safe_load((source / "config" / config).read_text())["task"]["shape_targets"]["S2"].get("gripper_keepout")
++    keepout_files = {"src/contact.py", "src/traj_opt.py", "src/greedy_control.py"}
++    if modified and not (keepout is not None and modified <= keepout_files):
++        raise SystemExit("src/ differs from the previous batch")
++    if subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", "src/"],
++                               cwd=ROOT):
++        raise SystemExit("src/ contains untracked files")
++    return commit
++
++
++def copy_s1(previous, commit):
++    shutil.copytree(previous / "S1", BASE / "S1")
++    shutil.copytree(previous / "checks/S1", BASE / "checks/S1")
++    for path in (previous / "logs").glob("exp1_S1_*"):
++        if path.is_file():
++            shutil.copy2(path, CONTROL / path.name)
++    for path in (previous / "logs/jobs").glob("S1_*.json"):
++        target = CONTROL / "jobs" / path.name
++        target.parent.mkdir(exist_ok=True)
++        shutil.copy2(path, target)
++    for name in ("task_shape_pegs_3d.yaml", "task_shape_pegs_3d_frozen.json", "S1_initial_approach.npz"):
++        path = previous / "config" / name
++        if path.is_file():
++            shutil.copy2(path, BASE / "config" / name)
++    jobs = selected_jobs(("S1",))
++    if len(jobs) != 56 or not all(complete(j) and j.log.is_file() for j in jobs):
++        raise SystemExit("Copied S1 data or logs are incomplete")
++    write_json(BASE / "copied_s1.json", {"directory": previous.name, "commit": commit})
++
++
++def selected_jobs(scenes):
++    return [job for job in plan() if job.scene in scenes]
++
++
+ def main():
+     global BASE, CONTROL
+     parser = argparse.ArgumentParser(description=__doc__)
+@@ -381,19 +511,45 @@ def main():
+     parser.add_argument("--workers", type=int, default=7)
+     parser.add_argument("--directory", type=Path, required=True)
+     parser.add_argument("--source", type=Path)
++    parser.add_argument("--scenes", choices=("S1", "S2"), nargs="+")
++    parser.add_argument("--reuse-s1", type=Path)
+     args = parser.parse_args()
+     BASE = args.directory.resolve()
+     CONTROL = BASE / "logs"
++    selection = BASE / "scenes.json"
++    saved = read_json(selection).get("scenes")
++    if saved and args.scenes and set(saved) != set(args.scenes):
++        parser.error("scene selection differs from the prepared batch")
++    scenes = args.scenes or saved or ("S1", "S2")
+     if args.action == "prepare":
+         if args.source is None:
+             parser.error("prepare requires --source")
+-        prepare(args.source.resolve())
++        source = args.source.resolve()
++        previous = args.reuse_s1.resolve() if args.reuse_s1 else None
++        if previous and tuple(scenes) != ("S2",):
++            parser.error("--reuse-s1 requires --scenes S2")
++        reviewed_inputs(source, scenes)
++        commit = check_reuse(source, previous) if previous else None
++        prepare(source, scenes)
++        if previous:
++            copy_s1(previous, commit)
++        if args.scenes:
++            write_json(selection, {"scenes": scenes})
+         return
+     if not 1 <= args.workers <= 7:
+         parser.error("--workers must be between 1 and 7")
+-    jobs = plan()
++    jobs = selected_jobs(scenes)
++    smoke = read_json(BASE / "smoke.json")
++    if smoke:
++        jobs = [j for j in jobs if j.key == "S1_state_lbfgs_s0"]
++        if len(jobs) != 1:
++            parser.error("the smoke config must include S1")
++        from dataclasses import replace
++        jobs = [replace(jobs[0], command=jobs[0].command + ["--max-rollouts", "3"])]
+     if args.action == "run":
+-        reviewed_inputs(BASE)
++        reviewed_inputs(BASE, scenes)
++        if (BASE / "copied_s1.json").is_file() and not all(complete(j) for j in selected_jobs(("S1",))):
++            raise SystemExit("Copied S1 results are incomplete")
+         run(jobs, args.workers)
+     elif args.action == "status":
+         show_status(jobs)
+diff --git a/scripts/exp1_report.py b/scripts/exp1_report.py
+index f1d98ca..57a9acf 100644
+--- a/scripts/exp1_report.py
++++ b/scripts/exp1_report.py
+@@ -55,9 +55,22 @@ def markdown(base, rows, start, end):
+                                           'solve_rms', 'stop_rms', 'stop_margin', 'adam')}
+     lines = ['# Experiment 1 · S', '', f'- Start {start}', f'- End {end}',
+              '- Commit ' + repro.get('git', {}).get('commit', 'unknown'),
+-             f'- Settings {json.dumps(settings)}', '',
++             f'- Settings {json.dumps(settings)}',
++             f'- Maximum rollouts per run: {train.get("max_rollouts", "—")}', '',
+              '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions |',
+              '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
++    copied = base / "copied_s1.json"
++    spec = repro.get("config_resolved", {}).get("task", {}).get("shape_targets", {})
++    margin = next((item["gripper_keepout"] for item in spec.values() if "gripper_keepout" in item), None)
++    if margin is not None:
++        lines[7:7] = [f'- Active clamp edge keepout: peg radius + rod radius + {margin*1000:g} mm.',
++                      ('- Penetration is recorded only. Tunneling rejection remains active.'
++                       if train.get("penetration_limit") is None else
++                       f'- Penetration above {1000*train["penetration_limit"]:g} mm is rejected in training and evaluation. Tunneling rejection remains active.')]
++    if copied.is_file():
++        origin = json.loads(copied.read_text())
++        lines[7:7] = [f'- S1 copied from {origin["directory"]}, commit {origin["commit"]}.',
++                      '- S2 executed in this batch.']
+     def mid(values):
+         return f'{median(values):.4g}' if values else '—'
+     for (scene, method), rs in sorted(groups.items()):
+@@ -74,18 +87,19 @@ def markdown(base, rows, start, end):
+         lines += ['', f'Common e_fit = {1000*floor:.6f} mm.']
+         if margin is not None and train.get("stop_rms") is None:
+             lines.append(f'Stopping tolerance = {1000*(floor+margin):.6f} mm.')
+-    lines += ['', 'S1 is exempt from the first 30 contact-free steps. S2 retains this design criterion.',
+-              '', '## First recorded hit above the fit reference', '',
+-              '| Scene | Method | Median RMS − e_fit (mm) | ' + ' | '.join(f'+{x:g} mm' for x in LEVELS_MM) + ' |',
+-              '|---|---|---:|' + '---:|' * len(LEVELS_MM)]
+-    for (scene, method), rs in sorted(groups.items()):
+-        ex = [1000*r["excess_rms"] for r in rs if r.get("excess_rms") is not None]
+-        values = [scene, method, mid(ex)]
+-        for level in LEVELS_MM:
+-            key = f"hit_{level:g}mm"
+-            hits = [r[key] for r in rs if r.get(key) is not None]
+-            values.append(f"{len(hits)}/{len(rs)} · {mid(hits)}")
+-        lines.append('| ' + ' | '.join(values) + ' |')
++    for scene in ("S1", "S2"):
++        lines += ["", f"## {scene} absolute RMS hits and median first-hit rollout", "",
++                  "| Method | " + " | ".join(f"{level:g} mm" for level in LEVELS_MM) + " |",
++                  "|---|" + "---:|" * len(LEVELS_MM)]
++        for (label, method), rs in sorted(groups.items()):
++            if label != scene:
++                continue
++            values = [method]
++            for level in LEVELS_MM:
++                key = f"hit_{level:g}mm"
++                hits = [r[key] for r in rs if r.get(key) is not None]
++                values.append(f"{len(hits)}/{len(rs)} · {mid(hits)}")
++            lines.append("| " + " | ".join(values) + " |")
+     lines += ['', '## Individual runs', '',
+               '| Scene | Method | Seed | Status | RMS (mm) | RMS − e_fit (mm) | Solved | Rollouts | Snaps | Infeasible | W violation | Peak penetration (mm) | Gap step | Target-side branch |',
+               '|---|---|---:|---|---:|---|---:|---:|---:|---:|---:|---|']
+@@ -101,7 +115,7 @@ def markdown(base, rows, start, end):
+     (base / 'summary.md').write_text('\n'.join(lines) + '\n')
+ 
+ 
+-LEVELS_MM = (5, 1, .3, .1, .05, .01)
++LEVELS_MM = (5, 1, .3, .1, .05)
+ 
+ 
+ def recorded_errors(result, record):
+@@ -127,7 +141,7 @@ def convergence_figures(base, rows):
+     directory = base / "figures"
+     directory.mkdir(exist_ok=True)
+     steps = np.arange(1, 301)
+-    for excess in (False, True):
++    for excess in (False,):
+         fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), sharex=True, sharey=True,
+                                  layout="constrained")
+         for scene, ax in zip(("S1", "S2"), axes):
+diff --git a/scripts/exp1_status.sh b/scripts/exp1_status.sh
+index 6cc0860..b2079be 100644
+--- a/scripts/exp1_status.sh
++++ b/scripts/exp1_status.sh
+@@ -2,7 +2,7 @@
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+ if [[ $# -ne 1 ]]; then
+-    printf 'Usage: bash scripts/exp1_status.sh runs/exp1_S_YYYYMMDD-HHMM\n' >&2
++    printf 'Usage: watch -n 10 bash scripts/exp1_status.sh runs/exp1_S_YYYYMMDD-HHMM\n' >&2
+     exit 2
+ fi
+ exec "${PYTHON:-python}" scripts/exp1_batch.py status --directory "$1"
+diff --git a/scripts/fixtures/task_path_peg_3d.yaml b/scripts/fixtures/task_path_peg_3d.yaml
+index 8cf6a3d..e98a93e 100644
+--- a/scripts/fixtures/task_path_peg_3d.yaml
++++ b/scripts/fixtures/task_path_peg_3d.yaml
+@@ -8,7 +8,7 @@
+ # and a rollout with a snap-through is rejected (the rod must stay on the
+ # branch of the initial equilibrium). Run by scripts/train_path.py:
+ #
+-#   bash scripts/run_path_batch.sh P1 runs/path_p1 6
++#   bash scripts/run_path_batch.sh P1 runs/exp0_original_2008/path_p1 6
+ #
+ # Scene: that of the old tracking task (its config and training script
+ # were removed; see the git tag before-cleanup-pipe-torch), with three changes that make it
+diff --git a/scripts/render_exp1_gifs.py b/scripts/render_exp1_gifs.py
+index 1f76fa2..12ce564 100644
+--- a/scripts/render_exp1_gifs.py
++++ b/scripts/render_exp1_gifs.py
+@@ -102,16 +102,21 @@ def compare(base, out, seed):
+ 
+ def main():
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("--base", type=Path, default=Path("runs/n31"))
+-    parser.add_argument("--out", type=Path, default=Path("runs/n31/exp1_gifs"))
++    parser.add_argument("--base", type=Path, required=True)
++    parser.add_argument("--out", type=Path, help="figure output directory (default: BASE/figures)")
+     parser.add_argument("--workers", type=int, default=7)
+     parser.add_argument("--dpi", type=int, default=60)
+     parser.add_argument("--frames", type=int, default=51)
+     parser.add_argument("--seed", type=int, choices=range(5), default=0)
+     parser.add_argument("--gifs-in-scene", action="store_true")
++    parser.add_argument("--all-seeds", action="store_true")
+     args = parser.parse_args()
++    args.out = args.out or args.base / "figures"
+     args.out.mkdir(parents=True, exist_ok=True)
+-    compare(args.base, args.out, args.seed)
++    seeds = range(5) if args.all_seeds else (args.seed,)
++    for seed in seeds:
++        if not args.all_seeds or any(args.base.glob(f"S[12]/*_s{seed}.json")):
++            compare(args.base, args.out, seed)
+     jobs = [(p, p.parent if args.gifs_in_scene else args.out, args.dpi, args.frames) for label in ("S1", "S2")
+             for p in sorted((args.base / label).glob(f"{label}_*_s[0-4].json"))
+             if p.with_suffix(".npz").is_file()]
+diff --git a/scripts/run_exp1.sh b/scripts/run_exp1.sh
+index 4b05c0b..bf9bb5f 100644
+--- a/scripts/run_exp1.sh
++++ b/scripts/run_exp1.sh
+@@ -3,16 +3,45 @@ set -euo pipefail
+ cd "$(dirname "$0")/.."
+ python_bin=${PYTHON:-python}
+ workers=${EXP1_WORKERS:-7}
+-prepared=${EXP1_PREPARED:-runs/exp1_S_prepared}
++prepared=${EXP1_PREPARED:-runs/exp1_S_exact_prepared}
++rollout_budget=250
++check_rollout_budget() {
++    "$python_bin" - "$prepared" "$rollout_budget" <<'PYTHON'
++import sys
++from pathlib import Path
++
++import yaml
++
++base, budget = Path(sys.argv[1]), int(sys.argv[2])
++for task in ("pegs", "weave"):
++    path = base / "config" / f"task_shape_{task}_3d.yaml"
++    actual = yaml.safe_load(path.read_text())["train"]["max_rollouts"]
++    if actual != budget:
++        raise SystemExit(f"{path}: max_rollouts is {actual}; expected {budget}")
++print(f"Rollout budget: {budget} per run")
++PYTHON
++}
++scenes=()
++if [[ ${1:-} == --scenes ]]; then
++    if [[ ${2:-} != S1 && ${2:-} != S2 ]]; then
++        printf 'Expected S1 or S2 after --scenes.\n' >&2
++        exit 2
++    fi
++    scenes=(--scenes "$2")
++    shift 2
++fi
+ if [[ ${1:-} == --plan ]]; then
+-    exec "$python_bin" scripts/exp1_batch.py plan --workers "$workers" --directory "${2:-$prepared}"
++    if [[ $# -eq 1 && -z ${EXP1_PREPARED:-} ]]; then
++        check_rollout_budget
++    fi
++    exec "$python_bin" scripts/exp1_batch.py plan --workers "$workers" --directory "${2:-$prepared}" "${scenes[@]}"
+ fi
+ if [[ $# -eq 0 ]]; then
+     batch="runs/exp1_S_$(date +%Y%m%d-%H%M)"
+ elif [[ $# -eq 2 && $1 == --resume && -d $2/logs ]]; then
+     batch=$2
+ else
+-    printf 'Usage: bash scripts/run_exp1.sh [--plan [directory] | --resume directory]\n' >&2
++    printf 'Usage: bash scripts/run_exp1.sh [--scenes S1|S2] [--plan [directory] | --resume directory]\n' >&2
+     exit 2
+ fi
+ dirty=$(git status --porcelain)
+@@ -23,22 +52,24 @@ if [[ -n $dirty ]]; then
+     [[ $reply == y ]] || exit 1
+ fi
+ root=$PWD
+-if [[ $# -eq 0 ]]; then
+-    "$python_bin" scripts/exp1_batch.py prepare --source "$prepared" --directory "$batch"
++if ! command -v tmux >/dev/null 2>&1; then
++    printf 'tmux is required to start exp1.\n' >&2
++    exit 1
+ fi
+-control="$batch/logs"
+-if command -v tmux >/dev/null 2>&1; then
+-    if tmux has-session -t '=exp1' 2>/dev/null; then
+-        printf 'tmux session exp1 already exists.\n' >&2
+-        exit 1
++if tmux has-session -t '=exp1' 2>/dev/null; then
++    printf 'tmux session exp1 already exists.\n' >&2
++    exit 1
++fi
++if [[ $# -eq 0 ]]; then
++    if [[ -z ${EXP1_PREPARED:-} ]]; then
++        check_rollout_budget
+     fi
+-    printf -v command '%q ' "$python_bin" "$root/scripts/exp1_batch.py" run --workers "$workers" --directory "$batch"
+-    tmux new-session -d -s exp1 -c "$root" "$command"
+-    printf 'Progress: tmux attach -t exp1   Stop: tmux send-keys -t exp1 C-c\n'
+-else
+-    nohup setsid "$python_bin" "$root/scripts/exp1_batch.py" run --workers "$workers" --directory "$batch" \
+-        >> "$control/console.log" 2>&1 </dev/null &
+-    printf 'Progress: tail -f %s/master.log\n' "$control"
+-    printf 'Stop: send SIGINT to the PID in %s/supervisor.json\n' "$control"
++    "$python_bin" scripts/exp1_batch.py prepare --source "$prepared" --directory "$batch" "${scenes[@]}"
+ fi
+-printf 'Status: bash scripts/exp1_status.sh %q\n' "$batch"
++printf -v command '%q ' "$python_bin" "$root/scripts/exp1_batch.py" run --workers "$workers" --directory "$batch" "${scenes[@]}"
++tmux new-session -d -s exp1 -c "$root" "$command"
++printf 'Experiment: %s\n' "$batch"
++printf 'Progress: watch -n 10 bash scripts/exp1_status.sh %q\n' "$batch"
++printf 'Attach: tmux attach -t exp1\n'
++printf 'Stop: tmux send-keys -t exp1 C-c\n'
++printf 'Resume: bash scripts/run_exp1.sh --resume %q\n' "$batch"
+diff --git a/scripts/train_path.py b/scripts/train_path.py
+index 6e6e9f5..0eb34eb 100644
+--- a/scripts/train_path.py
++++ b/scripts/train_path.py
+@@ -628,7 +628,7 @@ def cmd_train(args):
+     env = S["env"]
+     stop, stop_note = stop_tolerance(tr, S["target_rec"])
+     name = f"{args.target}_{S['label']}_{gm}_{optimizer}{args.tag}_s{args.seed}"
+-    run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
++    run = RunLogger(cfg, env=env, root=_ROOT, tag=name, output_dir=args.out,
+                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
+     run_dir = Path(run.artifact_dir) if getattr(run, "artifact_dir", None) else Path(args.out)
+     ocfg = opt_settings(cfg, optimizer)
+diff --git a/scripts/train_point_to_point.py b/scripts/train_point_to_point.py
+index 6835e9e..596518b 100644
+--- a/scripts/train_point_to_point.py
++++ b/scripts/train_point_to_point.py
+@@ -694,7 +694,7 @@ def cmd_train(args):
+ 
+     # RunLogger owns the TensorBoard writer: every result goes through
+     # run.log(), so the JSON record and the scalars cannot drift apart.
+-    run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
++    run = RunLogger(cfg, env=env, root=_ROOT, tag=name, output_dir=args.out,
+                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
+     out = Path(args.out) if args.out else Path(run.artifact_dir)
+     out.mkdir(parents=True, exist_ok=True)
+diff --git a/scripts/train_shape.py b/scripts/train_shape.py
+index 92f7223..38d3f22 100644
+--- a/scripts/train_shape.py
++++ b/scripts/train_shape.py
+@@ -120,6 +120,25 @@ def opt_settings(cfg, optimizer):
+ 
+ 
+ def make_env(cfg, pegs=True):
++    env, checkpoint = _make_env(cfg, pegs)
++    if not pegs:
++        return env, checkpoint
++    specs = cfg.task.get("shape_targets") or {}
++    margin = next((spec["gripper_keepout"] for spec in specs.values()
++                   if spec.get("gripper_keepout") is not None), None)
++    limit = cfg.train.get("penetration_limit")
++    if margin is not None or limit is not None:
++        obstacles = T.pegs_of(env)
++        if limit is not None:
++            env.penetration_limit = float(limit)
++            env.penetration_pegs = obstacles
++        if margin is not None and obstacles:
++            env.gripper_keepout = (np.array([[p.cx, p.cz] for p in obstacles]),
++                                   np.array([p.radius + env.R_outer + float(margin) for p in obstacles]))
++    return env, checkpoint
++
++
++def _make_env(cfg, pegs=True):
+     """Environment at the settled initial equilibrium: ``(env, checkpoint)``."""
+     specs = (cfg.get("task") or {}).get("shape_targets") or {}
+     approach = next((spec["initial_approach"] for spec in specs.values()
+@@ -463,6 +482,9 @@ def cmd_targets(args):
+               f"\n   criteria: {'all OK' if rec_json['criteria_ok'] else criteria_failures(checks)}",
+               flush=True)
+     plot_targets(out, names, env)
++    from plot_shape_initialization import plot_initialization
++    for name in names:
++        plot_initialization(out.parent, name, cfg, env, checkpoint)
+     if failed:
+         print(f"criteria NOT met: {failed} (config {args.config}); see targets/<name>.json criteria_values")
+ 
+@@ -593,7 +615,8 @@ def peg_sides(env, X):
+     return out
+ 
+ 
+-def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_shape, nodes, u0):
++def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_shape, nodes, u0,
++                    *, plot=True):
+     """The common initialization of (target, seed), calibrated and cached.
+ 
+     Direction: ``initial_commands`` (seeded).  Amplitude: a factor ``c`` on the
+@@ -675,6 +698,9 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
+                 d.mkdir(parents=True, exist_ok=True)
+                 np.savez_compressed(f.with_suffix(".npz"), U_init=U)
+                 json.dump(rec, open(f, "w"), indent=1, default=_json_default)
++                if plot:
++                    from plot_shape_initialization import plot_initialization
++                    plot_initialization(out_dir, target, cfg, env, checkpoint)
+                 return U, rec
+             if not same or (lo <= rms <= hi and need_contact and not touch):
+                 break                          # wrong side / off the pegs: a new direction
+@@ -688,6 +714,23 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
+                      f"for {target}, seed {seed}: {tried[-3:]}")
+ 
+ 
++def cmd_inits(args):
++    """Generate or read the requested initializations and refresh their plots."""
++    from plot_shape_initialization import plot_initialization
++
++    cfg = experiment_config(args.config)
++    env, checkpoint = make_env(cfg)
++    u0 = initial_control(cfg)
++    nodes = T.free_nodes(env)
++    names = check_names(args.targets, built_targets(args.out))
++    for name in names:
++        target, design, _ = load_target(args.out, name, cfg, env)
++        for seed in args.seeds:
++            calibrated_init(cfg, args.out, name, seed, env, checkpoint, design,
++                            target, nodes, u0, plot=False)
++        plot_initialization(args.out, name, cfg, env, checkpoint)
++
++
+ def initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, init, calib=None, piecewise=False):
+     if init == "designed":
+         if calib is not None:
+@@ -768,8 +811,10 @@ def admissible(ev, cfg):
+               "no_self_contact": r.get("min_self_clearance", np.inf) >= 0.0,
+               "no_cap_contact": not r["end_contact"]}
+     specs = cfg.task.get("shape_targets") or {}
+-    if not any(spec.get("record_penetration") for spec in specs.values()):
+-        checks["penetration_le_max"] = r["max_penetration"] <= float(cfg.train.max_penetration)
++    limit = cfg.train.get("penetration_limit")
++    if limit is not None or not any(spec.get("record_penetration") for spec in specs.values()):
++        checks["penetration_le_max"] = r["max_penetration"] <= float(
++            cfg.train.max_penetration if limit is None else limit)
+     if cfg.train.workspace == "reject":
+         checks["in_workspace"] = r.get("ws_violation", 0.0) <= 1e-9
+     return all(checks.values()), checks
+@@ -800,7 +845,7 @@ def cmd_train(args):
+     stop, stop_note = stop_tolerance(tr, S["target_rec"])
+     variant = "_nopegs" if args.train_without_pegs else ""
+     name = f"{args.target}_{S['label']}_{gm}_{optimizer}{variant}{args.tag}_s{args.seed}"
+-    run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
++    run = RunLogger(cfg, env=env, root=_ROOT, tag=name, output_dir=args.out,
+                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
+     out = Path(args.out)
+     out.mkdir(parents=True, exist_ok=True)
+@@ -837,14 +882,14 @@ def cmd_train(args):
+     xi_best = S["xi0"] if ev_fn.best is None else ev_fn.best["xi"]
+     fin = evaluation(S, xi_final)
+     adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
+-    solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms))
++    solved = bool(fin["ok"] and adm and fin["rms"] < float(tr.solve_rms))
+     # the best admissible rollout of the optimization (in the training scene), replayed in the
+     # evaluation scene with everything recorded; the final one when they coincide
+     best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, xi_best)
+     evals = {}
+     for tag, ev in (("init", init_eval), ("final", fin), ("best", best)):
+         a_ok, a_ch = admissible(ev, cfg) if ev["ok"] else (False, {"all_steps_stable": False})
+-        sv = bool(ev["ok"] and a_ok and ev["rms"] <= float(tr.solve_rms))
++        sv = bool(ev["ok"] and a_ok and ev["rms"] < float(tr.solve_rms))
+         evals[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(tr.solve_rms),
+                                             float(tr.max_penetration), tr.workspace),
+                           diagnostics=rollout_diagnostics(ev["res"]))
+@@ -884,6 +929,8 @@ def cmd_train(args):
+         "evaluation": evals, "grad_impl": ev_fn.grad_impl,
+         **end_record(start, ev_fn),
+     }
++    if variant:
++        summary["training_final_rms"] = None if final_ev is None else float(final_ev["rms"])
+     arrays = {"target_shape": S["target_shape"], "U_ref": S["U_ref"],
+               "xi_init": S["xi0"], "xi_final": xi_final, "xi_best": xi_best,
+               "U_init": init_eval["U"], "U_final": fin["U"], "U_best": best["U"],
+@@ -1058,7 +1105,7 @@ def cmd_greedy(args):
+     else:
+         replay_dev = None
+     adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
+-    solved = bool(fin["ok"] and adm and fin["rms"] <= float(cfg.train.solve_rms))
++    solved = bool(fin["ok"] and adm and fin["rms"] < float(cfg.train.solve_rms))
+     rms_steps = np.asarray(res["rms_final"], float)
+     trials = np.asarray(res["trials"], float)
+     summary = {
+@@ -1624,7 +1671,7 @@ def cmd_verify(args):
+ # ---------------------------------------------------------------- main
+ 
+ def main():
+-    cmds = ("train", "targets", "check", "jobs", "sweep", "greedy", "report", "figure", "verify")
++    cmds = ("train", "targets", "inits", "check", "jobs", "sweep", "greedy", "report", "figure", "verify")
+     argv = sys.argv[1:]
+     cmd = argv.pop(0) if argv and argv[0] in cmds else "train"
+     ap = argparse.ArgumentParser(description=f"3D shape formation against pegs ({cmd})")
+@@ -1633,14 +1680,15 @@ def main():
+     if cmd == "targets":
+         ap.add_argument("--audit-interpolation", action="store_true",
+                         help="check inter-step rod/peg penetration for the designed motion")
+-    if cmd in ("targets", "jobs", "sweep"):
++    if cmd in ("targets", "inits", "jobs", "sweep"):
+         ap.add_argument("--targets", nargs="+", default=None)
+     if cmd == "sweep":
+         ap.add_argument("--param", choices=T.PARAMETERIZATIONS, default="net")
+         ap.add_argument("--grad-method", dest="grad_method", choices=GRAD_METHODS, default="proxy")
+         ap.add_argument("--pick", action="store_true", help="decide from the finished sweep runs")
+-    if cmd == "jobs":
++    if cmd in ("inits", "jobs"):
+         ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
++    if cmd == "jobs":
+         ap.add_argument("--optimizers", nargs="+", choices=("adam", "lbfgs"), default=["adam", "lbfgs"])
+         ap.add_argument("--grad-methods", nargs="+", choices=GRAD_METHODS, default=list(GRAD_METHODS))
+         ap.add_argument("--param", choices=T.PARAMETERIZATIONS, default="net")
+@@ -1694,7 +1742,7 @@ def main():
+         ap.add_argument("--workspace", choices=("auto", "fit", "clip", "off"), default="off")
+         ap.add_argument("--no-title", action="store_true")
+     args = ap.parse_args(argv)
+-    {"targets": cmd_targets, "check": cmd_check, "jobs": cmd_jobs, "sweep": cmd_sweep, "greedy": cmd_greedy,
++    {"targets": cmd_targets, "inits": cmd_inits, "check": cmd_check, "jobs": cmd_jobs, "sweep": cmd_sweep, "greedy": cmd_greedy,
+      "figure": cmd_figure, "verify": cmd_verify,
+      "report": lambda a: report(a.out, a.config), "train": cmd_train}[cmd](args)
+ 
+diff --git a/src/contact.py b/src/contact.py
+index 02c5f33..dd29ce9 100644
+--- a/src/contact.py
++++ b/src/contact.py
+@@ -383,6 +383,26 @@ class PegObstacle:
+         return [surf]
+ 
+ 
++def gripper_keepout(env, controls):
++    """Return the first control index whose active clamped edge enters keepout."""
++    rule = getattr(env, "gripper_keepout", None)
++    if rule is None:
++        return None
++    centers, limits = rule
++    u = np.asarray(controls, dtype=float)
++    if not u.size:
++        return None
++    th, ph = u[:, -3], u[:, -2]
++    axis = np.column_stack((np.cos(th) * np.cos(ph), np.sin(ph)))
++    edge = -env.deltaL * axis
++    offset = u[:, None, [-6, -4]] - centers[None, :, :]
++    denom = np.maximum(np.sum(edge * edge, axis=1), 1e-30)
++    t = np.clip(-np.sum(offset * edge[:, None, :], axis=-1) / denom[:, None], 0, 1)
++    distance_sq = np.sum((offset + t[..., None] * edge[:, None, :])**2, axis=-1)
++    hits = np.flatnonzero(np.any(distance_sq <= limits**2, axis=1))
++    return int(hits[0]) if hits.size else None
++
++
+ def any_crossed(obstacles, q_prev, q_new):
+     """Whether a step from ``q_prev`` to ``q_new`` passes the rod through any obstacle
+     that can tell (``crossed``; the pegs)."""
+diff --git a/src/greedy_control.py b/src/greedy_control.py
+index f20d515..e975917 100644
+--- a/src/greedy_control.py
++++ b/src/greedy_control.py
+@@ -127,6 +127,11 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
+     retreats = 0
+     rec = {k: [] for k in ("step", "lam", "u", "q", "objective", "rms_target", "rms_final",
+                            "twist", "snap", "substeps", "alpha", "cap", "trials")}
++    from contact import gripper_keepout
++
++    penetration_limit = getattr(env, "penetration_limit", None)
++    penetration_pegs = getattr(env, "penetration_pegs", ())
++
+     rejected = {"newton": 0, "unstable": 0, "singular": 0, "no_decrease": 0}
+     snap_trials = 0                                       # trials (kept or not) that snapped
+ 
+@@ -188,6 +193,9 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
+             env.set_state(state)
+             un = u.copy()
+             un[cols] += a * d * scale
++            if gripper_keepout(env, un[None, :]) is not None:
++                rejected["gripper_keepout"] = rejected.get("gripper_keepout", 0) + 1
++                continue
+             trials += 1
+             try:
+                 _, _, info = env.step(un)
+@@ -201,6 +209,11 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
+             if info["stable"] is False:
+                 rejected["unstable"] += 1
+                 continue
++            if penetration_limit is not None and any(
++                    peg.report(info["q"])["max_penetration"] > penetration_limit
++                    for peg in penetration_pegs):
++                rejected["penetration_over_limit"] = rejected.get("penetration_over_limit", 0) + 1
++                continue
+             obj, _ = objective(env.positions(), un, tgt)
+             if best is None or obj < best[0]:
+                 best = (obj, un, info, env.get_state(), a)
+diff --git a/src/runlog.py b/src/runlog.py
+index 3f56598..6f79550 100644
+--- a/src/runlog.py
++++ b/src/runlog.py
+@@ -5,7 +5,7 @@ Every run gets a self-contained directory, so runs are separate, comparable
+ entries rather than piling into one directory where a later run buries an
+ earlier one::
+ 
+-    experiments/<experiment_name>/runs/<timestamp>/
++    runs/<experiment_name>/runs/<timestamp>/
+         config.yaml             the fully resolved config, as actually used
+         meta.json               git commit, rod/env description
+         log.jsonl               one JSON record per epoch or segment
+@@ -86,7 +86,7 @@ def _fmt(v):
+ class RunLogger:
+     """Writes one run's directory.  Cheap enough to always leave on."""
+ 
+-    def __init__(self, cfg, env=None, root=None, tag=None, enabled=True):
++    def __init__(self, cfg, env=None, root=None, tag=None, enabled=True, output_dir=None):
+         self.enabled = bool(enabled)
+         self.t0 = time.time()
+         self.n_records = 0
+@@ -100,7 +100,8 @@ class RunLogger:
+         exp = (cfg.get("output") or {}).get("experiment_name", "run")
+         #: Where a run's own figures belong. With logging off there is no run
+         #: directory, so they fall back to the experiment directory.
+-        self.experiment_dir = os.path.join(str(root), "experiments", str(exp))
++        self.experiment_dir = (os.fspath(output_dir) if output_dir is not None
++                               else os.path.join(str(root), "runs", str(exp)))
+         self.artifact_dir = self.experiment_dir
+         if not self.enabled:
+             os.makedirs(self.experiment_dir, exist_ok=True)
+diff --git a/src/traj_opt.py b/src/traj_opt.py
+index 52b8856..393fecb 100644
+--- a/src/traj_opt.py
++++ b/src/traj_opt.py
+@@ -420,6 +420,17 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+                       "energy_elastic": np.full(M, np.nan), "energy_contact": np.full(M, np.nan),
+                       "energy_gravity": np.full(M, np.nan),
+                       "strain": np.full(M, np.nan), "self_clearance": np.full(M, np.nan)}
++    if getattr(env, "gripper_keepout", None) is not None:
++        from contact import gripper_keepout
++        commands_to_check = U.preview_commands() if isinstance(U, OnlineGradient) else U
++        hit = gripper_keepout(env, commands_to_check)
++        if hit is not None:
++            out.update(ok=False, reason="gripper_keepout", skipped=True,
++                       step_reason=f"active clamp edge at control step {hit + 1}")
++            return out
++    keepout_reporting = getattr(env, "gripper_keepout", None) is not None
++    penetration_limit = getattr(env, "penetration_limit", None)
++    penetration_pegs = getattr(env, "penetration_pegs", pegs)
+     for k in range(M):
+         u_k = U[k]
+         try:
+@@ -454,6 +465,15 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+         if hit:
+             out.update(ok=False, reason=f"tunneled through peg {hit} at step {k}")
+             break
++        reports = [peg.report(q) for peg in penetration_pegs] if penetration_limit is not None else None
++        if reports:
++            j, worst = max(enumerate(reports), key=lambda item: item[1]["max_penetration"])
++            depth = worst["max_penetration"]
++            if depth > penetration_limit:
++                out.update(ok=False, reason="penetration_over_limit",
++                           max_penetration=max(depth, out["max_penetration"]),
++                           step_reason=f"step {k + 1}, peg {j}, penetration {depth:.9g} m")
++                break
+         if info.get("snap"):
+             out["snaps"] += 1
+             out["snap_steps"].append(k)
+@@ -476,7 +496,16 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+         Phi = float(env.energy.total_twist(q))       # theta^{ne-1} - theta^0 + sum refTwist
+         out["max_abs_twist"] = max(out["max_abs_twist"], abs(Phi))
+         for j, peg in enumerate(pegs):
+-            rep = peg.report(q)
++            rep = reports[j] if reports is not None else peg.report(q)
++            if keepout_reporting:
++                for key, value in (("peak_force_state", "force"),
++                                   ("peak_penetration_state", "max_penetration")):
++                    previous = out.get(key)
++                    if rep[value] > (previous[value] if previous else 0.0):
++                        edge = int(np.argmin(rep["edge_clearance"]))
++                        out[key] = {"step": k + 1, "peg": j, "force": rep["force"],
++                                    "max_penetration": rep["max_penetration"],
++                                    "deepest_edge": edge, "edges_from_active_clamp": nseg - 1 - edge}
+             out["max_penetration"] = max(out["max_penetration"], rep["max_penetration"])
+             out["end_contact"] = out["end_contact"] or rep["end_contact"]
+             if out["onset"][j] is None and rep["touching_edges"].any():
+@@ -665,6 +694,15 @@ class OnlineGradient:
+     def __len__(self):
+         return self.M
+ 
++    def preview_commands(self):
++        """Make a geometry-only pass using the same arithmetic as streaming."""
++        commands = np.empty((self.M, len(self.u0)))
++        u = self.u0.copy()
++        for k in range(self.M):
++            u[self.k_end:] += self.dlam * self.param.rate_at(self.xi, k)
++            commands[k] = u
++        return commands
++
+     def __getitem__(self, k):
+         if k != self._next:
+             raise IndexError(f"OnlineGradient: command {k} asked for out of order (next is {self._next})")
+@@ -759,7 +797,8 @@ class Evaluator:
+                 "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
+                 "final_touching",
+                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
+-                "max_dalpha_ref", "max_drefTwist", "descents", "descent_failed", "step_reason")
++                "max_dalpha_ref", "max_drefTwist", "descents", "descent_failed", "step_reason",
++                "peak_force_state", "peak_penetration_state")
+ 
+     def __init__(self, env, checkpoint, param, u0, k_end, target_shape=None, nodes=None, *,
+                  grad_method="state", jac_reg=0.0, ws_bounds=None, workspace="reject",
+@@ -949,6 +988,8 @@ class Evaluator:
+         for k in ("max_dalpha_ref", "max_drefTwist", "descents", "descent_failed"):
+             lg[k].append(res.get(k, np.nan))
+         lg["step_reason"].append(res.get("step_reason", ""))
++        for name in ("peak_force_state", "peak_penetration_state"):
++            lg[name].append(res.get(name))
+         self.write_log({"type": "eval", "idx": ev["idx"], **{k: v[-1] for k, v in lg.items()}})
+ 
+ 

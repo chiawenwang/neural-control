@@ -1,0 +1,51 @@
+{
+  "started": "2026-11-24T23:01:53",
+  "git": {
+    "commit": "d26ad8e",
+    "dirty": true
+  },
+  "python": "3.14.7",
+  "platform": "Linux-5.15.0-139-generic-x86_64-with-glibc2.31",
+  "argv": [
+    "scripts/train_shape.py",
+    "train",
+    "--config",
+    "configs/task_shape_pegs_3d.yaml",
+    "--out",
+    "runs/shape_p1",
+    "--target",
+    "P1",
+    "--param",
+    "endpose",
+    "--window",
+    "20",
+    "--grad-method",
+    "state",
+    "--optimizer",
+    "lbfgs",
+    "--seed",
+    "1"
+  ],
+  "env": {
+    "class": "SimulatorEnv_3D",
+    "dim": 3,
+    "twist": true,
+    "nv": 31,
+    "n_dof": 95,
+    "n_free": 81,
+    "control_size": 12,
+    "rod_length": 1.0,
+    "deltaL": 0.03333333333333333,
+    "Nsteps": 100,
+    "EI": 0.12723450247038662,
+    "EA": 56548.66776461627,
+    "GJ": 0.09088178747884759,
+    "gravity": [
+      0.0,
+      0.0,
+      -9.81
+    ],
+    "newton_tol": 0.0001272345024703866,
+    "energy": "DERElasticEnergy3DTwist"
+  }
+}

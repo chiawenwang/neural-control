@@ -1,0 +1,28 @@
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: net (P = 4678), init designed (fit rms 2.16e-04)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 17.19 mm, pegs touched at the end [True, True], onset [8, 78]
+[S2_net_state_lbfgs_s4 it 001] rms=   2.514 mm  rollouts=5  snaps=1  pen=0.088 mm  t=   24.1s  alpha=0.00308 ls=4
+[S2_net_state_lbfgs_s4 it 002] rms=   2.445 mm  rollouts=7  snaps=1  pen=0.088 mm  t=   29.4s  alpha=2 ls=2
+[S2_net_state_lbfgs_s4 it 003] rms=   2.093 mm  rollouts=8  snaps=1  pen=0.086 mm  t=   31.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 004] rms=   1.873 mm  rollouts=9  snaps=1  pen=0.086 mm  t=   38.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 005] rms=   1.659 mm  rollouts=11  snaps=1  pen=0.089 mm  t=   42.9s  alpha=0.399 ls=2
+[S2_net_state_lbfgs_s4 it 006] rms=   1.587 mm  rollouts=12  snaps=1  pen=0.089 mm  t=   45.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 007] rms=   1.572 mm  rollouts=13  snaps=1  pen=0.089 mm  t=   47.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 008] rms=   1.572 mm  rollouts=14  snaps=1  pen=0.089 mm  t=   49.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 009] rms=   1.571 mm  rollouts=15  snaps=1  pen=0.089 mm  t=   51.9s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 010] rms=   1.571 mm  rollouts=16  snaps=1  pen=0.089 mm  t=   54.2s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 011] rms=   1.569 mm  rollouts=17  snaps=1  pen=0.089 mm  t=   56.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 012] rms=   1.565 mm  rollouts=18  snaps=1  pen=0.089 mm  t=   59.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 013] rms=   1.553 mm  rollouts=19  snaps=1  pen=0.088 mm  t=   61.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 014] rms=   1.523 mm  rollouts=20  snaps=1  pen=0.089 mm  t=   64.7s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 015] rms=   1.446 mm  rollouts=21  snaps=1  pen=0.089 mm  t=   68.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 016] rms=   1.259 mm  rollouts=22  snaps=1  pen=0.090 mm  t=   73.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 017] rms=   1.190 mm  rollouts=42  snaps=1  pen=0.090 mm  t=  221.6s  alpha=0.162 ls=20
+[S2_net_state_lbfgs_s4] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_net_state_lbfgs_s4_shape.{pdf,svg}  3.50 x 2.82 in (88.9 x 71.5 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_net_state_lbfgs_s4_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_net_state_lbfgs_s4_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[S2_net_state_lbfgs_s4] final rms 1.190 mm (best 1.190 mm), solved True, 17 updates, 82 rollouts, 0 failed, max penetration 0.090 mm, 334s -> /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2

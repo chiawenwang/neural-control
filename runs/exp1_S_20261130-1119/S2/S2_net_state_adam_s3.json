@@ -1,0 +1,1888 @@
+{
+ "task": "shape",
+ "status": "done",
+ "target_name": "S2",
+ "config": "/home/sciarm20/neural-control/runs/exp1_S_20261130-1119/config/task_shape_weave_3d.yaml",
+ "param": "net",
+ "grad_method": "state",
+ "optimizer": "adam",
+ "optimizer_settings": {
+  "lr": 3e-05
+ },
+ "trained_without_pegs": false,
+ "seed": 3,
+ "P": 4678,
+ "init": {
+  "init": "designed",
+  "calibration": {
+   "attempt": 2,
+   "scale": 2.3378850528763953,
+   "rms": 0.017624698408801213,
+   "rms_band": [
+    0.015,
+    0.025
+   ]
+  },
+  "fit_rms_pose": 0.0002103533318681684,
+  "fit_max_pos": 0.0013244259638575673,
+  "fit_max_ang": 0.0012161686683627576,
+  "fit_iters": 20000
+ },
+ "nv": 31,
+ "N": 100,
+ "n_free_nodes": 27,
+ "stop_rms": 5e-05,
+ "stop_rule": "",
+ "solve_rms": 0.0025,
+ "epochs_cap": 500,
+ "max_rollouts": 250,
+ "max_failures": 20,
+ "workspace_mode": "record",
+ "stop": "20 failed rollouts (last: gripper_keepout)",
+ "train_time": 5.355639219284058,
+ "updates": 3,
+ "rollouts": 4,
+ "evaluations": 24,
+ "failures": 20,
+ "failure_reasons": [
+  "gripper_keepout"
+ ],
+ "adjoint_solves": 4,
+ "grad_time_median": 0.010774830356240273,
+ "init_rms": 0.01756076274189724,
+ "init_ok": true,
+ "init_onset": [
+  9,
+  83
+ ],
+ "init_final_touching": [
+  true,
+  true
+ ],
+ "final_rms": 0.006363612277243235,
+ "final_loss": 4.049556121508083e-05,
+ "final_ok": true,
+ "best_rms": 0.006363612277243243,
+ "solved": false,
+ "admissible": true,
+ "admissibility": {
+  "all_steps_stable": true,
+  "no_self_contact": true,
+  "no_cap_contact": true,
+  "penetration_le_max": true
+ },
+ "final_snaps": 0,
+ "final_snap_steps": [],
+ "final_max_penetration": 7.86225797745517e-05,
+ "final_max_strain": 0.000907613193218193,
+ "final_max_abs_twist": 1.2678505251581056,
+ "final_ws_violation": 0.018187382746439815,
+ "final_onset": [
+  10,
+  80
+ ],
+ "final_touching": [
+  true,
+  true
+ ],
+ "final_force": [
+  3.4613971984896548,
+  3.3537317981582095
+ ],
+ "snaps_total": 0,
+ "updates_to_5mm": null,
+ "updates_to_1mm": null,
+ "iterates": [
+  {
+   "eval": 0,
+   "loss": 0.00030838038807720256,
+   "rms": 0.017560762741897135,
+   "gnorm": 0.21605739838999904
+  },
+  {
+   "eval": 1,
+   "loss": 0.00017591988520242676,
+   "rms": 0.01326347937769071,
+   "gnorm": 0.17177773106176003,
+   "step_norm": 0.002019383341903707,
+   "adam_t": 1
+  },
+  {
+   "eval": 2,
+   "loss": 8.706578779140525e-05,
+   "rms": 0.009330904982444375,
+   "gnorm": 0.10458675775349723,
+   "step_norm": 0.001961318442539642,
+   "adam_t": 2
+  },
+  {
+   "eval": 3,
+   "loss": 4.0495561215080936e-05,
+   "rms": 0.006363612277243243,
+   "gnorm": 0.054755260788822924,
+   "step_norm": 0.001798746919988417,
+   "adam_t": 3
+  }
+ ],
+ "evals": {
+  "loss": [
+   0.00030838038807720256,
+   0.00017591988520242676,
+   8.706578779140525e-05,
+   4.0495561215080936e-05,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity
+  ],
+  "rms": [
+   0.017560762741897135,
+   0.01326347937769071,
+   0.009330904982444375,
+   0.006363612277243243,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "gnorm": [
+   0.21605739838999904,
+   0.17177773106176003,
+   0.10458675775349723,
+   0.054755260788822924,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN,
+   NaN
+  ],
+  "ok": [
+   true,
+   true,
+   true,
+   true,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "reason": [
+   "",
+   "",
+   "",
+   "",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout",
+   "gripper_keepout"
+  ],
+  "time": [
+   1.2955360412597656,
+   2.634404182434082,
+   3.9621520042419434,
+   5.277878284454346,
+   5.282005786895752,
+   5.285963773727417,
+   5.289866924285889,
+   5.293760538101196,
+   5.2976438999176025,
+   5.301490306854248,
+   5.305348634719849,
+   5.309237241744995,
+   5.313093185424805,
+   5.316918134689331,
+   5.320781469345093,
+   5.3246660232543945,
+   5.328540563583374,
+   5.332462549209595,
+   5.336372137069702,
+   5.340200185775757,
+   5.34398341178894,
+   5.347855806350708,
+   5.351741075515747,
+   5.3556227684021
+  ],
+  "rollouts": [
+   1,
+   2,
+   3,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4,
+   4
+  ],
+  "snaps": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "max_substeps": [
+   1,
+   1,
+   1,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "newton_iterations": [
+   251,
+   248,
+   255,
+   255,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "max_penetration": [
+   7.52149541713501e-05,
+   7.464815427197027e-05,
+   7.51745244735591e-05,
+   7.862257977455517e-05,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "max_strain": [
+   0.0009032712594204684,
+   0.0009159220834649151,
+   0.000911573638935459,
+   0.000907613193218193,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "max_abs_twist": [
+   1.3512999604714087,
+   1.3224256932262048,
+   1.2941705183083214,
+   1.267850525158107,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "min_self_clearance": [
+   0.024898728290537825,
+   0.02489849358490448,
+   0.024898251665527865,
+   0.0248979293565776,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity,
+   Infinity
+  ],
+  "ws_violation": [
+   0.018175339494022377,
+   0.01817410526849314,
+   0.018174300087261494,
+   0.018187382746439815,
+   0.018219602982032776,
+   0.018231250787031944,
+   0.018239257897623762,
+   0.018245151223732797,
+   0.01824968435047214,
+   0.01825328196170882,
+   0.018256204808900486,
+   0.018258623135238156,
+   0.018260653414413824,
+   0.01826237834185207,
+   0.018263858431503174,
+   0.01826513909386085,
+   0.018266255139385845,
+   0.018267233745194913,
+   0.018268096468065473,
+   0.018268860645630047,
+   0.01826954039367626,
+   0.018270147330057496,
+   0.01827069110942435,
+   0.01827117982445546
+  ],
+  "end_contact": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "onset": [
+   [
+    9,
+    83
+   ],
+   [
+    9,
+    82
+   ],
+   [
+    9,
+    81
+   ],
+   [
+    10,
+    80
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ],
+   [
+    -1,
+    -1
+   ]
+  ],
+  "final_touching": [
+   [
+    true,
+    true
+   ],
+   [
+    true,
+    true
+   ],
+   [
+    true,
+    true
+   ],
+   [
+    true,
+    true
+   ],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "final_force": [
+   [
+    3.5473914827993154,
+    3.8798924565014614
+   ],
+   [
+    3.5884906513406016,
+    3.5761809017428097
+   ],
+   [
+    3.51503104676558,
+    3.3531401781032075
+   ],
+   [
+    3.4613971984900274,
+    3.353731798158234
+   ],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "kind": [
+   "init",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step",
+   "step"
+  ],
+  "steps": [
+   100,
+   100,
+   100,
+   100,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "t_total": [
+   1.2954008039087057,
+   1.3384653921239078,
+   1.3273915550671518,
+   1.3153465930372477,
+   0.0037942351773381233,
+   0.0037762923166155815,
+   0.003738089930266142,
+   0.0037220092490315437,
+   0.0037245540879666805,
+   0.003681702073663473,
+   0.003698744811117649,
+   0.0037137330509722233,
+   0.0036947070620954037,
+   0.0036642798222601414,
+   0.0037068896926939487,
+   0.003718241583555937,
+   0.0037163780070841312,
+   0.003749431110918522,
+   0.003741515800356865,
+   0.0036682868376374245,
+   0.003621157258749008,
+   0.003715957049280405,
+   0.0037241531535983086,
+   0.0037218481302261353
+  ],
+  "t_mech": [
+   1.2845654133707285,
+   1.3275633924640715,
+   1.3167119803838432,
+   1.3046323228627443,
+   0.0037942351773381233,
+   0.0037762923166155815,
+   0.003738089930266142,
+   0.0037220092490315437,
+   0.0037245540879666805,
+   0.003681702073663473,
+   0.003698744811117649,
+   0.0037137330509722233,
+   0.0036947070620954037,
+   0.0036642798222601414,
+   0.0037068896926939487,
+   0.003718241583555937,
+   0.0037163780070841312,
+   0.003749431110918522,
+   0.003741515800356865,
+   0.0036682868376374245,
+   0.003621157258749008,
+   0.003715957049280405,
+   0.0037241531535983086,
+   0.0037218481302261353
+  ],
+  "t_grad": [
+   0.010835390537977219,
+   0.010901999659836292,
+   0.010679574683308601,
+   0.010714270174503326,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "counters": [
+   {
+    "equilibrium_solves": 100,
+    "newton_iterations": 251,
+    "stability_factorizations": 100,
+    "predictor_solves": 100,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 2
+   },
+   {
+    "equilibrium_solves": 100,
+    "newton_iterations": 248,
+    "stability_factorizations": 100,
+    "predictor_solves": 100,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 2
+   },
+   {
+    "equilibrium_solves": 100,
+    "newton_iterations": 255,
+    "stability_factorizations": 100,
+    "predictor_solves": 100,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 2
+   },
+   {
+    "equilibrium_solves": 100,
+    "newton_iterations": 255,
+    "stability_factorizations": 100,
+    "predictor_solves": 100,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 2
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   },
+   {
+    "equilibrium_solves": 0,
+    "newton_iterations": 0,
+    "stability_factorizations": 0,
+    "predictor_solves": 0,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 0
+   }
+  ],
+  "max_dalpha_ref": [
+   0.008210119739767749,
+   0.008216446735394393,
+   0.008222475941437372,
+   0.008229513105105887,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "max_drefTwist": [
+   0.006172042345939127,
+   0.006093133714002087,
+   0.006008682152671377,
+   0.00590050603230062,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "descents": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "descent_failed": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "step_reason": [
+   "",
+   "",
+   "",
+   "",
+   "active clamp edge at control step 43",
+   "active clamp edge at control step 43",
+   "active clamp edge at control step 43",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44",
+   "active clamp edge at control step 44"
+  ],
+  "peak_force_state": [
+   {
+    "step": 97,
+    "peg": 1,
+    "force": 3.9366571271044735,
+    "max_penetration": 6.264243016562698e-05,
+    "deepest_edge": 23,
+    "edges_from_active_clamp": 6
+   },
+   {
+    "step": 99,
+    "peg": 1,
+    "force": 3.6015001464534744,
+    "max_penetration": 6.507381467676238e-05,
+    "deepest_edge": 23,
+    "edges_from_active_clamp": 6
+   },
+   {
+    "step": 98,
+    "peg": 0,
+    "force": 3.524458668181043,
+    "max_penetration": 2.9907017101132166e-05,
+    "deepest_edge": 7,
+    "edges_from_active_clamp": 22
+   },
+   {
+    "step": 96,
+    "peg": 0,
+    "force": 3.5271613740939567,
+    "max_penetration": 2.9947157530803292e-05,
+    "deepest_edge": 7,
+    "edges_from_active_clamp": 22
+   },
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "peak_penetration_state": [
+   {
+    "step": 100,
+    "peg": 0,
+    "force": 3.5473914827993154,
+    "max_penetration": 7.52149541713501e-05,
+    "deepest_edge": 7,
+    "edges_from_active_clamp": 22
+   },
+   {
+    "step": 96,
+    "peg": 0,
+    "force": 3.414280303136839,
+    "max_penetration": 7.464815427197027e-05,
+    "deepest_edge": 7,
+    "edges_from_active_clamp": 22
+   },
+   {
+    "step": 54,
+    "peg": 0,
+    "force": 2.713793642578522,
+    "max_penetration": 7.51745244735591e-05,
+    "deepest_edge": 7,
+    "edges_from_active_clamp": 22
+   },
+   {
+    "step": 100,
+    "peg": 0,
+    "force": 3.4613971984900274,
+    "max_penetration": 7.862257977455517e-05,
+    "deepest_edge": 7,
+    "edges_from_active_clamp": 22
+   },
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ "target": {
+  "description": "Thread between both pegs from below",
+  "du": null,
+  "onset_step": [
+   35,
+   90
+  ],
+  "criteria_ok": true
+ },
+ "best_final_rms": 0.006363612277243235,
+ "best_is_final": true,
+ "evaluation": {
+  "init": {
+   "admissible": true,
+   "solved": false,
+   "checks": {
+    "all_steps_stable": true,
+    "no_self_contact": true,
+    "no_cap_contact": true,
+    "penetration_le_max": true
+   },
+   "values": {
+    "steps_completed": 100,
+    "reason": "",
+    "max_penetration": 7.521495417143337e-05,
+    "max_penetration_limit": 0.001,
+    "penetration_samples_per_edge": 16,
+    "end_contact": false,
+    "min_self_clearance": 0.024898728290537825,
+    "ws_violation": 0.01817533949402239,
+    "workspace_mode": "record",
+    "snaps": 0,
+    "snap_steps": [],
+    "error": 0.01756076274189724,
+    "solve_threshold": 0.0025
+   },
+   "diagnostics": {
+    "max_dalpha_ref": 0.008210119739767749,
+    "max_drefTwist": 0.006172042345938614,
+    "descents": 0,
+    "descent_failed": 0,
+    "step_reason": "",
+    "newton_iterations": 251,
+    "max_substeps": 1,
+    "steps": 100
+   }
+  },
+  "final": {
+   "admissible": true,
+   "solved": false,
+   "checks": {
+    "all_steps_stable": true,
+    "no_self_contact": true,
+    "no_cap_contact": true,
+    "penetration_le_max": true
+   },
+   "values": {
+    "steps_completed": 100,
+    "reason": "",
+    "max_penetration": 7.86225797745517e-05,
+    "max_penetration_limit": 0.001,
+    "penetration_samples_per_edge": 16,
+    "end_contact": false,
+    "min_self_clearance": 0.024897929356577593,
+    "ws_violation": 0.018187382746439815,
+    "workspace_mode": "record",
+    "snaps": 0,
+    "snap_steps": [],
+    "error": 0.006363612277243235,
+    "solve_threshold": 0.0025
+   },
+   "diagnostics": {
+    "max_dalpha_ref": 0.008229513105105904,
+    "max_drefTwist": 0.005900506032300655,
+    "descents": 0,
+    "descent_failed": 0,
+    "step_reason": "",
+    "newton_iterations": 255,
+    "max_substeps": 1,
+    "steps": 100
+   }
+  },
+  "best": {
+   "admissible": true,
+   "solved": false,
+   "checks": {
+    "all_steps_stable": true,
+    "no_self_contact": true,
+    "no_cap_contact": true,
+    "penetration_le_max": true
+   },
+   "values": {
+    "steps_completed": 100,
+    "reason": "",
+    "max_penetration": 7.86225797745517e-05,
+    "max_penetration_limit": 0.001,
+    "penetration_samples_per_edge": 16,
+    "end_contact": false,
+    "min_self_clearance": 0.024897929356577593,
+    "ws_violation": 0.018187382746439815,
+    "workspace_mode": "record",
+    "snaps": 0,
+    "snap_steps": [],
+    "error": 0.006363612277243235,
+    "solve_threshold": 0.0025
+   },
+   "diagnostics": {
+    "max_dalpha_ref": 0.008229513105105904,
+    "max_drefTwist": 0.005900506032300655,
+    "descents": 0,
+    "descent_failed": 0,
+    "step_reason": "",
+    "newton_iterations": 255,
+    "max_substeps": 1,
+    "steps": 100
+   }
+  }
+ },
+ "grad_impl": "online",
+ "repro": {
+  "git": {
+   "commit": "3196e1f",
+   "dirty": true,
+   "untracked": [
+    "runs_inventory_20261130/all_directories.csv",
+    "runs_inventory_20261130/deleted_manifest.csv",
+    "runs_inventory_20261130/experiments_retention_audit.csv",
+    "runs_inventory_20261130/experiments_split_manifest.csv",
+    "runs_inventory_20261130/experiments_unresolved.csv",
+    "runs_inventory_20261130/references.csv",
+    "runs_inventory_20261130/report.md",
+    "scripts/exp1_finish.py",
+    "scripts/plot_shape_initialization.py",
+    "scripts/prepare_exp1_s2_gap.py"
+   ],
+   "diff_sha256": "0c87c1a0c0c7a377801c941539f52f43257922b208a6140608089b1e68d24e2d",
+   "diff_file": "S2_net_state_adam_s3.diff"
+  },
+  "frame_convention": "m1_at_zero_roll=R_e_y",
+  "config_resolved": {
+   "env": {
+    "ph_warn_deg": 80.0,
+    "ph_eps": 1e-06
+   },
+   "materials": {
+    "aluminum_tube": {
+     "R_outer": 0.013,
+     "r_inner": 0.011,
+     "E_al": 70000000000.0,
+     "rho_al": 2700,
+     "poisson": 0.33
+    },
+    "soft_strip": {
+     "R_outer": 0.003,
+     "r_inner": 0.0,
+     "E_al": 2000000000.0,
+     "rho_al": 1200,
+     "poisson": 0.4
+    },
+    "steel_tube": {
+     "R_outer": 0.013,
+     "r_inner": 0.011,
+     "E_al": 200000000000.0,
+     "rho_al": 7850,
+     "poisson": 0.3
+    },
+    "silicone_cord": {
+     "R_outer": 0.005,
+     "r_inner": 0.0,
+     "E_al": 5000000.0,
+     "rho_al": 1100,
+     "poisson": 0.49
+    },
+    "pp_rod": {
+     "R_outer": 0.002,
+     "r_inner": 0.0,
+     "E_al": 1500000000.0,
+     "rho_al": 900,
+     "poisson": 0.42
+    },
+    "tpu_cord_8mm": {
+     "R_outer": 0.004,
+     "r_inner": 0.0,
+     "E_al": 100000000.0,
+     "rho_al": 1200,
+     "poisson": 0.45
+    }
+   },
+   "rod": {
+    "material": "tpu_cord_8mm",
+    "nv": 31,
+    "dt": 0.01,
+    "total_time": 1.0,
+    "rod_length": 0.5,
+    "max_newton_iter": 200,
+    "gravity": [
+     0.0,
+     0.0,
+     -9.81
+    ]
+   },
+   "energy": {
+    "custom": false,
+    "type": null,
+    "params": {}
+   },
+   "start": {
+    "init_x": null,
+    "init_y": 0.0,
+    "init_z": 0.0,
+    "init_theta": 0.0,
+    "init_phi": 0.0,
+    "init_yaw": 0.0,
+    "u_left": [
+     0.0,
+     0.0,
+     0.25,
+     0.0,
+     1.1,
+     0.0
+    ],
+    "u_right": [
+     0.3933333333333333,
+     0.045,
+     0.08,
+     0.04,
+     0.7,
+     0
+    ]
+   },
+   "task": {
+    "target_xyz": [
+     0.35,
+     0.1,
+     0.1
+    ],
+    "shape_targets": {
+     "S2": {
+      "description": "Thread between both pegs from below",
+      "frozen_target": "/home/sciarm20/neural-control/runs/exp1_S_20261130-1119/config/task_shape_weave_3d_frozen.json",
+      "allow_snap": true,
+      "contact_fraction": 0.5,
+      "touch": [
+       0,
+       1
+      ],
+      "start_policy": "clear",
+      "via": [
+       [
+        0.3,
+        -0.0023333333333332984,
+        0.0030000000000000027,
+        0.00019999999999999185,
+        0.0,
+        -0.010000000000000009,
+        0.0
+       ],
+       [
+        0.42,
+        -0.033333333333333326,
+        0.08800000000000001,
+        0.022999999999999993,
+        -0.04,
+        -0.48,
+        0.0
+       ],
+       [
+        0.52,
+        -0.11333333333333329,
+        0.129,
+        0.06000000000000001,
+        0.10999999999999999,
+        -0.27999999999999997,
+        0.0
+       ],
+       [
+        0.65,
+        -0.11133333333333334,
+        0.127,
+        0.193,
+        0.09,
+        0.3700000000000001,
+        0.0
+       ],
+       [
+        0.77,
+        -0.010333333333333306,
+        0.06,
+        0.22199999999999998,
+        0.18,
+        -0.39999999999999997,
+        0.0
+       ],
+       [
+        1.0,
+        0.04149076903450921,
+        -0.012999999999999998,
+        0.16999999999999998,
+        0.30000000000000004,
+        0.40000000000000013,
+        0.0
+       ]
+      ],
+      "gripper_keepout": 0.01
+     }
+    },
+    "shape_init": {
+     "seed_base": 1000,
+     "rms_band": [
+      0.015,
+      0.025
+     ],
+     "require_contact": true,
+     "end_pos": 0.01,
+     "end_ang": 0.05,
+     "end_yaw": 0.05,
+     "bump_pos": 0.01,
+     "bump_ang": 0.05,
+     "bump_yaw": 0.05
+    },
+    "path_targets": {},
+    "path_init": {
+     "seed_base": 2000,
+     "rms_band": [
+      0.01,
+      0.02
+     ],
+     "require_contact": true,
+     "end_pos": 0.02,
+     "end_ang": 0.05,
+     "end_yaw": 0.05,
+     "bump_pos": 0.02,
+     "bump_ang": 0.05,
+     "bump_yaw": 0.05
+    },
+    "path_tracker": {
+     "damping": 0.03,
+     "angle_scale": 0.2,
+     "max_step": 0.03,
+     "alphas": [
+      1.0,
+      0.5,
+      0.25
+     ]
+    },
+    "target_criteria": {
+     "start_clearance": 0.0135,
+     "free_fraction": 0.3,
+     "max_penetration": 0.00025,
+     "mid_clearance": 0.015,
+     "min_contact_fraction": 0.3,
+     "e_fit_ratio": 0.4,
+     "max_bend_strain": 0.15
+    }
+   },
+   "peg": {
+    "enabled": true,
+    "center_xz": [
+     0.10422403072906557,
+     0.3113890427877204
+    ],
+    "center_y": 0.0,
+    "half_length_y": 0.3,
+    "radius": 0.02,
+    "k_contact": 25300000.0,
+    "model": "smooth",
+    "smoothing": 5e-05,
+    "samples_per_edge": 4,
+    "extra": [
+     {
+      "center_xz": [
+       0.34051855413807536,
+       0.1885811299620847
+      ],
+      "center_y": 0.0
+     }
+    ]
+   },
+   "workspace": {
+    "enabled": true,
+    "position_min_3d": [
+     0.1,
+     -0.2,
+     0.1
+    ],
+    "position_max_3d": [
+     0.5,
+     0.2,
+     0.475
+    ],
+    "orientation_limits_3d": [
+     [
+      -1.3,
+      1.3
+     ],
+     [
+      -1.3,
+      1.3
+     ],
+     [
+      -1.3,
+      1.3
+     ]
+    ]
+   },
+   "greedy": {
+    "schedule": "homotopy",
+    "dlam": 0.01,
+    "advance_tol": 0.01,
+    "step_cap": 0.005,
+    "step_min": 5e-05,
+    "angle_scale": 0.05,
+    "alphas": [
+     1.0,
+     0.5,
+     0.25
+    ],
+    "damping": 0.0001,
+    "reg": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ref_final": null,
+    "max_steps": 800,
+    "patience": 50,
+    "rel_tol": 0.001,
+    "time_limit": null,
+    "max_retreats": 0,
+    "retreat": 0.05
+   },
+   "newton": {
+    "line_search": true,
+    "max_backtrack": 12,
+    "nonmonotone_memory": 8,
+    "reg": 0.0,
+    "verbose": false,
+    "initial_equilibrium": true,
+    "continuation": true,
+    "early_snap": true,
+    "max_substeps": 64,
+    "stability_check": true,
+    "snap_rule": true,
+    "snap_max_iter": 500,
+    "snap_kick": 0.0005,
+    "max_node_step": 0.01,
+    "predictor": "tangent",
+    "snap_disp_ratio": 10.0,
+    "snap_disp_eps": 0.05
+   },
+   "train": {
+    "epochs": 500,
+    "lr": 0.001,
+    "hidden": 64,
+    "seed": 42,
+    "jac_reg": 0.0,
+    "grad_method": "state",
+    "grad_impl": "online",
+    "optimizer": "adam",
+    "param": "net",
+    "init": "designed",
+    "stop_margin": 1e-05,
+    "stop_rms": 5e-05,
+    "max_rollouts": 250,
+    "max_failures": 20,
+    "solve_rms": 0.0025,
+    "max_penetration": 0.001,
+    "penetration_limit": 0.001,
+    "workspace": "record",
+    "reject_snap": false,
+    "adam": {
+     "lr": 3e-05
+    },
+    "lbfgs": {
+     "history": 10,
+     "c1": 0.0001,
+     "c2": 0.9,
+     "max_ls": 20,
+     "first_step": 0.1
+    }
+   },
+   "output": {
+    "experiment_name": "shape_weave_3d",
+    "run_log": false,
+    "save_gif": false,
+    "gif_fps": 20,
+    "gif_dpi": 100,
+    "gif_max_frames": 200
+   },
+   "audit": {
+    "enabled": false,
+    "tolerances": [
+     1e-12,
+     1e-10,
+     1e-08,
+     1e-06,
+     0.0001,
+     0.01
+    ],
+    "trace_kernels": false,
+    "max_indexed": 200000,
+    "save_records": true,
+    "report_every": 0
+   }
+  },
+  "seed": 3,
+  "argv": [
+   "/home/sciarm20/neural-control/scripts/train_shape.py",
+   "train",
+   "--batch-output",
+   "--config",
+   "/home/sciarm20/neural-control/runs/exp1_S_20261130-1119/config/task_shape_weave_3d.yaml",
+   "--out",
+   "/home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2",
+   "--target",
+   "S2",
+   "--seed",
+   "3",
+   "--param",
+   "net",
+   "--grad-method",
+   "state",
+   "--optimizer",
+   "adam"
+  ],
+  "started": "2026-11-30T11:37:20",
+  "versions": {
+   "python": "3.14.7",
+   "numpy": "2.5.2",
+   "scipy": "1.18.1"
+  },
+  "blas": {
+   "env": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1"
+   },
+   "threadpools": null
+  },
+  "machine": {
+   "hostname": "sciarm20-desktop",
+   "platform": "Linux-5.15.0-139-generic-x86_64-with-glibc2.31",
+   "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+   "cpu_count": 16
+  }
+ },
+ "counters_total": {
+  "equilibrium_solves": 600,
+  "newton_iterations": 1515,
+  "stability_factorizations": 600,
+  "predictor_solves": 600,
+  "predictor_factorizations": 0,
+  "adjoint_factorizations": 0,
+  "adjoint_triangular_solves": 8
+ },
+ "wall_time": 7.9845969676971436,
+ "counters_training": {
+  "equilibrium_solves": 400,
+  "newton_iterations": 1009,
+  "stability_factorizations": 400,
+  "predictor_solves": 400,
+  "predictor_factorizations": 0,
+  "adjoint_factorizations": 0,
+  "adjoint_triangular_solves": 8
+ },
+ "diagnostics": {
+  "max_dalpha_ref": 0.008229513105105887,
+  "max_drefTwist": 0.006172042345939127,
+  "descents": 0,
+  "descent_failures": 0,
+  "descent_failure_reasons": [],
+  "failure_reasons_detailed": {
+   "active clamp edge at control step 43": 3,
+   "active clamp edge at control step 44": 17
+  },
+  "rollout_time_mean": 0.22295402293093503,
+  "t_mech_mean": 0.22115688813695064,
+  "t_grad_mean": 0.0017971347939843934
+ }
+}

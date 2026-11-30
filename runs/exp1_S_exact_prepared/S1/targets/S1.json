@@ -1,0 +1,190 @@
+{
+  "name": "S1",
+  "description": "Straight compression on the target side; exempt from first 30 contact-free steps",
+  "du": [
+    -0.018155750504750545,
+    -0.039439484664820626,
+    0.008754421255701417,
+    -0.2963119520021101,
+    0.24202362500168262,
+    0.27841367896138647
+  ],
+  "via": null,
+  "require_touch": [
+    0,
+    1
+  ],
+  "allow_snap": false,
+  "N": 100,
+  "nv": 31,
+  "config": "runs/exp1_S_prepared/config/task_shape_pegs_3d.yaml",
+  "contact_model": "smooth",
+  "smoothing": 5e-05,
+  "snap_steps": [],
+  "max_substeps": 1,
+  "newton_iterations": 113,
+  "rollout_time": 2.150054454803467,
+  "u_final": [
+    0.0,
+    0.0,
+    0.25,
+    0.0,
+    1.1,
+    0.0,
+    0.4348241023678425,
+    0.032,
+    0.25,
+    0.34,
+    1.1,
+    0.0
+  ],
+  "mid_final": [
+    0.22186029975247723,
+    -0.03898525346362821,
+    0.24947946929562878
+  ],
+  "start_clearance": [
+    4.635651151228479e-05,
+    0.00026974582962778493
+  ],
+  "onset_step": [
+    0,
+    0
+  ],
+  "final_force": [
+    3.908573893424322,
+    4.435520554508294
+  ],
+  "touching_nodes_final": [
+    [
+      7,
+      8
+    ],
+    [
+      22,
+      23,
+      24
+    ]
+  ],
+  "max_penetration": 8.946802334637571e-05,
+  "max_strain": 0.0009547431244909532,
+  "max_abs_twist": 0.444658525659539,
+  "rms_free_vs_target": 0.029374573664502236,
+  "min_self_clearance": 0.024986442919657327,
+  "rms_straight_vs_target": 0.00046063191116385647,
+  "straight_move": "ok",
+  "rms_start_vs_target": 0.04434532001819901,
+  "regular": "design_terminal_equilibrium",
+  "fit_params": [],
+  "e_fit": 0.0,
+  "e_fit_max": 0.0,
+  "designed_error": 0.0,
+  "frozen_target": "/home/sciarm20/neural-control/runs/exp1_S_prepared/config/shared_target_051_06.json",
+  "max_bend_strain": 0.08219206313431929,
+  "max_bend_strain_step": 0,
+  "max_bend_strain_node": 1,
+  "workspace": "worst at step 0: x = 0.4530 outside [0.1000, 0.5000] by 0.0000; 0 of 101 steps outside (first None), components []",
+  "criteria_values": {
+    "required_pegs_touch_at_end": {
+      "value": [
+        true,
+        true
+      ],
+      "limit": true
+    },
+    "max_penetration": {
+      "value": 8.946802334637571e-05,
+      "limit": 0.00025
+    },
+    "no_cap_contact": {
+      "value": false,
+      "limit": false
+    },
+    "no_self_contact": {
+      "value": 0.024986442919657327,
+      "limit": 0.0
+    },
+    "no_snap": {
+      "value": [],
+      "limit": []
+    },
+    "in_workspace": {
+      "value": 0.0,
+      "limit": "record"
+    },
+    "e_fit": {
+      "value": 0.0,
+      "limit": 0.001
+    },
+    "designed_error_below_solve": {
+      "value": 0.0,
+      "limit": 0.0025
+    },
+    "max_bend_strain": {
+      "value": 0.08219206313431929,
+      "limit": 0.15
+    },
+    "start_distance": {
+      "value": 0.4586621708503695,
+      "limit": 0.475
+    },
+    "start_stretch": {
+      "value": 0.0009994836141176133,
+      "limit": 0.001
+    },
+    "start_bend": {
+      "value": 0.08219206313431929,
+      "limit": 0.1
+    },
+    "light_left_contact": {
+      "value": 0.4981871182440011,
+      "limit": "\u22640.5 N and right peg clear"
+    },
+    "min_contact_steps": {
+      "value": 100,
+      "limit": 50
+    },
+    "interpolated_penetration": {
+      "value": 8.956028959481235e-05,
+      "limit": 0.00025
+    },
+    "no_peg_target_rms": {
+      "value": 0.029374573664502236,
+      "limit": 0.005
+    },
+    "required_pegs_bear_force": {
+      "value": [
+        3.908573893424322,
+        4.435520554508294
+      ],
+      "limit": "> 0 N"
+    }
+  },
+  "criteria": {
+    "required_pegs_touch_at_end": true,
+    "max_penetration": true,
+    "no_cap_contact": true,
+    "no_self_contact": true,
+    "no_snap": true,
+    "in_workspace": true,
+    "e_fit": true,
+    "designed_error_below_solve": true,
+    "max_bend_strain": true,
+    "start_distance": true,
+    "start_stretch": true,
+    "start_bend": true,
+    "light_left_contact": true,
+    "min_contact_steps": true,
+    "interpolated_penetration": true,
+    "no_peg_target_rms": true,
+    "required_pegs_bear_force": true
+  },
+  "criteria_ok": true,
+  "interpolation": {
+    "max_penetration": 8.956028959481235e-05,
+    "step": 85,
+    "fraction": 0.4,
+    "subdivisions": 20
+  },
+  "target_kind": "design_terminal_equilibrium"
+}

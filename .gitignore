@@ -23,14 +23,15 @@ env/
 # Experiment outputs (large files, regenerated)
 experiments/
 
-# Run outputs (npz, json, jsonl, diff, figures, gifs, logs): not tracked. Only
-# the targets and common initializations of the n31 scenes may be committed
-# (runs/n31/<scene>/targets/, runs/n31/<scene>/inits/).
-runs/*
-!runs/n31/
-runs/n31/*/*
-!runs/n31/*/targets/
-!runs/n31/*/inits/
+# # Run outputs (npz, json, jsonl, diff, figures, gifs, logs): not tracked. Only
+# # the targets and common initializations of the n31 scenes may be committed
+# # (runs/n31/<scene>/targets/, runs/n31/<scene>/inits/).
+# runs/*
+# !runs/n31/
+# runs/n31/*/*
+# !runs/n31/*/targets/
+# !runs/n31/*/inits/
+
 # Global-planner baseline run (tracked on the global-planner branch)
 !runs/exp1_S_20261129-1321_global_planner_baseline/
 runs/exp1_S_20261129-1321_global_planner_baseline/logs/*.lock

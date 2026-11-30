@@ -1,0 +1,16 @@
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: rates (P = 600), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 17.62 mm, pegs touched at the end [True, True], onset [9, 83]
+[S2_rates_state_lbfgs_s3 it 001] rms=  16.164 mm  rollouts=4  snaps=0  pen=0.076 mm  t=    5.2s  alpha=4 ls=3
+[S2_rates_state_lbfgs_s3 it 002] rms=   7.153 mm  rollouts=5  snaps=0  pen=0.076 mm  t=    6.5s  alpha=1 ls=1
+[S2_rates_state_lbfgs_s3 it 003] rms=   5.999 mm  rollouts=6  snaps=0  pen=0.079 mm  t=    7.8s  alpha=0.5 ls=2
+[S2_rates_state_lbfgs_s3 it 004] rms=   5.264 mm  rollouts=7  snaps=0  pen=0.082 mm  t=    9.1s  alpha=0.5 ls=2
+[S2_rates_state_lbfgs_s3 it 005] rms=   5.235 mm  rollouts=15  snaps=0  pen=0.082 mm  t=   19.5s  alpha=0.0087 ls=20
+[S2_rates_state_lbfgs_s3] stopped: 20 failed rollouts (last: gripper_keepout)
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_rates_state_lbfgs_s3_shape.{pdf,svg}  3.50 x 2.82 in (88.9 x 71.5 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_rates_state_lbfgs_s3_error.{pdf,svg}  3.50 x 1.47 in (89.0 x 37.3 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_rates_state_lbfgs_s3_rms.{pdf,svg}  3.50 x 1.81 in (88.9 x 45.9 mm), font: Times New Roman
+[S2_rates_state_lbfgs_s3] final rms 5.235 mm (best 5.235 mm), solved False, 5 updates, 15 rollouts, 20 failed, max penetration 0.082 mm, 20s -> /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2

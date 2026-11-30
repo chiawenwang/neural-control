@@ -1,0 +1,67 @@
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: endpose20 (P = 6), init designed + end pose offset 0 (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 17.13 mm, pegs touched at the end [True, True], onset [9, 78]
+[S2_endpose20_state_lbfgs_s4 it 001] rms=   7.174 mm  rollouts=3  snaps=1  pen=0.089 mm  t=   13.0s  alpha=0.216 ls=2
+[S2_endpose20_state_lbfgs_s4 it 002] rms=   3.731 mm  rollouts=4  snaps=1  pen=0.085 mm  t=   17.4s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 003] rms=   2.315 mm  rollouts=5  snaps=1  pen=0.088 mm  t=   21.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 004] rms=   2.173 mm  rollouts=7  snaps=1  pen=0.088 mm  t=   30.4s  alpha=2 ls=2
+[S2_endpose20_state_lbfgs_s4 it 005] rms=   1.806 mm  rollouts=9  snaps=1  pen=0.083 mm  t=   39.1s  alpha=0.489 ls=2
+[S2_endpose20_state_lbfgs_s4 it 006] rms=   1.671 mm  rollouts=10  snaps=1  pen=0.083 mm  t=   43.4s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 007] rms=   1.616 mm  rollouts=11  snaps=1  pen=0.083 mm  t=   47.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 008] rms=   1.600 mm  rollouts=12  snaps=1  pen=0.084 mm  t=   52.1s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 009] rms=   1.573 mm  rollouts=13  snaps=1  pen=0.084 mm  t=   56.4s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 010] rms=   1.571 mm  rollouts=14  snaps=1  pen=0.084 mm  t=   60.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 011] rms=   1.571 mm  rollouts=15  snaps=1  pen=0.084 mm  t=   65.1s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 012] rms=   1.571 mm  rollouts=16  snaps=1  pen=0.084 mm  t=   69.4s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 013] rms=   1.569 mm  rollouts=17  snaps=1  pen=0.084 mm  t=   73.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 014] rms=   1.567 mm  rollouts=18  snaps=1  pen=0.084 mm  t=   78.1s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 015] rms=   1.559 mm  rollouts=19  snaps=1  pen=0.084 mm  t=   82.4s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 016] rms=   1.539 mm  rollouts=20  snaps=1  pen=0.084 mm  t=   86.8s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 017] rms=   1.487 mm  rollouts=21  snaps=1  pen=0.084 mm  t=   91.3s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 018] rms=   1.342 mm  rollouts=22  snaps=1  pen=0.086 mm  t=   95.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 019] rms=   0.833 mm  rollouts=23  snaps=1  pen=0.086 mm  t=  100.1s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 020] rms=   0.754 mm  rollouts=25  snaps=1  pen=0.086 mm  t=  109.3s  alpha=0.107 ls=2
+[S2_endpose20_state_lbfgs_s4 it 021] rms=   0.569 mm  rollouts=27  snaps=1  pen=0.085 mm  t=  118.0s  alpha=0.371 ls=2
+[S2_endpose20_state_lbfgs_s4 it 022] rms=   0.522 mm  rollouts=28  snaps=1  pen=0.085 mm  t=  122.3s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 023] rms=   0.465 mm  rollouts=29  snaps=1  pen=0.084 mm  t=  126.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 024] rms=   0.433 mm  rollouts=30  snaps=1  pen=0.083 mm  t=  131.1s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 025] rms=   0.428 mm  rollouts=31  snaps=1  pen=0.083 mm  t=  135.4s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 026] rms=   0.425 mm  rollouts=32  snaps=1  pen=0.083 mm  t=  139.8s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 027] rms=   0.425 mm  rollouts=33  snaps=1  pen=0.084 mm  t=  144.2s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 028] rms=   0.425 mm  rollouts=35  snaps=1  pen=0.084 mm  t=  152.9s  alpha=2 ls=2
+[S2_endpose20_state_lbfgs_s4 it 029] rms=   0.424 mm  rollouts=36  snaps=1  pen=0.084 mm  t=  157.3s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 030] rms=   0.424 mm  rollouts=37  snaps=1  pen=0.084 mm  t=  161.6s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 031] rms=   0.422 mm  rollouts=38  snaps=1  pen=0.084 mm  t=  166.0s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 032] rms=   0.418 mm  rollouts=39  snaps=1  pen=0.084 mm  t=  170.3s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 033] rms=   0.406 mm  rollouts=40  snaps=1  pen=0.084 mm  t=  174.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 034] rms=   0.398 mm  rollouts=42  snaps=1  pen=0.084 mm  t=  183.4s  alpha=0.35 ls=2
+[S2_endpose20_state_lbfgs_s4 it 035] rms=   0.366 mm  rollouts=43  snaps=1  pen=0.082 mm  t=  187.8s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 036] rms=   0.323 mm  rollouts=44  snaps=1  pen=0.080 mm  t=  192.2s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 037] rms=   0.274 mm  rollouts=45  snaps=1  pen=0.080 mm  t=  196.6s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 038] rms=   0.234 mm  rollouts=46  snaps=1  pen=0.079 mm  t=  200.9s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 039] rms=   0.226 mm  rollouts=47  snaps=1  pen=0.079 mm  t=  205.3s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 040] rms=   0.220 mm  rollouts=48  snaps=1  pen=0.079 mm  t=  209.6s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 041] rms=   0.219 mm  rollouts=49  snaps=1  pen=0.079 mm  t=  214.0s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 042] rms=   0.219 mm  rollouts=50  snaps=1  pen=0.079 mm  t=  218.3s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 043] rms=   0.219 mm  rollouts=51  snaps=1  pen=0.079 mm  t=  222.8s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 044] rms=   0.219 mm  rollouts=52  snaps=1  pen=0.079 mm  t=  227.2s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 045] rms=   0.219 mm  rollouts=53  snaps=1  pen=0.079 mm  t=  231.5s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 046] rms=   0.219 mm  rollouts=55  snaps=1  pen=0.079 mm  t=  240.2s  alpha=0.172 ls=2
+[S2_endpose20_state_lbfgs_s4 it 047] rms=   0.219 mm  rollouts=56  snaps=1  pen=0.079 mm  t=  244.6s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 048] rms=   0.219 mm  rollouts=57  snaps=1  pen=0.079 mm  t=  248.9s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 049] rms=   0.219 mm  rollouts=58  snaps=1  pen=0.079 mm  t=  253.3s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 050] rms=   0.219 mm  rollouts=59  snaps=1  pen=0.079 mm  t=  257.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 051] rms=   0.218 mm  rollouts=60  snaps=1  pen=0.079 mm  t=  262.0s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 052] rms=   0.217 mm  rollouts=61  snaps=1  pen=0.079 mm  t=  266.4s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 053] rms=   0.213 mm  rollouts=62  snaps=1  pen=0.079 mm  t=  270.7s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 054] rms=   0.203 mm  rollouts=63  snaps=1  pen=0.079 mm  t=  275.1s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 055] rms=   0.189 mm  rollouts=64  snaps=1  pen=0.080 mm  t=  279.6s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4 it 056] rms=   0.156 mm  rollouts=65  snaps=1  pen=0.080 mm  t=  284.1s  alpha=1 ls=1
+[S2_endpose20_state_lbfgs_s4] stopped: rms 0.0455 mm <= stop_rms 0.05 mm
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_endpose20_state_lbfgs_s4_shape.{pdf,svg}  3.50 x 2.80 in (88.9 x 71.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_endpose20_state_lbfgs_s4_error.{pdf,svg}  3.46 x 1.45 in (88.0 x 36.9 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2/S2_endpose20_state_lbfgs_s4_rms.{pdf,svg}  3.50 x 1.80 in (88.9 x 45.8 mm), font: Times New Roman
+[S2_endpose20_state_lbfgs_s4] final rms 0.046 mm (best 0.046 mm), solved True, 56 updates, 66 rollouts, 0 failed, max penetration 0.080 mm, 289s -> /home/sciarm20/neural-control/runs/exp1_S_20261130-1119/S2
