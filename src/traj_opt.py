@@ -420,6 +420,17 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
                       "energy_elastic": np.full(M, np.nan), "energy_contact": np.full(M, np.nan),
                       "energy_gravity": np.full(M, np.nan),
                       "strain": np.full(M, np.nan), "self_clearance": np.full(M, np.nan)}
+    if getattr(env, "gripper_keepout", None) is not None:
+        from contact import gripper_keepout
+        commands_to_check = U.preview_commands() if isinstance(U, OnlineGradient) else U
+        hit = gripper_keepout(env, commands_to_check)
+        if hit is not None:
+            out.update(ok=False, reason="gripper_keepout", skipped=True,
+                       step_reason=f"active clamp edge at control step {hit + 1}")
+            return out
+    keepout_reporting = getattr(env, "gripper_keepout", None) is not None
+    penetration_limit = getattr(env, "penetration_limit", None)
+    penetration_pegs = getattr(env, "penetration_pegs", pegs)
     for k in range(M):
         u_k = U[k]
         try:
@@ -454,6 +465,15 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         if hit:
             out.update(ok=False, reason=f"tunneled through peg {hit} at step {k}")
             break
+        reports = [peg.report(q) for peg in penetration_pegs] if penetration_limit is not None else None
+        if reports:
+            j, worst = max(enumerate(reports), key=lambda item: item[1]["max_penetration"])
+            depth = worst["max_penetration"]
+            if depth > penetration_limit:
+                out.update(ok=False, reason="penetration_over_limit",
+                           max_penetration=max(depth, out["max_penetration"]),
+                           step_reason=f"step {k + 1}, peg {j}, penetration {depth:.9g} m")
+                break
         if info.get("snap"):
             out["snaps"] += 1
             out["snap_steps"].append(k)
@@ -476,7 +496,16 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         Phi = float(env.energy.total_twist(q))       # theta^{ne-1} - theta^0 + sum refTwist
         out["max_abs_twist"] = max(out["max_abs_twist"], abs(Phi))
         for j, peg in enumerate(pegs):
-            rep = peg.report(q)
+            rep = reports[j] if reports is not None else peg.report(q)
+            if keepout_reporting:
+                for key, value in (("peak_force_state", "force"),
+                                   ("peak_penetration_state", "max_penetration")):
+                    previous = out.get(key)
+                    if rep[value] > (previous[value] if previous else 0.0):
+                        edge = int(np.argmin(rep["edge_clearance"]))
+                        out[key] = {"step": k + 1, "peg": j, "force": rep["force"],
+                                    "max_penetration": rep["max_penetration"],
+                                    "deepest_edge": edge, "edges_from_active_clamp": nseg - 1 - edge}
             out["max_penetration"] = max(out["max_penetration"], rep["max_penetration"])
             out["end_contact"] = out["end_contact"] or rep["end_contact"]
             if out["onset"][j] is None and rep["touching_edges"].any():
@@ -665,6 +694,15 @@ class OnlineGradient:
     def __len__(self):
         return self.M
 
+    def preview_commands(self):
+        """Make a geometry-only pass using the same arithmetic as streaming."""
+        commands = np.empty((self.M, len(self.u0)))
+        u = self.u0.copy()
+        for k in range(self.M):
+            u[self.k_end:] += self.dlam * self.param.rate_at(self.xi, k)
+            commands[k] = u
+        return commands
+
     def __getitem__(self, k):
         if k != self._next:
             raise IndexError(f"OnlineGradient: command {k} asked for out of order (next is {self._next})")
@@ -759,7 +797,8 @@ class Evaluator:
                 "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
                 "final_touching",
                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
-                "max_dalpha_ref", "max_drefTwist", "descents", "descent_failed", "step_reason")
+                "max_dalpha_ref", "max_drefTwist", "descents", "descent_failed", "step_reason",
+                "peak_force_state", "peak_penetration_state")
 
     def __init__(self, env, checkpoint, param, u0, k_end, target_shape=None, nodes=None, *,
                  grad_method="state", jac_reg=0.0, ws_bounds=None, workspace="reject",
@@ -949,6 +988,8 @@ class Evaluator:
         for k in ("max_dalpha_ref", "max_drefTwist", "descents", "descent_failed"):
             lg[k].append(res.get(k, np.nan))
         lg["step_reason"].append(res.get("step_reason", ""))
+        for name in ("peak_force_state", "peak_penetration_state"):
+            lg[name].append(res.get(name))
         self.write_log({"type": "eval", "idx": ev["idx"], **{k: v[-1] for k, v in lg.items()}})
 
 

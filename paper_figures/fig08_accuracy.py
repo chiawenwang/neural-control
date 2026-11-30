@@ -17,10 +17,10 @@ Data: the gradient checks of the code repository, seed 0, at the common
 initialization of each scene (written by ``scripts/train_shape.py check`` and
 ``scripts/train_path.py check``):
 
-    S1 = ../runs/shape_p1/checks/check_P1_net_s0.json   (target P1, shape task)
-    S2 = ../runs/shape_w1/checks/check_W1_net_s0.json   (target W1, shape task)
-    P1 = ../runs/path_p1/checks/check_P1_net_s0.json    (path task)
-    P2 = ../runs/path_p2/checks/check_P2_net_s0.json    (path task; added
+    S1 = ../runs/exp0_original_2008/shape_p1/checks/check_P1_net_s0.json   (target P1, shape task)
+    S2 = ../runs/exp0_original_2008/shape_w1/checks/check_W1_net_s0.json   (target W1, shape task)
+    P1 = ../runs/exp0_original_2008/path_p1/checks/check_P1_net_s0.json    (path task)
+    P2 = ../runs/exp0_original_2008/path_p2/checks/check_P2_net_s0.json    (path task; added
          automatically as soon as the file exists)
 
 Scenes whose check file is missing are skipped, so the figure grows from
@@ -64,10 +64,10 @@ import tro_style as ts                                     # noqa: E402
 # ------------------------------------------------------------------ inputs
 #: (paper name, check file relative to the repository root)
 SCENES = [
-    ("S1", "runs/shape_p1/checks/check_P1_net_s0.json"),
-    ("S2", "runs/shape_w1/checks/check_W1_net_s0.json"),
-    ("P1", "runs/path_p1/checks/check_P1_net_s0.json"),
-    ("P2", "runs/path_p2/checks/check_P2_net_s0.json"),
+    ("S1", "runs/exp0_original_2008/shape_p1/checks/check_P1_net_s0.json"),
+    ("S2", "runs/exp0_original_2008/shape_w1/checks/check_W1_net_s0.json"),
+    ("P1", "runs/exp0_original_2008/path_p1/checks/check_P1_net_s0.json"),
+    ("P2", "runs/exp0_original_2008/path_p2/checks/check_P2_net_s0.json"),
 ]
 
 # ------------------------------------------------------------------ look

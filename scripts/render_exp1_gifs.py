@@ -102,16 +102,21 @@ def compare(base, out, seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", type=Path, default=Path("runs/n31"))
-    parser.add_argument("--out", type=Path, default=Path("runs/n31/exp1_gifs"))
+    parser.add_argument("--base", type=Path, required=True)
+    parser.add_argument("--out", type=Path, help="figure output directory (default: BASE/figures)")
     parser.add_argument("--workers", type=int, default=7)
     parser.add_argument("--dpi", type=int, default=60)
     parser.add_argument("--frames", type=int, default=51)
     parser.add_argument("--seed", type=int, choices=range(5), default=0)
     parser.add_argument("--gifs-in-scene", action="store_true")
+    parser.add_argument("--all-seeds", action="store_true")
     args = parser.parse_args()
+    args.out = args.out or args.base / "figures"
     args.out.mkdir(parents=True, exist_ok=True)
-    compare(args.base, args.out, args.seed)
+    seeds = range(5) if args.all_seeds else (args.seed,)
+    for seed in seeds:
+        if not args.all_seeds or any(args.base.glob(f"S[12]/*_s{seed}.json")):
+            compare(args.base, args.out, seed)
     jobs = [(p, p.parent if args.gifs_in_scene else args.out, args.dpi, args.frames) for label in ("S1", "S2")
             for p in sorted((args.base / label).glob(f"{label}_*_s[0-4].json"))
             if p.with_suffix(".npz").is_file()]

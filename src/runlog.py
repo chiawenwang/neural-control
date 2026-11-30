@@ -5,7 +5,7 @@ Every run gets a self-contained directory, so runs are separate, comparable
 entries rather than piling into one directory where a later run buries an
 earlier one::
 
-    experiments/<experiment_name>/runs/<timestamp>/
+    runs/<experiment_name>/runs/<timestamp>/
         config.yaml             the fully resolved config, as actually used
         meta.json               git commit, rod/env description
         log.jsonl               one JSON record per epoch or segment
@@ -86,7 +86,7 @@ def _fmt(v):
 class RunLogger:
     """Writes one run's directory.  Cheap enough to always leave on."""
 
-    def __init__(self, cfg, env=None, root=None, tag=None, enabled=True):
+    def __init__(self, cfg, env=None, root=None, tag=None, enabled=True, output_dir=None):
         self.enabled = bool(enabled)
         self.t0 = time.time()
         self.n_records = 0
@@ -100,7 +100,8 @@ class RunLogger:
         exp = (cfg.get("output") or {}).get("experiment_name", "run")
         #: Where a run's own figures belong. With logging off there is no run
         #: directory, so they fall back to the experiment directory.
-        self.experiment_dir = os.path.join(str(root), "experiments", str(exp))
+        self.experiment_dir = (os.fspath(output_dir) if output_dir is not None
+                               else os.path.join(str(root), "runs", str(exp)))
         self.artifact_dir = self.experiment_dir
         if not self.enabled:
             os.makedirs(self.experiment_dir, exist_ok=True)

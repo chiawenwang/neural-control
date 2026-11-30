@@ -55,9 +55,22 @@ def markdown(base, rows, start, end):
                                           'solve_rms', 'stop_rms', 'stop_margin', 'adam')}
     lines = ['# Experiment 1 · S', '', f'- Start {start}', f'- End {end}',
              '- Commit ' + repro.get('git', {}).get('commit', 'unknown'),
-             f'- Settings {json.dumps(settings)}', '',
+             f'- Settings {json.dumps(settings)}',
+             f'- Maximum rollouts per run: {train.get("max_rollouts", "—")}', '',
              '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions |',
              '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    copied = base / "copied_s1.json"
+    spec = repro.get("config_resolved", {}).get("task", {}).get("shape_targets", {})
+    margin = next((item["gripper_keepout"] for item in spec.values() if "gripper_keepout" in item), None)
+    if margin is not None:
+        lines[7:7] = [f'- Active clamp edge keepout: peg radius + rod radius + {margin*1000:g} mm.',
+                      ('- Penetration is recorded only. Tunneling rejection remains active.'
+                       if train.get("penetration_limit") is None else
+                       f'- Penetration above {1000*train["penetration_limit"]:g} mm is rejected in training and evaluation. Tunneling rejection remains active.')]
+    if copied.is_file():
+        origin = json.loads(copied.read_text())
+        lines[7:7] = [f'- S1 copied from {origin["directory"]}, commit {origin["commit"]}.',
+                      '- S2 executed in this batch.']
     def mid(values):
         return f'{median(values):.4g}' if values else '—'
     for (scene, method), rs in sorted(groups.items()):
@@ -74,18 +87,19 @@ def markdown(base, rows, start, end):
         lines += ['', f'Common e_fit = {1000*floor:.6f} mm.']
         if margin is not None and train.get("stop_rms") is None:
             lines.append(f'Stopping tolerance = {1000*(floor+margin):.6f} mm.')
-    lines += ['', 'S1 is exempt from the first 30 contact-free steps. S2 retains this design criterion.',
-              '', '## First recorded hit above the fit reference', '',
-              '| Scene | Method | Median RMS − e_fit (mm) | ' + ' | '.join(f'+{x:g} mm' for x in LEVELS_MM) + ' |',
-              '|---|---|---:|' + '---:|' * len(LEVELS_MM)]
-    for (scene, method), rs in sorted(groups.items()):
-        ex = [1000*r["excess_rms"] for r in rs if r.get("excess_rms") is not None]
-        values = [scene, method, mid(ex)]
-        for level in LEVELS_MM:
-            key = f"hit_{level:g}mm"
-            hits = [r[key] for r in rs if r.get(key) is not None]
-            values.append(f"{len(hits)}/{len(rs)} · {mid(hits)}")
-        lines.append('| ' + ' | '.join(values) + ' |')
+    for scene in ("S1", "S2"):
+        lines += ["", f"## {scene} absolute RMS hits and median first-hit rollout", "",
+                  "| Method | " + " | ".join(f"{level:g} mm" for level in LEVELS_MM) + " |",
+                  "|---|" + "---:|" * len(LEVELS_MM)]
+        for (label, method), rs in sorted(groups.items()):
+            if label != scene:
+                continue
+            values = [method]
+            for level in LEVELS_MM:
+                key = f"hit_{level:g}mm"
+                hits = [r[key] for r in rs if r.get(key) is not None]
+                values.append(f"{len(hits)}/{len(rs)} · {mid(hits)}")
+            lines.append("| " + " | ".join(values) + " |")
     lines += ['', '## Individual runs', '',
               '| Scene | Method | Seed | Status | RMS (mm) | RMS − e_fit (mm) | Solved | Rollouts | Snaps | Infeasible | W violation | Peak penetration (mm) | Gap step | Target-side branch |',
               '|---|---|---:|---|---:|---|---:|---:|---:|---:|---:|---|']
@@ -101,7 +115,7 @@ def markdown(base, rows, start, end):
     (base / 'summary.md').write_text('\n'.join(lines) + '\n')
 
 
-LEVELS_MM = (5, 1, .3, .1, .05, .01)
+LEVELS_MM = (5, 1, .3, .1, .05)
 
 
 def recorded_errors(result, record):
@@ -127,7 +141,7 @@ def convergence_figures(base, rows):
     directory = base / "figures"
     directory.mkdir(exist_ok=True)
     steps = np.arange(1, 301)
-    for excess in (False, True):
+    for excess in (False,):
         fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), sharex=True, sharey=True,
                                  layout="constrained")
         for scene, ax in zip(("S1", "S2"), axes):

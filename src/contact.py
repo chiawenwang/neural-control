@@ -383,6 +383,26 @@ class PegObstacle:
         return [surf]
 
 
+def gripper_keepout(env, controls):
+    """Return the first control index whose active clamped edge enters keepout."""
+    rule = getattr(env, "gripper_keepout", None)
+    if rule is None:
+        return None
+    centers, limits = rule
+    u = np.asarray(controls, dtype=float)
+    if not u.size:
+        return None
+    th, ph = u[:, -3], u[:, -2]
+    axis = np.column_stack((np.cos(th) * np.cos(ph), np.sin(ph)))
+    edge = -env.deltaL * axis
+    offset = u[:, None, [-6, -4]] - centers[None, :, :]
+    denom = np.maximum(np.sum(edge * edge, axis=1), 1e-30)
+    t = np.clip(-np.sum(offset * edge[:, None, :], axis=-1) / denom[:, None], 0, 1)
+    distance_sq = np.sum((offset + t[..., None] * edge[:, None, :])**2, axis=-1)
+    hits = np.flatnonzero(np.any(distance_sq <= limits**2, axis=1))
+    return int(hits[0]) if hits.size else None
+
+
 def any_crossed(obstacles, q_prev, q_new):
     """Whether a step from ``q_prev`` to ``q_new`` passes the rod through any obstacle
     that can tell (``crossed``; the pegs)."""

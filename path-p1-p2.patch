@@ -93,7 +93,7 @@ index 0000000..05bbc20
 +# and a rollout with a snap-through is rejected (the rod must stay on the
 +# branch of the initial equilibrium). Run by scripts/train_path.py:
 +#
-+#   bash scripts/run_path_batch.sh P1 runs/path_p1 6
++#   bash scripts/run_path_batch.sh P1 runs/exp0_original_2008/path_p1 6
 +#
 +# Scene: that of configs/task_tracking_peg_3d.yaml (the old pipeline,
 +# scripts/train_tracking.py, left unchanged), with three changes that make it
@@ -245,7 +245,7 @@ index 0000000..a8cb90a
 +# the 3 DOF of the pose the mid-node path does not fix. The reference path is
 +# its mid-node trajectory with both pegs (reachable by construction).
 +#
-+#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/path_p2 6
++#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/exp0_original_2008/path_p2 6
 +# =============================================================================
 +env:
 +  dim: 3
@@ -361,7 +361,7 @@ index 0000000..e90090a
 +#
 +# Usage:
 +#   bash scripts/run_path_batch.sh TARGET OUT NPROC [SEEDS] [EXTRA]
-+#   bash scripts/run_path_batch.sh P1 runs/path_p1 6                                 # the real batch
++#   bash scripts/run_path_batch.sh P1 runs/exp0_original_2008/path_p1 6                                 # the real batch
 +#   bash scripts/run_path_batch.sh P1 runs/path_smoke 2 "0" "--epochs 2 --no-gif"    # a smoke test
 +#
 +# EXTRA is appended to every train / greedy command. RESUME=1 skips every run whose
@@ -458,7 +458,7 @@ index 0000000..49e1629
 +
 +Usage
 +-----
-+    bash scripts/run_path_batch.sh P1 runs/path_p1 6                 # the whole batch
++    bash scripts/run_path_batch.sh P1 runs/exp0_original_2008/path_p1 6                 # the whole batch
 +    bash scripts/run_path_batch.sh P1 runs/smoke 2 "0" "--epochs 2"  # smoke test
 +
 +    C=configs/task_path_peg_3d.yaml

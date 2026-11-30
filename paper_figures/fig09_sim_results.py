@@ -61,10 +61,10 @@ import tro_style as ts                                     # noqa: E402
 # ------------------------------------------------------------------ inputs
 #: one panel per scene; skipped if its runs are missing
 SCENES = [
-    dict(name="S1", task="shape", run="runs/shape_p1", tag="P1"),
-    dict(name="S2", task="shape", run="runs/shape_w1", tag="W1"),
-    dict(name="P1", task="path", run="runs/path_p1", tag="P1"),
-    dict(name="P2", task="path", run="runs/path_p2", tag="P2"),
+    dict(name="S1", task="shape", run="runs/exp0_original_2008/shape_p1", tag="P1"),
+    dict(name="S2", task="shape", run="runs/exp0_original_2008/shape_w1", tag="W1"),
+    dict(name="P1", task="path", run="runs/exp0_original_2008/path_p1", tag="P1"),
+    dict(name="P2", task="path", run="runs/exp0_original_2008/path_p2", tag="P2"),
 ]
 SEEDS = range(5)
 BUDGET = 500                  # rollouts

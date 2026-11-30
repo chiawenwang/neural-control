@@ -694,7 +694,7 @@ def cmd_train(args):
 
     # RunLogger owns the TensorBoard writer: every result goes through
     # run.log(), so the JSON record and the scalars cannot drift apart.
-    run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
+    run = RunLogger(cfg, env=env, root=_ROOT, tag=name, output_dir=args.out,
                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
     out = Path(args.out) if args.out else Path(run.artifact_dir)
     out.mkdir(parents=True, exist_ok=True)

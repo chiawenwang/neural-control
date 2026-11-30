@@ -628,7 +628,7 @@ def cmd_train(args):
     env = S["env"]
     stop, stop_note = stop_tolerance(tr, S["target_rec"])
     name = f"{args.target}_{S['label']}_{gm}_{optimizer}{args.tag}_s{args.seed}"
-    run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
+    run = RunLogger(cfg, env=env, root=_ROOT, tag=name, output_dir=args.out,
                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
     run_dir = Path(run.artifact_dir) if getattr(run, "artifact_dir", None) else Path(args.out)
     ocfg = opt_settings(cfg, optimizer)

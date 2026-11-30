@@ -145,24 +145,82 @@ def supervisor_alive():
 
 
 def show_status(jobs):
+    from collections import defaultdict
+    from statistics import mean, median
+
     counts = dict(completed=0, running=0, failed=0, pending=0)
     alive = supervisor_alive()
-    failures = []
+    stamp = datetime.now().astimezone()
+    supervisor = read_json(CONTROL / "supervisor.json")
+    failures, active, durations = [], [], []
+    results = defaultdict(list)
+    def seconds(begin, end=None):
+        if not begin:
+            return 0
+        finish = datetime.fromisoformat(end) if end else stamp
+        return max(0, (finish - datetime.fromisoformat(begin)).total_seconds())
+    def time_label(value):
+        m, sec = divmod(int(value), 60)
+        h, minute = divmod(m, 60)
+        return f"{h:02d}:{minute:02d}:{sec:02d}"
     for j in jobs:
         prev = read_json(j.status)
         if complete(j):
             counts["completed"] += 1
+            if prev.get("start") and prev.get("end"):
+                durations.append(seconds(prev["start"], prev["end"]))
+            if j.method != "H1":
+                results[j.scene, j.method].append(read_json(j.result))
         elif prev.get("state") == "running" and alive:
             counts["running"] += 1
+            active.append((j, prev))
         elif prev.get("state") in ("failed", "budget", "running"):
             counts["failed"] += 1
             failures.append(j)
         else:
             counts["pending"] += 1
-    print("  ".join(f"{k}={v}" for k, v in counts.items()))
+    workers = max(1, int(supervisor.get("workers", 7)))
+    left = counts["pending"] + counts["running"]
+    eta = "—" if left and not durations else time_label(mean(durations)*left/workers if left else 0)
+    ends = [read_json(j.status).get("end") for j in jobs]
+    ended = max((x for x in ends if x), default=None) if not alive and not left else None
+    print("  ".join(f"{k}={v}" for k,v in counts.items()) +
+          f"  elapsed={time_label(seconds(supervisor.get('start'), ended))}  ETA≈{eta}")
+    if active:
+        print("Scene Method Seed Elapsed Rollouts Best RMS (mm) Infeasible")
+    for j, prev in active:
+        trials = []
+        path = j.result.with_suffix(".jsonl")
+        if path.is_file():
+            for line in path.read_text().splitlines():
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                if entry.get("type") == "eval":
+                    trials.append(entry)
+        loss = [v["rms"]*1000 for v in trials if v.get("ok") and v.get("rms") is not None]
+        if not trials and j.method == "greedy":
+            # Greedy writes its JSONL after evaluation.
+            progress = "— — —"
+        elif trials:
+            best = f"{min(loss):.3f}" if loss else "—"
+            progress = f"{trials[-1]['rollouts']} {best} {sum(not v['ok'] for v in trials)}"
+        else:
+            progress = "— — —"
+        print(f"{j.scene} {j.method} {j.seed} {time_label(seconds(prev.get('start')))} {progress}")
+    if results:
+        print("Completed  solved/done · median final RMS (mm)")
+    for method in sorted({m for _, m in results}):
+        cells = []
+        for scene in ("S1", "S2"):
+            rs = results.get((scene, method), [])
+            rms = [r["final_rms"]*1000 for r in rs if r.get("final_rms") is not None]
+            text = f"{median(rms):.3f}" if rms else "—"
+            cells.append(f"{scene} {sum(bool(r['solved']) for r in rs)}/{len(rs)} · {text}")
+        print(f"{method:15} " + "    ".join(cells))
     for j in failures:
-        print(f"{j.key}  {j.log}")
-
+        print(f"FAILED {j.key}  {j.log}")
 
 def summarize(jobs):
     rows = []
@@ -184,7 +242,7 @@ def summarize(jobs):
             row["final_max_penetration"] = r.get("final_max_penetration")
             budget, costs = recorded_errors(j.result, r)
             for level in LEVELS_MM:
-                hit = np.flatnonzero(costs <= floor + level / 1000)
+                hit = np.flatnonzero(costs <= level / 1000)
                 row[f"hit_{level:g}mm"] = float(budget[hit[0]]) if len(hit) else None
             if " <= stop_rms " in (r.get("stop") or ""):
                 row["rollouts_to_tolerance"] = r["rollouts"]
@@ -289,25 +347,27 @@ def run(jobs, workers):
                     record(f"{j.key} start pid={proc.pid}")
             if queue or active:
                 time.sleep(0.5)
-        rows = summarize(jobs)
+        rows = summarize(plan() if (BASE / "copied_s1.json").is_file() else jobs)
         if stop_at is None and time.monotonic() < deadline:
             (BASE / "figures").mkdir(exist_ok=True)
             try:
                 subprocess.run([sys.executable, str(ROOT / "scripts" / "render_exp1_gifs.py"),
                                 "--base", str(BASE), "--out", str(BASE / "figures"),
-                                "--gifs-in-scene", "--workers", str(workers)],
+                                "--gifs-in-scene", "--all-seeds", "--workers", str(workers)],
                                env=env, check=True, timeout=max(1, deadline - time.monotonic()))
             except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
                 record(f"rendering incomplete: {exc}")
         convergence_figures(BASE, rows)
         markdown(BASE, rows, batch_start, now())
+        from exp1_finish import export_run_details
+        export_run_details(BASE, rows)
         record("summary written")
 
 
-def reviewed_inputs(source):
+def reviewed_inputs(source, scenes=("S1", "S2")):
     """Locate the complete set of reviewed targets and shared initializations."""
     inputs = [(source / "config", BASE / "config")]
-    for scene in ("S1", "S2"):
+    for scene in scenes:
         for kind in ("targets", "inits"):
             directory = source / scene / kind
             names = [scene] if kind == "targets" else [f"{scene}_s{i}" for i in range(5)]
@@ -316,26 +376,28 @@ def reviewed_inputs(source):
                     if not (directory / (name + ext)).is_file():
                         raise SystemExit(f"Missing reviewed input {directory / (name + ext)}")
             inputs.append((directory, BASE / scene / kind))
-    for name in ("pegs", "weave"):
+    for name in ("pegs" if scene == "S1" else "weave" for scene in scenes):
         cfg = source / "config" / f"task_shape_{name}_3d.yaml"
         if not cfg.is_file():
             raise SystemExit(f"Missing reviewed config {cfg}")
     target = []
-    for scene in ("S1", "S2"):
+    for scene in scenes:
         with np.load(source / scene / "targets" / f"{scene}.npz", allow_pickle=False) as archive:
             target.append(archive["shape"])
-    if not np.array_equal(*target):
+    if len(target) == 2 and not np.array_equal(*target):
         raise SystemExit("S1 and S2 must have identical frozen target arrays")
     return inputs
 
 
-def prepare(source):
-    inputs = reviewed_inputs(source)
+def prepare(source, scenes=("S1", "S2")):
+    inputs = reviewed_inputs(source, scenes)
     if BASE.exists():
         raise SystemExit(f"Experiment directory already exists: {BASE}; use resume mode")
     snapshots = {}
     approach_files = []
     for scene, task in (("S1", "pegs"), ("S2", "weave")):
+        if scene not in scenes:
+            continue
         filename = f"task_shape_{task}_3d.yaml"
         config = yaml.safe_load((source / "config" / filename).read_text())
         spec = config["task"]["shape_targets"][scene]
@@ -350,7 +412,7 @@ def prepare(source):
         if "frozen_target" in spec:
             original = Path(spec["frozen_target"])
             frozen = source / "config" / original.name
-            if original.is_absolute() or not frozen.is_file():
+            if not frozen.is_file():
                 frozen = ROOT / original
             if not frozen.is_file():
                 raise SystemExit(f"Missing frozen target for {scene}: {frozen}")
@@ -374,6 +436,74 @@ def prepare(source):
         (BASE / name).mkdir(exist_ok=True)
 
 
+def check_reuse(source, previous):
+    """Verify the source is a new initialization for the archived scene."""
+    config = "task_shape_weave_3d.yaml"
+    def protocol(root):
+        value = yaml.safe_load((root / "config" / config).read_text())
+        spec = value["task"]["shape_targets"]["S2"]
+        spec.pop("frozen_target", None)
+        spec.pop("gripper_keepout", None)
+        return value
+    if protocol(source) != protocol(previous):
+        raise SystemExit("S2 configuration differs from the previous batch")
+    for scene in ("S1", "S2"):
+        root = previous if scene == "S1" else source
+        with np.load(root / scene / "targets" / f"{scene}.npz", allow_pickle=False) as target:
+            if scene == "S1":
+                common = target["shape"]
+            elif not np.array_equal(common, target["shape"]):
+                raise SystemExit("Copied S1 and new S2 must share the same frozen target")
+    with np.load(previous / "S2/targets/S2.npz", allow_pickle=False) as old, \
+         np.load(source / "S2/targets/S2.npz", allow_pickle=False) as new:
+        if not np.array_equal(old["U_ref"], new["U_ref"]):
+            raise SystemExit("S2 design commands differ from the previous batch")
+    for seed in range(5):
+        path = Path("S2/inits") / f"S2_s{seed}.npz"
+        with np.load(previous / path, allow_pickle=False) as old, \
+             np.load(source / path, allow_pickle=False) as new:
+            if np.array_equal(old["U_init"], new["U_init"]):
+                raise SystemExit(f"S2 seed {seed} still uses the previous initialization")
+    repro = read_json(previous / "S1/S1_net_state_lbfgs_s0.json").get("repro", {})
+    commit = repro.get("git", {}).get("commit")
+    if not commit:
+        raise SystemExit("Previous S1 has no recorded commit")
+    modified = set(subprocess.check_output(["git", "diff", "--name-only", commit, "--", "src/"],
+                                           cwd=ROOT, text=True).splitlines())
+    keepout = yaml.safe_load((source / "config" / config).read_text())["task"]["shape_targets"]["S2"].get("gripper_keepout")
+    keepout_files = {"src/contact.py", "src/traj_opt.py", "src/greedy_control.py"}
+    if modified and not (keepout is not None and modified <= keepout_files):
+        raise SystemExit("src/ differs from the previous batch")
+    if subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", "src/"],
+                               cwd=ROOT):
+        raise SystemExit("src/ contains untracked files")
+    return commit
+
+
+def copy_s1(previous, commit):
+    shutil.copytree(previous / "S1", BASE / "S1")
+    shutil.copytree(previous / "checks/S1", BASE / "checks/S1")
+    for path in (previous / "logs").glob("exp1_S1_*"):
+        if path.is_file():
+            shutil.copy2(path, CONTROL / path.name)
+    for path in (previous / "logs/jobs").glob("S1_*.json"):
+        target = CONTROL / "jobs" / path.name
+        target.parent.mkdir(exist_ok=True)
+        shutil.copy2(path, target)
+    for name in ("task_shape_pegs_3d.yaml", "task_shape_pegs_3d_frozen.json", "S1_initial_approach.npz"):
+        path = previous / "config" / name
+        if path.is_file():
+            shutil.copy2(path, BASE / "config" / name)
+    jobs = selected_jobs(("S1",))
+    if len(jobs) != 56 or not all(complete(j) and j.log.is_file() for j in jobs):
+        raise SystemExit("Copied S1 data or logs are incomplete")
+    write_json(BASE / "copied_s1.json", {"directory": previous.name, "commit": commit})
+
+
+def selected_jobs(scenes):
+    return [job for job in plan() if job.scene in scenes]
+
+
 def main():
     global BASE, CONTROL
     parser = argparse.ArgumentParser(description=__doc__)
@@ -381,19 +511,45 @@ def main():
     parser.add_argument("--workers", type=int, default=7)
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--scenes", choices=("S1", "S2"), nargs="+")
+    parser.add_argument("--reuse-s1", type=Path)
     args = parser.parse_args()
     BASE = args.directory.resolve()
     CONTROL = BASE / "logs"
+    selection = BASE / "scenes.json"
+    saved = read_json(selection).get("scenes")
+    if saved and args.scenes and set(saved) != set(args.scenes):
+        parser.error("scene selection differs from the prepared batch")
+    scenes = args.scenes or saved or ("S1", "S2")
     if args.action == "prepare":
         if args.source is None:
             parser.error("prepare requires --source")
-        prepare(args.source.resolve())
+        source = args.source.resolve()
+        previous = args.reuse_s1.resolve() if args.reuse_s1 else None
+        if previous and tuple(scenes) != ("S2",):
+            parser.error("--reuse-s1 requires --scenes S2")
+        reviewed_inputs(source, scenes)
+        commit = check_reuse(source, previous) if previous else None
+        prepare(source, scenes)
+        if previous:
+            copy_s1(previous, commit)
+        if args.scenes:
+            write_json(selection, {"scenes": scenes})
         return
     if not 1 <= args.workers <= 7:
         parser.error("--workers must be between 1 and 7")
-    jobs = plan()
+    jobs = selected_jobs(scenes)
+    smoke = read_json(BASE / "smoke.json")
+    if smoke:
+        jobs = [j for j in jobs if j.key == "S1_state_lbfgs_s0"]
+        if len(jobs) != 1:
+            parser.error("the smoke config must include S1")
+        from dataclasses import replace
+        jobs = [replace(jobs[0], command=jobs[0].command + ["--max-rollouts", "3"])]
     if args.action == "run":
-        reviewed_inputs(BASE)
+        reviewed_inputs(BASE, scenes)
+        if (BASE / "copied_s1.json").is_file() and not all(complete(j) for j in selected_jobs(("S1",))):
+            raise SystemExit("Copied S1 results are incomplete")
         run(jobs, args.workers)
     elif args.action == "status":
         show_status(jobs)

@@ -446,6 +446,7 @@ train:
   max_failures: 20            # stop after this many failed rollouts
   solve_rms: 5.0e-3           # [m] "solved" threshold of the evaluation
   max_penetration: 5.0e-4     # [m] admissible penetration of the rod surface
+  penetration_limit: null  # [m] optional rollout rejection limit
   workspace: reject           # reject | record
   reject_snap: false          # true: a rollout with a snap flag is infeasible (trajectory objectives)
   adam:
@@ -462,7 +463,7 @@ output:
   experiment_name: dlo_final_shape
 
   # Per-run training log. Each run writes a self-contained directory under
-  # experiments/<experiment_name>/runs/<timestamp>-<job>/ holding the resolved
+  # runs/<experiment_name>/runs/<timestamp>-<job>/ holding the resolved
   # config, the environment/git metadata, one JSON record per epoch or
   # segment (flushed as it goes, so a killed run keeps what it had), and a
   # final summary that also records how the run ended. Read one back with

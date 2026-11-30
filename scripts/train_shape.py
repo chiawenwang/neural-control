@@ -120,6 +120,25 @@ def opt_settings(cfg, optimizer):
 
 
 def make_env(cfg, pegs=True):
+    env, checkpoint = _make_env(cfg, pegs)
+    if not pegs:
+        return env, checkpoint
+    specs = cfg.task.get("shape_targets") or {}
+    margin = next((spec["gripper_keepout"] for spec in specs.values()
+                   if spec.get("gripper_keepout") is not None), None)
+    limit = cfg.train.get("penetration_limit")
+    if margin is not None or limit is not None:
+        obstacles = T.pegs_of(env)
+        if limit is not None:
+            env.penetration_limit = float(limit)
+            env.penetration_pegs = obstacles
+        if margin is not None and obstacles:
+            env.gripper_keepout = (np.array([[p.cx, p.cz] for p in obstacles]),
+                                   np.array([p.radius + env.R_outer + float(margin) for p in obstacles]))
+    return env, checkpoint
+
+
+def _make_env(cfg, pegs=True):
     """Environment at the settled initial equilibrium: ``(env, checkpoint)``."""
     specs = (cfg.get("task") or {}).get("shape_targets") or {}
     approach = next((spec["initial_approach"] for spec in specs.values()
@@ -463,6 +482,9 @@ def cmd_targets(args):
               f"\n   criteria: {'all OK' if rec_json['criteria_ok'] else criteria_failures(checks)}",
               flush=True)
     plot_targets(out, names, env)
+    from plot_shape_initialization import plot_initialization
+    for name in names:
+        plot_initialization(out.parent, name, cfg, env, checkpoint)
     if failed:
         print(f"criteria NOT met: {failed} (config {args.config}); see targets/<name>.json criteria_values")
 
@@ -593,7 +615,8 @@ def peg_sides(env, X):
     return out
 
 
-def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_shape, nodes, u0):
+def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_shape, nodes, u0,
+                    *, plot=True):
     """The common initialization of (target, seed), calibrated and cached.
 
     Direction: ``initial_commands`` (seeded).  Amplitude: a factor ``c`` on the
@@ -675,6 +698,9 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
                 d.mkdir(parents=True, exist_ok=True)
                 np.savez_compressed(f.with_suffix(".npz"), U_init=U)
                 json.dump(rec, open(f, "w"), indent=1, default=_json_default)
+                if plot:
+                    from plot_shape_initialization import plot_initialization
+                    plot_initialization(out_dir, target, cfg, env, checkpoint)
                 return U, rec
             if not same or (lo <= rms <= hi and need_contact and not touch):
                 break                          # wrong side / off the pegs: a new direction
@@ -686,6 +712,23 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
             json.dump(tried, stream, indent=1, default=_json_default)
     raise SystemExit(f"no admissible initialization in the band {lo * 1e3:.0f}-{hi * 1e3:.0f} mm "
                      f"for {target}, seed {seed}: {tried[-3:]}")
+
+
+def cmd_inits(args):
+    """Generate or read the requested initializations and refresh their plots."""
+    from plot_shape_initialization import plot_initialization
+
+    cfg = experiment_config(args.config)
+    env, checkpoint = make_env(cfg)
+    u0 = initial_control(cfg)
+    nodes = T.free_nodes(env)
+    names = check_names(args.targets, built_targets(args.out))
+    for name in names:
+        target, design, _ = load_target(args.out, name, cfg, env)
+        for seed in args.seeds:
+            calibrated_init(cfg, args.out, name, seed, env, checkpoint, design,
+                            target, nodes, u0, plot=False)
+        plot_initialization(args.out, name, cfg, env, checkpoint)
 
 
 def initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, init, calib=None, piecewise=False):
@@ -768,8 +811,10 @@ def admissible(ev, cfg):
               "no_self_contact": r.get("min_self_clearance", np.inf) >= 0.0,
               "no_cap_contact": not r["end_contact"]}
     specs = cfg.task.get("shape_targets") or {}
-    if not any(spec.get("record_penetration") for spec in specs.values()):
-        checks["penetration_le_max"] = r["max_penetration"] <= float(cfg.train.max_penetration)
+    limit = cfg.train.get("penetration_limit")
+    if limit is not None or not any(spec.get("record_penetration") for spec in specs.values()):
+        checks["penetration_le_max"] = r["max_penetration"] <= float(
+            cfg.train.max_penetration if limit is None else limit)
     if cfg.train.workspace == "reject":
         checks["in_workspace"] = r.get("ws_violation", 0.0) <= 1e-9
     return all(checks.values()), checks
@@ -800,7 +845,7 @@ def cmd_train(args):
     stop, stop_note = stop_tolerance(tr, S["target_rec"])
     variant = "_nopegs" if args.train_without_pegs else ""
     name = f"{args.target}_{S['label']}_{gm}_{optimizer}{variant}{args.tag}_s{args.seed}"
-    run = RunLogger(cfg, env=env, root=_ROOT, tag=name,
+    run = RunLogger(cfg, env=env, root=_ROOT, tag=name, output_dir=args.out,
                     enabled=bool((cfg.get("output") or {}).get("run_log", True)))
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -837,14 +882,14 @@ def cmd_train(args):
     xi_best = S["xi0"] if ev_fn.best is None else ev_fn.best["xi"]
     fin = evaluation(S, xi_final)
     adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
-    solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms))
+    solved = bool(fin["ok"] and adm and fin["rms"] < float(tr.solve_rms))
     # the best admissible rollout of the optimization (in the training scene), replayed in the
     # evaluation scene with everything recorded; the final one when they coincide
     best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, xi_best)
     evals = {}
     for tag, ev in (("init", init_eval), ("final", fin), ("best", best)):
         a_ok, a_ch = admissible(ev, cfg) if ev["ok"] else (False, {"all_steps_stable": False})
-        sv = bool(ev["ok"] and a_ok and ev["rms"] <= float(tr.solve_rms))
+        sv = bool(ev["ok"] and a_ok and ev["rms"] < float(tr.solve_rms))
         evals[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(tr.solve_rms),
                                             float(tr.max_penetration), tr.workspace),
                           diagnostics=rollout_diagnostics(ev["res"]))
@@ -884,6 +929,8 @@ def cmd_train(args):
         "evaluation": evals, "grad_impl": ev_fn.grad_impl,
         **end_record(start, ev_fn),
     }
+    if variant:
+        summary["training_final_rms"] = None if final_ev is None else float(final_ev["rms"])
     arrays = {"target_shape": S["target_shape"], "U_ref": S["U_ref"],
               "xi_init": S["xi0"], "xi_final": xi_final, "xi_best": xi_best,
               "U_init": init_eval["U"], "U_final": fin["U"], "U_best": best["U"],
@@ -1058,7 +1105,7 @@ def cmd_greedy(args):
     else:
         replay_dev = None
     adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
-    solved = bool(fin["ok"] and adm and fin["rms"] <= float(cfg.train.solve_rms))
+    solved = bool(fin["ok"] and adm and fin["rms"] < float(cfg.train.solve_rms))
     rms_steps = np.asarray(res["rms_final"], float)
     trials = np.asarray(res["trials"], float)
     summary = {
@@ -1624,7 +1671,7 @@ def cmd_verify(args):
 # ---------------------------------------------------------------- main
 
 def main():
-    cmds = ("train", "targets", "check", "jobs", "sweep", "greedy", "report", "figure", "verify")
+    cmds = ("train", "targets", "inits", "check", "jobs", "sweep", "greedy", "report", "figure", "verify")
     argv = sys.argv[1:]
     cmd = argv.pop(0) if argv and argv[0] in cmds else "train"
     ap = argparse.ArgumentParser(description=f"3D shape formation against pegs ({cmd})")
@@ -1633,14 +1680,15 @@ def main():
     if cmd == "targets":
         ap.add_argument("--audit-interpolation", action="store_true",
                         help="check inter-step rod/peg penetration for the designed motion")
-    if cmd in ("targets", "jobs", "sweep"):
+    if cmd in ("targets", "inits", "jobs", "sweep"):
         ap.add_argument("--targets", nargs="+", default=None)
     if cmd == "sweep":
         ap.add_argument("--param", choices=T.PARAMETERIZATIONS, default="net")
         ap.add_argument("--grad-method", dest="grad_method", choices=GRAD_METHODS, default="proxy")
         ap.add_argument("--pick", action="store_true", help="decide from the finished sweep runs")
-    if cmd == "jobs":
+    if cmd in ("inits", "jobs"):
         ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
+    if cmd == "jobs":
         ap.add_argument("--optimizers", nargs="+", choices=("adam", "lbfgs"), default=["adam", "lbfgs"])
         ap.add_argument("--grad-methods", nargs="+", choices=GRAD_METHODS, default=list(GRAD_METHODS))
         ap.add_argument("--param", choices=T.PARAMETERIZATIONS, default="net")
@@ -1694,7 +1742,7 @@ def main():
         ap.add_argument("--workspace", choices=("auto", "fit", "clip", "off"), default="off")
         ap.add_argument("--no-title", action="store_true")
     args = ap.parse_args(argv)
-    {"targets": cmd_targets, "check": cmd_check, "jobs": cmd_jobs, "sweep": cmd_sweep, "greedy": cmd_greedy,
+    {"targets": cmd_targets, "inits": cmd_inits, "check": cmd_check, "jobs": cmd_jobs, "sweep": cmd_sweep, "greedy": cmd_greedy,
      "figure": cmd_figure, "verify": cmd_verify,
      "report": lambda a: report(a.out, a.config), "train": cmd_train}[cmd](args)
 

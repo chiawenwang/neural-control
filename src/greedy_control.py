@@ -127,6 +127,11 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
     retreats = 0
     rec = {k: [] for k in ("step", "lam", "u", "q", "objective", "rms_target", "rms_final",
                            "twist", "snap", "substeps", "alpha", "cap", "trials")}
+    from contact import gripper_keepout
+
+    penetration_limit = getattr(env, "penetration_limit", None)
+    penetration_pegs = getattr(env, "penetration_pegs", ())
+
     rejected = {"newton": 0, "unstable": 0, "singular": 0, "no_decrease": 0}
     snap_trials = 0                                       # trials (kept or not) that snapped
 
@@ -188,6 +193,9 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
             env.set_state(state)
             un = u.copy()
             un[cols] += a * d * scale
+            if gripper_keepout(env, un[None, :]) is not None:
+                rejected["gripper_keepout"] = rejected.get("gripper_keepout", 0) + 1
+                continue
             trials += 1
             try:
                 _, _, info = env.step(un)
@@ -200,6 +208,11 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
                 continue
             if info["stable"] is False:
                 rejected["unstable"] += 1
+                continue
+            if penetration_limit is not None and any(
+                    peg.report(info["q"])["max_penetration"] > penetration_limit
+                    for peg in penetration_pegs):
+                rejected["penetration_over_limit"] = rejected.get("penetration_over_limit", 0) + 1
                 continue
             obj, _ = objective(env.positions(), un, tgt)
             if best is None or obj < best[0]:
