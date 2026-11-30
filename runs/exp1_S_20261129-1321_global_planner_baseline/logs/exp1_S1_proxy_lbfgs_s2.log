@@ -1,0 +1,18 @@
+Task: 3D shape formation, target S1 -- Straight compression on the target side; exempt from first 30 contact-free steps
+Trajectory: net (P = 4678), init designed (fit rms 2.67e-16)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.470631 mm (e_fit 0.461 + 0.01 mm) | 500 updates | 300 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 16.68 mm, pegs touched at the end [True, True], onset [0, 96]
+[S1_net_proxy_lbfgs_s2 it 001] rms=  16.201 mm  rollouts=5  snaps=0  pen=0.017 mm  t=    3.8s  alpha=0.0339 ls=4
+[S1_net_proxy_lbfgs_s2 it 002] rms=   6.021 mm  rollouts=9  snaps=0  pen=0.085 mm  t=    7.0s  alpha=8 ls=4
+[S1_net_proxy_lbfgs_s2 it 003] rms=   1.530 mm  rollouts=14  snaps=0  pen=0.088 mm  t=   11.6s  alpha=0.0415 ls=5
+[S1_net_proxy_lbfgs_s2 it 004] rms=   0.973 mm  rollouts=15  snaps=0  pen=0.089 mm  t=   12.5s  alpha=1 ls=1
+[S1_net_proxy_lbfgs_s2 it 005] rms=   0.716 mm  rollouts=16  snaps=0  pen=0.089 mm  t=   13.3s  alpha=1 ls=1
+[S1_net_proxy_lbfgs_s2 it 006] rms=   0.637 mm  rollouts=17  snaps=0  pen=0.089 mm  t=   14.1s  alpha=1 ls=1
+[S1_net_proxy_lbfgs_s2 it 007] rms=   0.636 mm  rollouts=40  snaps=0  pen=0.089 mm  t=   33.6s  alpha=0.00634 ls=6
+[S1_net_proxy_lbfgs_s2] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1/S1_net_proxy_lbfgs_s2_shape.{pdf,svg}  3.50 x 2.40 in (88.9 x 61.1 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1/S1_net_proxy_lbfgs_s2_error.{pdf,svg}  3.50 x 1.47 in (88.8 x 37.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1/S1_net_proxy_lbfgs_s2_rms.{pdf,svg}  3.50 x 1.81 in (88.9 x 45.9 mm), font: Times New Roman
+[S1_net_proxy_lbfgs_s2] final rms 0.636 mm (best 0.636 mm), solved True, 7 updates, 77 rollouts, 0 failed, max penetration 0.089 mm, 64s -> /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1

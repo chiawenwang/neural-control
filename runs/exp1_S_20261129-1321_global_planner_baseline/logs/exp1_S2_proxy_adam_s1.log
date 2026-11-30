@@ -1,0 +1,40 @@
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: net (P = 4678), init designed (fit rms 2.05e-16)
+Gradient: proxy   Optimizer: adam {'lr': 3e-05}
+Stop: rms <= 0.470631 mm (e_fit 0.461 + 0.01 mm) | 500 updates | 300 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 46.97 mm, pegs touched at the end [True, False], onset [89, None]
+[S2_net_proxy_adam_s1 it 010] rms=  41.503 mm  rollouts=11  snaps=0  pen=0.025 mm  t=    8.0s  
+[S2_net_proxy_adam_s1 it 020] rms=  41.692 mm  rollouts=21  snaps=0  pen=0.021 mm  t=   15.4s  
+[S2_net_proxy_adam_s1 it 030] rms=  40.472 mm  rollouts=31  snaps=0  pen=0.082 mm  t=   23.0s  
+[S2_net_proxy_adam_s1 it 040] rms=  40.174 mm  rollouts=41  snaps=0  pen=0.111 mm  t=   31.0s  
+[S2_net_proxy_adam_s1 it 050] rms=  41.397 mm  rollouts=51  snaps=0  pen=0.123 mm  t=   39.4s  
+[S2_net_proxy_adam_s1 it 060] rms=  42.508 mm  rollouts=61  snaps=0  pen=0.144 mm  t=   48.1s  
+[S2_net_proxy_adam_s1 it 070] rms=  43.372 mm  rollouts=71  snaps=0  pen=0.182 mm  t=   56.9s  
+[S2_net_proxy_adam_s1 it 080] rms=  44.073 mm  rollouts=81  snaps=0  pen=0.216 mm  t=   65.6s  
+[S2_net_proxy_adam_s1 it 090] rms=  44.509 mm  rollouts=91  snaps=0  pen=0.216 mm  t=   74.4s  
+[S2_net_proxy_adam_s1 it 100] rms=  44.749 mm  rollouts=101  snaps=0  pen=0.192 mm  t=   83.3s  
+[S2_net_proxy_adam_s1 it 110] rms=  44.932 mm  rollouts=111  snaps=0  pen=0.223 mm  t=   92.5s  
+[S2_net_proxy_adam_s1 it 120] rms=  45.153 mm  rollouts=121  snaps=0  pen=0.238 mm  t=  102.2s  
+[S2_net_proxy_adam_s1 it 130] rms=  45.360 mm  rollouts=131  snaps=0  pen=0.247 mm  t=  111.9s  
+[S2_net_proxy_adam_s1 it 140] rms=  45.531 mm  rollouts=141  snaps=0  pen=0.251 mm  t=  121.8s  
+[S2_net_proxy_adam_s1 it 150] rms=  45.613 mm  rollouts=151  snaps=0  pen=0.254 mm  t=  131.8s  
+[S2_net_proxy_adam_s1 it 160] rms=  45.604 mm  rollouts=161  snaps=0  pen=0.255 mm  t=  141.9s  
+[S2_net_proxy_adam_s1 it 170] rms=  45.522 mm  rollouts=171  snaps=0  pen=0.257 mm  t=  152.1s  
+[S2_net_proxy_adam_s1 it 180] rms=  45.380 mm  rollouts=181  snaps=0  pen=0.258 mm  t=  162.5s  
+[S2_net_proxy_adam_s1 it 190] rms=  45.208 mm  rollouts=191  snaps=0  pen=0.257 mm  t=  172.8s  
+[S2_net_proxy_adam_s1 it 200] rms=  45.125 mm  rollouts=201  snaps=0  pen=0.253 mm  t=  183.1s  
+[S2_net_proxy_adam_s1 it 210] rms=  45.052 mm  rollouts=211  snaps=0  pen=0.247 mm  t=  193.3s  
+[S2_net_proxy_adam_s1 it 220] rms=  44.941 mm  rollouts=221  snaps=0  pen=0.241 mm  t=  203.6s  
+[S2_net_proxy_adam_s1 it 230] rms=  44.837 mm  rollouts=231  snaps=0  pen=0.252 mm  t=  213.8s  
+[S2_net_proxy_adam_s1 it 240] rms=  44.654 mm  rollouts=241  snaps=0  pen=0.247 mm  t=  224.1s  
+[S2_net_proxy_adam_s1 it 250] rms=  44.434 mm  rollouts=251  snaps=0  pen=0.240 mm  t=  234.1s  
+[S2_net_proxy_adam_s1 it 260] rms=  44.292 mm  rollouts=261  snaps=0  pen=0.236 mm  t=  243.9s  
+[S2_net_proxy_adam_s1 it 270] rms=  44.251 mm  rollouts=271  snaps=0  pen=0.228 mm  t=  253.6s  
+[S2_net_proxy_adam_s1 it 280] rms=  43.938 mm  rollouts=281  snaps=0  pen=0.221 mm  t=  263.3s  
+[S2_net_proxy_adam_s1 it 290] rms=  43.819 mm  rollouts=291  snaps=0  pen=0.222 mm  t=  273.2s  
+[S2_net_proxy_adam_s1] stopped: rollout budget (300) used
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2/S2_net_proxy_adam_s1_shape.{pdf,svg}  3.50 x 2.85 in (88.9 x 72.3 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2/S2_net_proxy_adam_s1_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2/S2_net_proxy_adam_s1_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[S2_net_proxy_adam_s1] final rms 43.521 mm (best 40.055 mm), solved False, 299 updates, 300 rollouts, 0 failed, max penetration 0.212 mm, 282s -> /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2

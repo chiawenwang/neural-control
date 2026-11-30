@@ -1,0 +1,17 @@
+Task: 3D shape formation, target S1 -- Straight compression on the target side; exempt from first 30 contact-free steps
+Trajectory: rates (P = 600), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.470631 mm (e_fit 0.461 + 0.01 mm) | 500 updates | 300 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 18.87 mm, pegs touched at the end [True, True], onset [0, 55]
+[S1_rates_state_lbfgs_s3 it 001] rms=  16.759 mm  rollouts=5  snaps=0  pen=0.101 mm  t=    5.1s  alpha=8 ls=4
+[S1_rates_state_lbfgs_s3 it 002] rms=   7.904 mm  rollouts=7  snaps=0  pen=0.098 mm  t=    7.0s  alpha=0.65 ls=2
+[S1_rates_state_lbfgs_s3 it 003] rms=   6.922 mm  rollouts=8  snaps=0  pen=0.096 mm  t=    7.9s  alpha=1 ls=1
+[S1_rates_state_lbfgs_s3 it 004] rms=   2.872 mm  rollouts=9  snaps=0  pen=0.090 mm  t=    8.8s  alpha=1 ls=1
+[S1_rates_state_lbfgs_s3 it 005] rms=   1.680 mm  rollouts=10  snaps=0  pen=0.090 mm  t=    9.7s  alpha=1 ls=1
+[S1_rates_state_lbfgs_s3 it 006] rms=   0.998 mm  rollouts=11  snaps=0  pen=0.090 mm  t=   10.6s  alpha=1 ls=1
+[S1_rates_state_lbfgs_s3] stopped: rms 0.4587 mm <= stop_rms 0.470631 mm
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1/S1_rates_state_lbfgs_s3_shape.{pdf,svg}  3.50 x 2.41 in (88.9 x 61.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1/S1_rates_state_lbfgs_s3_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1/S1_rates_state_lbfgs_s3_rms.{pdf,svg}  3.50 x 1.81 in (88.9 x 45.9 mm), font: Times New Roman
+[S1_rates_state_lbfgs_s3] final rms 0.459 mm (best 0.459 mm), solved True, 6 updates, 12 rollouts, 0 failed, max penetration 0.090 mm, 12s -> /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S1

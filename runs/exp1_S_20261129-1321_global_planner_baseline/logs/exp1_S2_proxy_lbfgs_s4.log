@@ -1,0 +1,13 @@
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: net (P = 4678), init designed (fit rms 1.61e-16)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.470631 mm (e_fit 0.461 + 0.01 mm) | 500 updates | 300 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 48.54 mm, pegs touched at the end [True, False], onset [56, None]
+[S2_net_proxy_lbfgs_s4 it 001] rms=  41.734 mm  rollouts=5  snaps=0  pen=0.000 mm  t=    6.6s  alpha=0.0192 ls=4
+[S2_net_proxy_lbfgs_s4 it 002] rms=  41.444 mm  rollouts=23  snaps=0  pen=0.000 mm  t=   19.9s  alpha=0.0118 ls=18
+[S2_net_proxy_lbfgs_s4] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2/S2_net_proxy_lbfgs_s4_shape.{pdf,svg}  3.50 x 2.81 in (88.9 x 71.4 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2/S2_net_proxy_lbfgs_s4_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2/S2_net_proxy_lbfgs_s4_rms.{pdf,svg}  3.50 x 1.78 in (88.9 x 45.2 mm), font: Times New Roman
+[S2_net_proxy_lbfgs_s4] final rms 41.444 mm (best 41.444 mm), solved False, 2 updates, 57 rollouts, 2 failed, max penetration 0.000 mm, 48s -> /home/sciarm20/neural-control/runs/exp1_S_20261129-1321/S2
