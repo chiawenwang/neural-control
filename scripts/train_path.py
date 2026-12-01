@@ -93,7 +93,7 @@ from train_shape import (experiment_config as _shape_config, opt_settings,
                          rates_of, peg_sides, designed_commands, _json_default, _axes3d, INK, INK2, COLORS,
                          GRAD_METHODS, start_record, end_record, rollout_diagnostics, impl_flag,
                          stop_tolerance, target_criteria, workspace_report, criteria_failures,
-                         install_peg_rules, _make_env as _shape_make_env)
+                         install_peg_rules, keepout_record, _make_env as _shape_make_env)
 
 DEFAULT_CONFIG = _ROOT / "configs" / "task_path_peg_3d.yaml"
 
@@ -605,7 +605,7 @@ def evaluation(S, U, reject_snap=False):
     env = S["env"]
     res = T.rollout(env, S["checkpoint"], U, keep_J="last", record=True, reject_snap=reject_snap)
     res["ws_violation"] = T.workspace_violation(U, S["k_end"], S["ws"])
-    out = {"U": U, "res": res, "ok": res["ok"]}
+    out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"])}
     if res["ok"]:
         L, _, extra = S["objective"](env, res, 1.0 / S["M"])
         out.update(loss=L, rms=float(np.sqrt(L)), mids=extra["mids"], err=extra["err"],
@@ -614,8 +614,9 @@ def evaluation(S, U, reject_snap=False):
     return out
 
 
-def admissible(ev, cfg):
-    """Paper Sec. VII-A: as for S, plus no step flagged as a snap-through (P)."""
+def admissible(ev, cfg, env=None):
+    """Paper Sec. VII-A: as for S (with ``env``, the clamp edge clear of the gripper
+    keepout, ``keepout_clear``), plus no step flagged as a snap-through (P)."""
     r = ev["res"]
     checks = {"all_steps_stable": bool(r["ok"]),
               "in_workspace": cfg.train.workspace != "reject" or r.get("ws_violation", 0.0) <= 1e-9,
@@ -623,6 +624,9 @@ def admissible(ev, cfg):
               "penetration_le_max": r["max_penetration"] <= float(cfg.train.max_penetration),
               "no_cap_contact": not r["end_contact"],
               "no_snap": r["snaps"] == 0}
+    if env is not None and getattr(env, "gripper_keepout", None) is not None and ev.get("U") is not None:
+        from contact import gripper_keepout
+        checks["keepout_clear"] = gripper_keepout(env, ev["U"]) is None
     return all(checks.values()), checks
 
 
@@ -666,11 +670,11 @@ def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None, 
                                       gripper_node=env.nv - 1)
 
 
-def evaluations(cfg, named):
+def evaluations(cfg, named, env=None):
     """The paper's verdict (Sec. VII-A) of each ``(tag, ev)``, every check with its value."""
     out = {}
     for tag, ev in named:
-        a_ok, a_ch = admissible(ev, cfg) if ev["ok"] else (False, {"all_steps_stable": False})
+        a_ok, a_ch = admissible(ev, cfg, env) if ev["ok"] else (False, {"all_steps_stable": False})
         sv = bool(ev["ok"] and a_ok and ev["rms"] <= float(cfg.train.solve_rms))
         out[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(cfg.train.solve_rms),
                                           float(cfg.train.max_penetration), cfg.train.workspace),
@@ -745,7 +749,8 @@ def cmd_train(args):
                         reject_snap=bool(tr.reject_snap), grad_method=gm, jac_reg=float(tr.get("jac_reg", 0.0)),
                         ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
-                        grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl")
+                        grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
+                        boundary=getattr(env, "keepout_penalty", None))
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -753,7 +758,7 @@ def cmd_train(args):
     xi_final = S["xi0"] if final_ev is None else final_ev["xi"]
     xi_best = S["xi0"] if ev_fn.best is None else ev_fn.best["xi"]
     fin = evaluation(S, commands_of(S, xi_final))
-    adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
+    adm, adm_checks = admissible(fin, cfg, env) if fin["ok"] else (False, {"all_steps_stable": False})
     solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms))
     best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, commands_of(S, xi_best))
     first_below = lambda thr: next((i for i, it in enumerate(iters) if it["rms"] <= thr), None)  # noqa: E731
@@ -781,7 +786,9 @@ def cmd_train(args):
         "target": {k: S["target_rec"].get(k) for k in ("description", "build", "onset_step", "criteria_ok",
                                                          "contact_fraction", "path_length")},
         "best_final_rms": best.get("rms"), "best_is_final": best is fin,
-        "evaluation": evaluations(cfg, (("init", init_eval), ("final", fin), ("best", best))),
+        "keepout_mode": tr.get("keepout", "reject"),
+        "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
+        "evaluation": evaluations(cfg, (("init", init_eval), ("final", fin), ("best", best)), env),
         "grad_impl": ev_fn.grad_impl,
         **end_record(start, ev_fn),
     }
@@ -864,7 +871,7 @@ def cmd_greedy(args):
     fin = evaluation(S, U)
     replay_dev = (float(np.abs(np.array(fin["res"]["q_list"][-1]) - trk["q_list"][-1]).max())
                   if fin["ok"] else None)
-    adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
+    adm, adm_checks = admissible(fin, cfg, env) if fin["ok"] else (False, {"all_steps_stable": False})
     solved = bool(fin["ok"] and adm and fin["rms"] <= float(cfg.train.solve_rms))
     summary_rollouts = float((len(to["alphas"]) + 1) * len(trk["U"]) / env.Nsteps)
     summary = {
@@ -883,7 +890,8 @@ def cmd_greedy(args):
         "solved": solved, "admissible": adm, "admissibility": adm_checks,
         "iterates": [{"eval": 0, "rms": fin.get("rms", np.nan)}], "evals": {},
         "target": {kk: trec.get(kk) for kk in ("description", "build", "onset_step", "criteria_ok")},
-        "evaluation": evaluations(cfg, (("final", fin),)),
+        "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
+        "evaluation": evaluations(cfg, (("final", fin),), env),
         "counters_greedy": counters_greedy,
         "rollout_time_mean": t_run / max(summary_rollouts, 1e-12),
         **end_record(start),

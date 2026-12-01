@@ -130,7 +130,14 @@ def make_env(cfg, pegs=True):
 def install_peg_rules(env, cfg, specs):
     """The rollout rules of the pegs: ``env.gripper_keepout`` from the first target
     spec with ``gripper_keepout`` (margin [m] beyond peg + rod radius), and
-    ``env.penetration_limit`` from ``train.penetration_limit``."""
+    ``env.penetration_limit`` from ``train.penetration_limit``.
+
+    With ``train.keepout: penalty`` the keepout becomes a boundary loss,
+    ``env.keepout_penalty`` (traj_opt.BoundaryPenalty on the same radii,
+    ``train.keepout_penalty``), and the rollout rejects only
+    ``env.gripper_collision`` (peg + rod radius + ``hard_margin``; None when
+    null); ``env.gripper_keepout`` stays the evaluation's (and greedy's) rule.
+    """
     margin = next((spec["gripper_keepout"] for spec in specs
                    if spec.get("gripper_keepout") is not None), None)
     limit = cfg.train.get("penetration_limit")
@@ -140,8 +147,21 @@ def install_peg_rules(env, cfg, specs):
             env.penetration_limit = float(limit)
             env.penetration_pegs = obstacles
         if margin is not None and obstacles:
-            env.gripper_keepout = (np.array([[p.cx, p.cz] for p in obstacles]),
+            centers = np.array([[p.cx, p.cz] for p in obstacles])
+            env.gripper_keepout = (centers,
                                    np.array([p.radius + env.R_outer + float(margin) for p in obstacles]))
+            if cfg.train.get("keepout", "reject") == "penalty":
+                kp = cfg.train.get("keepout_penalty") or {}
+                env.keepout_penalty = T.BoundaryPenalty(
+                    centers, env.gripper_keepout[1], env.deltaL, eps=float(kp["smoothing"]),
+                    weight=float(kp["weight"]), dlam=1.0 / env.Nsteps,
+                    samples=kp.get("samples", (0.0, 0.5, 1.0)), offset=float(kp.get("offset", 0.0)))
+                hard = kp.get("hard_margin")
+                env.gripper_collision = None if hard is None else (
+                    centers, np.array([p.radius + env.R_outer + float(hard) for p in obstacles]))
+    if cfg.train.get("keepout", "reject") == "penalty" and getattr(env, "keepout_penalty", None) is None:
+        raise ValueError("train.keepout: penalty, but the scene has no gripper keepout (pegs and a "
+                         "target spec's gripper_keepout margin)")
 
 
 def _make_env(cfg, pegs=True):
@@ -802,7 +822,7 @@ def evaluation(S, xi, record=True):
     U = T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
     res = T.rollout(env, cp, U, keep_J="last", record=record)
     res["ws_violation"] = T.workspace_violation(U, S["k_end"], S["ws"])
-    out = {"U": U, "res": res, "ok": res["ok"]}
+    out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"])}
     if res["ok"]:
         L, _, X = T.terminal_loss(env, res["q_list"][-1], S["target_shape"], S["nodes"])
         out.update(loss=L, rms=float(np.sqrt(L)), shape=X,
@@ -810,12 +830,28 @@ def evaluation(S, xi, record=True):
     return out
 
 
-def admissible(ev, cfg):
-    """The paper's admissibility of a motion (Sec. VII-A, Evaluation)."""
+def keepout_record(env, U, k_end):
+    """``min_keepout``: the clamp edge's smallest clearance [m] of the keepout over
+    the commands ``U`` (contact.keepout_clearance, the rule of the admissibility;
+    None without a keepout), and ``loss_bnd``: their boundary loss (None unless
+    ``train.keepout: penalty``)."""
+    from contact import keepout_clearance
+    penalty = getattr(env, "keepout_penalty", None)
+    return {"min_keepout": keepout_clearance(env, U),
+            "loss_bnd": None if penalty is None else penalty.sequence(np.asarray(U)[:, k_end:])[0]}
+
+
+def admissible(ev, cfg, env=None):
+    """The paper's admissibility of a motion (Sec. VII-A, Evaluation); with ``env``
+    and its gripper keepout, also the active clamp edge clear of it at every step
+    (``keepout_clear``, whether the keepout was rejected or penalized in training)."""
     r = ev["res"]
     checks = {"all_steps_stable": bool(r["ok"]),
               "no_self_contact": r.get("min_self_clearance", np.inf) >= 0.0,
               "no_cap_contact": not r["end_contact"]}
+    if env is not None and getattr(env, "gripper_keepout", None) is not None and ev.get("U") is not None:
+        from contact import gripper_keepout
+        checks["keepout_clear"] = gripper_keepout(env, ev["U"]) is None
     specs = cfg.task.get("shape_targets") or {}
     limit = cfg.train.get("penetration_limit")
     if limit is not None or not any(spec.get("record_penetration") for spec in specs.values()):
@@ -878,7 +914,8 @@ def cmd_train(args):
                         S["nodes"], grad_method=gm, jac_reg=float(tr.get("jac_reg", 0.0)),
                         ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
-                        grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl")
+                        grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
+                        boundary=getattr(env, "keepout_penalty", None))
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -887,14 +924,15 @@ def cmd_train(args):
     xi_final = S["xi0"] if final_ev is None else final_ev["xi"]
     xi_best = S["xi0"] if ev_fn.best is None else ev_fn.best["xi"]
     fin = evaluation(S, xi_final)
-    adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
+    env_e = S["env_eval"]
+    adm, adm_checks = admissible(fin, cfg, env_e) if fin["ok"] else (False, {"all_steps_stable": False})
     solved = bool(fin["ok"] and adm and fin["rms"] < float(tr.solve_rms))
     # the best admissible rollout of the optimization (in the training scene), replayed in the
     # evaluation scene with everything recorded; the final one when they coincide
     best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, xi_best)
     evals = {}
     for tag, ev in (("init", init_eval), ("final", fin), ("best", best)):
-        a_ok, a_ch = admissible(ev, cfg) if ev["ok"] else (False, {"all_steps_stable": False})
+        a_ok, a_ch = admissible(ev, cfg, env_e) if ev["ok"] else (False, {"all_steps_stable": False})
         sv = bool(ev["ok"] and a_ok and ev["rms"] < float(tr.solve_rms))
         evals[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(tr.solve_rms),
                                             float(tr.max_penetration), tr.workspace),
@@ -926,6 +964,8 @@ def cmd_train(args):
         "final_max_abs_twist": fin["res"]["max_abs_twist"], "final_ws_violation": fin["res"]["ws_violation"],
         "final_onset": fin["res"]["onset"], "final_touching": fin["res"].get("final_touching"),
         "final_force": fin["res"].get("final_force"),
+        "keepout_mode": tr.get("keepout", "reject"),
+        "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
         "snaps_total": int(np.nansum(ev_fn.log["snaps"])),
         "updates_to_5mm": first_below(5e-3), "updates_to_1mm": first_below(1e-3),
         "iterates": iters,
@@ -1102,7 +1142,7 @@ def cmd_greedy(args):
     rep = T.rollout(env, cp, U, keep_J="last", record=True)
     ws = T.workspace_violation(U, k_end, workspace_bounds(cfg, len(cols)))
     rep["ws_violation"] = ws
-    fin = {"U": U, "res": rep, "ok": rep["ok"]}
+    fin = {"U": U, "res": rep, "ok": rep["ok"], **keepout_record(env, U, k_end)}
     if rep["ok"]:
         L, _, X = T.terminal_loss(env, rep["q_list"][-1], target_shape, nodes)
         fin.update(loss=L, rms=float(np.sqrt(L)), shape=X,
@@ -1110,7 +1150,7 @@ def cmd_greedy(args):
         replay_dev = float(np.abs(env.positions(rep["q_list"][-1]) - env.positions(res["q"][-1])).max())
     else:
         replay_dev = None
-    adm, adm_checks = admissible(fin, cfg) if fin["ok"] else (False, {"all_steps_stable": False})
+    adm, adm_checks = admissible(fin, cfg, env) if fin["ok"] else (False, {"all_steps_stable": False})
     solved = bool(fin["ok"] and adm and fin["rms"] < float(cfg.train.solve_rms))
     rms_steps = np.asarray(res["rms_final"], float)
     trials = np.asarray(res["trials"], float)
@@ -1133,6 +1173,7 @@ def cmd_greedy(args):
         "final_max_abs_twist": rep["max_abs_twist"], "final_ws_violation": ws,
         "final_onset": rep["onset"], "final_touching": rep.get("final_touching"),
         "final_force": rep.get("final_force"), "snaps_total": rep["snaps"],
+        "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
         "iterates": [{"eval": i, "rms": float(r)} for i, r in enumerate(rms_steps)],
         "evals": {"rms": rms_steps.tolist()},
         "target": {kk: trec.get(kk) for kk in ("description", "du", "onset_step", "criteria_ok")},

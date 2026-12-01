@@ -124,6 +124,19 @@ def check_values(cfg) -> None:
     if value not in OPTIMIZERS:
         raise ValueError(f"train.optimizer must be one of {', '.join(OPTIMIZERS)}, "
                          f"got {value!r}")
+    keepout = train.get("keepout", "reject")
+    if keepout not in ("reject", "penalty"):
+        raise ValueError(f"train.keepout must be reject or penalty, got {keepout!r}")
+    if keepout == "penalty":
+        task = cfg.get("task") or {}
+        specs = [*((task.get("path_targets") or {}).values()),
+                 *((task.get("shape_targets") or {}).values())]
+        if not any((spec or {}).get("gripper_keepout") is not None for spec in specs):
+            raise ValueError("train.keepout: penalty needs a gripper keepout: set "
+                             "gripper_keepout (margin [m]) in a task target spec")
+        kp = train.get("keepout_penalty") or {}
+        if not (float(kp.get("weight", 0)) > 0 and float(kp.get("smoothing", 0)) > 0):
+            raise ValueError("train.keepout_penalty: weight and smoothing must be > 0")
     impl = train.get("grad_impl", "reverse")
     if impl not in ("reverse", "online"):
         raise ValueError(f"train.grad_impl must be reverse or online, got {impl!r}")

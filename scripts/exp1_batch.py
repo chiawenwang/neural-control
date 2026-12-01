@@ -19,7 +19,8 @@ from zipfile import BadZipFile, ZipFile
 import numpy as np
 import yaml
 
-from exp1_report import LEVELS_MM, branch_fields, convergence_figures, markdown, recorded_errors
+from exp1_report import (LEVELS_MM, branch_fields, convergence_figures, keepout_fields, markdown,
+                         recorded_errors)
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "runs" / "n31"
@@ -240,6 +241,7 @@ def summarize(jobs):
             row["e_fit"] = floor
             row["excess_rms"] = r["final_rms"] - floor if r.get("final_rms") is not None else None
             row["final_max_penetration"] = r.get("final_max_penetration")
+            row.update(keepout_fields(r))
             budget, costs = recorded_errors(j.result, r)
             for level in LEVELS_MM:
                 hit = np.flatnonzero(costs <= level / 1000)
@@ -471,7 +473,8 @@ def check_reuse(source, previous):
     modified = set(subprocess.check_output(["git", "diff", "--name-only", commit, "--", "src/"],
                                            cwd=ROOT, text=True).splitlines())
     keepout = yaml.safe_load((source / "config" / config).read_text())["task"]["shape_targets"]["S2"].get("gripper_keepout")
-    keepout_files = {"src/contact.py", "src/traj_opt.py", "src/greedy_control.py"}
+    # src/config.py: train.keepout validation (keepout penalty, 2026-12-01)
+    keepout_files = {"src/contact.py", "src/traj_opt.py", "src/greedy_control.py", "src/config.py"}
     if modified and not (keepout is not None and modified <= keepout_files):
         raise SystemExit("src/ differs from the previous batch")
     if subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "--", "src/"],

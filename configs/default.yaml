@@ -455,6 +455,20 @@ train:
   penetration_limit: null  # [m] optional rollout rejection limit
   workspace: reject           # reject | record
   reject_snap: false          # true: a rollout with a snap flag is infeasible (trajectory objectives)
+  # The gripper keepout of the pegs (a target spec's gripper_keepout margin;
+  # src/contact.py: gripper_keepout, keepout_penalty).
+  #   reject   commands whose active clamp edge comes within peg + rod radius
+  #            + margin of a peg axis are infeasible (paper_v1)
+  #   penalty  that keepout is a smooth loss instead, L = L_task + L_bnd,
+  #            L_bnd = sum_k weight dlam sum 0.5 h(d)^2 over the edge samples;
+  #            the evaluation still requires the edge clear of the keepout
+  keepout: reject
+  keepout_penalty:
+    weight: 1.0e3             # mu, dimensionless (L_bnd and the task loss are both m^2)
+    smoothing: 1.0e-3         # eps = delta_b [m] of the softplus h
+    samples: [0.0, 0.5, 1.0]  # points along the clamped edge, fractions of deltaL from the gripper
+    offset: 0.0               # [m] moves the penalty's onset outward (e.g. 2-3 eps)
+    hard_margin: 0.0          # [m] still rejected: edge within peg + rod radius + hard_margin; null: none
   adam:
     lr: 1.0e-4
   lbfgs:

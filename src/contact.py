@@ -383,24 +383,91 @@ class PegObstacle:
         return [surf]
 
 
-def gripper_keepout(env, controls):
-    """Return the first control index whose active clamped edge enters keepout."""
-    rule = getattr(env, "gripper_keepout", None)
+def _clamp_edge_distance_sq(u, centers, deltaL):
+    """Squared x-z distance (M, n) of each command's active clamped edge -- the
+    segment from ``p = (x, z)`` back by ``deltaL`` along the tangent's x-z
+    projection ``(cos th cos ph, sin ph)`` -- to each peg axis ``centers`` (n, 2)."""
+    th, ph = u[:, -3], u[:, -2]
+    axis = np.column_stack((np.cos(th) * np.cos(ph), np.sin(ph)))
+    edge = -deltaL * axis
+    offset = u[:, None, [-6, -4]] - centers[None, :, :]
+    denom = np.maximum(np.sum(edge * edge, axis=1), 1e-30)
+    t = np.clip(-np.sum(offset * edge[:, None, :], axis=-1) / denom[:, None], 0, 1)
+    return np.sum((offset + t[..., None] * edge[:, None, :])**2, axis=-1)
+
+
+def gripper_keepout(env, controls, rule=None):
+    """Return the first control index whose active clamped edge enters keepout.
+
+    ``rule`` ``(centers (n, 2), limits (n,))``; default ``env.gripper_keepout``."""
+    rule = getattr(env, "gripper_keepout", None) if rule is None else rule
     if rule is None:
         return None
     centers, limits = rule
     u = np.asarray(controls, dtype=float)
     if not u.size:
         return None
-    th, ph = u[:, -3], u[:, -2]
-    axis = np.column_stack((np.cos(th) * np.cos(ph), np.sin(ph)))
-    edge = -env.deltaL * axis
-    offset = u[:, None, [-6, -4]] - centers[None, :, :]
-    denom = np.maximum(np.sum(edge * edge, axis=1), 1e-30)
-    t = np.clip(-np.sum(offset * edge[:, None, :], axis=-1) / denom[:, None], 0, 1)
-    distance_sq = np.sum((offset + t[..., None] * edge[:, None, :])**2, axis=-1)
+    distance_sq = _clamp_edge_distance_sq(u, centers, env.deltaL)
     hits = np.flatnonzero(np.any(distance_sq <= limits**2, axis=1))
     return int(hits[0]) if hits.size else None
+
+
+def keepout_clearance(env, controls, rule=None):
+    """Smallest clearance [m] of the active clamped edge from the keepout over all
+    commands and pegs: edge-to-axis distance minus the limit, the geometry of
+    :func:`gripper_keepout` (which hits exactly where this is <= 0).  None
+    without a rule (default ``env.gripper_keepout``) or commands."""
+    rule = getattr(env, "gripper_keepout", None) if rule is None else rule
+    u = np.asarray(controls, dtype=float)
+    if rule is None or not u.size:
+        return None
+    centers, limits = rule
+    return float((np.sqrt(_clamp_edge_distance_sq(u, centers, env.deltaL)) - limits).min())
+
+
+#: Samples farther than this many ``eps`` outside the penalty radius carry no
+#: penalty (h < 1e-13 eps there), as PegObstacle's active set.
+KEEPOUT_ACTIVE_CUTOFF = 30.0
+
+
+def keepout_penalty(u6, centers, radii, deltaL, eps, samples=(0.0, 0.5, 1.0), offset=0.0):
+    """Smooth keepout penalty of one pose of the active gripper: ``(value, grad (6,), dmin)``.
+
+    ``u6 = (x, y, z, alpha, beta, gamma)``; the clamped edge is sampled at
+    ``p_s = (x, z) - s deltaL (cos alpha cos beta, sin beta)`` for ``s`` in
+    ``samples`` (the x-z projection of the edge of :func:`gripper_keepout`),
+    and against each peg axis ``c_o`` (``centers`` (n, 2), keepout radius
+    ``radii`` (n,))::
+
+        d_so  = |p_s - c_o| - (r_o + offset)
+        value = sum_{s,o} 0.5 h(d_so)^2,   h(d) = eps log(1 + exp(-d / eps))
+
+    the softplus gap of PegObstacle._penalty (zero for d >=
+    ``KEEPOUT_ACTIVE_CUTOFF`` eps).  ``dvalue/dd = -h sigma``,
+    ``sigma = 1 / (1 + exp(d / eps))``, and ``dp_s/du`` has the columns
+    x ``(1, 0)``, z ``(0, 1)``, alpha ``s deltaL (sin alpha cos beta, 0)``,
+    beta ``s deltaL (cos alpha sin beta, -cos beta)``; y and gamma do not
+    enter.  ``dmin`` is the smallest ``d_so + offset``, the samples' clearance
+    of the keepout radius itself.  The weight and ``dlam`` are the caller's.
+    """
+    u = np.asarray(u6, dtype=float)
+    ca, sa, cb, sb = np.cos(u[3]), np.sin(u[3]), np.cos(u[4]), np.sin(u[4])
+    sL = np.asarray(samples, dtype=float) * deltaL
+    P = np.array([u[0], u[2]])[None, :] - sL[:, None] * np.array([ca * cb, sb])[None, :]
+    D = P[:, None, :] - np.asarray(centers, dtype=float)[None, :, :]          # (S, n, 2)
+    r = np.linalg.norm(D, axis=-1)
+    clear = r - np.asarray(radii, dtype=float)[None, :]
+    d = clear - offset
+    active = d < KEEPOUT_ACTIVE_CUTOFF * eps
+    h = np.where(active, eps * np.logaddexp(0.0, -d / eps), 0.0)
+    sig = 1.0 / (1.0 + np.exp(np.clip(d / eps, -700.0, 700.0)))
+    dv_dp = (-h * sig / np.maximum(r, 1e-300))[..., None] * D                  # dvalue/dp_s per peg
+    gp = dv_dp.sum(axis=1)                                                     # (S, 2)
+    grad = np.zeros(6)
+    grad[0], grad[2] = gp[:, 0].sum(), gp[:, 1].sum()
+    grad[3] = float(np.sum(gp[:, 0] * sL * sa * cb))
+    grad[4] = float(np.sum(gp[:, 0] * sL * ca * sb - gp[:, 1] * sL * cb))
+    return float(0.5 * np.sum(h * h)), grad, float(clear.min())
 
 
 def any_crossed(obstacles, q_prev, q_new):

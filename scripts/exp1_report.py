@@ -43,6 +43,24 @@ def branch_fields(result, record):
     return first, branch
 
 
+def keepout_fields(record):
+    """``final_min_keepout`` [m], the final commands' clamp-edge clearance of the
+    gripper keepout, and ``bnd_active``, whether the boundary loss L_bnd was > 0
+    at any evaluation of the training (``train.keepout: penalty``); None where
+    the record predates them."""
+    log = record.get("evals") or {}
+    bnd = [v for v in log.get("loss_bnd", []) if v is not None]
+    return {"final_min_keepout": record.get("final_min_keepout"),
+            "bnd_active": any(v > 0 for v in bnd) if "loss_bnd" in log else None}
+
+
+def keepout_cells(rs):
+    """Summary cells: median final keepout clearance (mm) and the runs with L_bnd > 0."""
+    clear = [1000 * r["final_min_keepout"] for r in rs if r.get("final_min_keepout") is not None]
+    known = [r["bnd_active"] for r in rs if r.get("bnd_active") is not None]
+    return [f"{median(clear):.4g}" if clear else "—", f"{sum(known)}/{len(known)}" if known else "—"]
+
+
 def markdown(base, rows, start, end):
     groups = defaultdict(list)
     for r in rows:
@@ -57,8 +75,8 @@ def markdown(base, rows, start, end):
              '- Commit ' + repro.get('git', {}).get('commit', 'unknown'),
              f'- Settings {json.dumps(settings)}',
              f'- Maximum rollouts per run: {train.get("max_rollouts", "—")}', '',
-             '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions |',
-             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+             '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions | Median final keepout clearance (mm) | Runs with L_bnd > 0 |',
+             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     copied = base / "copied_s1.json"
     spec = repro.get("config_resolved", {}).get("task", {}).get("shape_targets", {})
     margin = next((item["gripper_keepout"] for item in spec.values() if "gripper_keepout" in item), None)
@@ -78,7 +96,8 @@ def markdown(base, rows, start, end):
         rms = [1000*r['final_rms'] for r in rs if r.get('final_rms') is not None]
         values = [scene, method, len(rs), sum(bool(r['solved']) for r in rs), len(hits), mid(hits), mid(rms),
                   mid([r['rollouts'] for r in rs]), sum(r['final_snaps'] or 0 for r in rs),
-                  sum(r['failures'] or 0 for r in rs), sum((r['final_ws_violation'] or 0)>0 for r in rs)]
+                  sum(r['failures'] or 0 for r in rs), sum((r['final_ws_violation'] or 0)>0 for r in rs),
+                  *keepout_cells(rs)]
         lines.append('| ' + ' | '.join(map(str, values)) + ' |')
     references = sorted({row["e_fit"] for row in rows if row.get("e_fit") is not None})
     if len(references) == 1:

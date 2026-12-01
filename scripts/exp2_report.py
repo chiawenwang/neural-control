@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from exp1_finish import failure_class  # noqa: E402
+from exp1_report import keepout_cells, keepout_fields  # noqa: E402
 
 LEVELS_MM = (3, 1, .3, .1, .05)
 SCENES = ("P1", "P2")
@@ -106,6 +107,7 @@ def analyze(row, base, refs, pegs):
     r = read_json(row["result"])
     out = {k: r.get(k) for k in ("final_rms", "solved", "rollouts", "stop", "final_snaps", "failures",
                                  "snap_rejections", "final_max_penetration", "final_ws_violation", "final_ok")}
+    out.update(keepout_fields(r))
     if row["method"] == "greedy":
         out.update(held_steps=r.get("held_steps"), rejected=r.get("rejected"))
     budget, costs = recorded_errors(row["result"], r)
@@ -267,8 +269,8 @@ def markdown(base, rows, start, end):
              f"Adam lr {(train.get('adam') or {}).get('lr')}, snap = infeasible ({train.get('reject_snap')})",
              "- Gripper keepout 34 mm (peg + rod radius + 10 mm), penetration above "
              f"{1000 * float(train.get('penetration_limit') or 0):g} mm rejected.", "",
-             "## Methods", "", "| Scene | Method | Runs | Success | Reached stop tolerance | Median final RMS (mm) | Median rollouts | Snap rejections | Infeasible |",
-             "|---|---|---:|---:|---:|---:|---:|---:|---:|"]
+             "## Methods", "", "| Scene | Method | Runs | Success | Reached stop tolerance | Median final RMS (mm) | Median rollouts | Snap rejections | Infeasible | Median final keepout clearance (mm) | Runs with L_bnd > 0 |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for scene in SCENES:
         for method in METHOD_ORDER:
             rs = [x for x in done if x["scene"] == scene and x["method"] == method]
@@ -278,7 +280,8 @@ def markdown(base, rows, start, end):
                 scene, method, len(rs), sum(bool(x.get("solved")) for x in rs), sum(bool(x.get("reached_tolerance")) for x in rs),
                 mid([1000 * x["final_rms"] for x in rs if x.get("final_rms") is not None]),
                 mid([x["rollouts"] for x in rs if x.get("rollouts") is not None]),
-                sum(x.get("snap_rejections") or 0 for x in rs), sum(x.get("failures") or 0 for x in rs)])) + " |")
+                sum(x.get("snap_rejections") or 0 for x in rs), sum(x.get("failures") or 0 for x in rs),
+                *keepout_cells(rs)])) + " |")
     for scene in SCENES:
         lines += ["", f"## {scene}: runs below each absolute error line · median rollouts to the first hit", "",
                   "| Method | " + " | ".join(f"{lv:g} mm" for lv in LEVELS_MM) + " |", "|---|" + "---:|" * len(LEVELS_MM)]

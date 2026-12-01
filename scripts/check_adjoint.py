@@ -50,6 +50,15 @@ The online gradient (train.grad_impl: online; paper Sec. IV-D, Algorithm 1):
   i. Experiment D (report only): tracemalloc peak memory of both
      implementations for M = 50, 100, 200 (online without recording)
 
+The keepout penalty (train.keepout: penalty):
+  j. contact.keepout_penalty against central differences (h = 1e-7) at 20
+     poses, and against gripper_keepout (a sample inside => a hit; how far the
+     samples' clearance exceeds the clamp edge's); then whole rollouts as in
+     c. with a BoundaryPenalty whose radius the straight move grazes (1 eps
+     inside): g . d of L_task + L_bnd, reverse and online, against central
+     differences (NetRates, DirectRates, EndPose; terminal and trajectory),
+     and the boundary part of the gradient, proxy against state
+
 Removed with the pipe task (2026-11-28): the one-clamped-end pipe scene, whose
 state gradient was off from the converged central differences by 1.4e-4
 relative; the cause was not found.
@@ -643,6 +652,151 @@ for M in (50, 100, 200):
             ev(xi)                                        # warm-up
             pk[impl] = peak_of(lambda: ev(xi))
         print(f"       {M:5d}  {name:28s} {pk['reverse'] / 1024:12.1f} {pk['online'] / 1024:12.1f}")
+
+# ------------------------------------------------------------------ j
+from contact import keepout_penalty, gripper_keepout                     # noqa: E402
+
+print("\nj. keepout penalty (train.keepout: penalty; contact.keepout_penalty, traj_opt.BoundaryPenalty)")
+# j1: the penalty alone, at S2's pegs (axes (x, z), keepout radius peg + rod + 10 mm, nv = 31)
+KC = np.array([[0.10422403, 0.31138904], [0.34051855, 0.18858113]])
+KR = np.full(2, 0.034)
+KL, KEPS = 0.5 / 30, 1e-3
+
+
+class _Rule:
+    deltaL, gripper_keepout = KL, (KC, KR)
+
+
+def keepout_poses(rng, n, near):
+    """``n`` right-gripper poses (6,): ``near`` ones with the gripper within 10 eps of a keepout circle."""
+    U = np.zeros((n, 6))
+    for i in range(n):
+        if near:
+            o, phi = rng.integers(2), rng.uniform(0, 2 * np.pi)
+            rad = KR[o] + rng.uniform(-10, 10) * KEPS
+            U[i, [0, 2]] = KC[o] + rad * np.array([np.cos(phi), np.sin(phi)])
+        else:
+            U[i, [0, 2]] = rng.uniform([0.0, 0.05], [0.5, 0.5])
+        U[i, 1], U[i, 3:] = rng.uniform(-0.2, 0.2), rng.uniform(-1.2, 1.2, 3)
+    return U
+
+
+rng = np.random.default_rng(3)
+U20 = np.vstack([keepout_poses(rng, 10, True), keepout_poses(rng, 10, False)])
+errs, active = [], 0
+for u in U20:
+    v, g, dmin = keepout_penalty(u, KC, KR, KL, KEPS)
+    fd = np.array([(keepout_penalty(u + 1e-7 * e, KC, KR, KL, KEPS)[0]
+                    - keepout_penalty(u - 1e-7 * e, KC, KR, KL, KEPS)[0]) / 2e-7 for e in np.eye(6)])
+    if np.abs(g).max() > 0:
+        active += 1
+        errs.append(float(np.abs(fd - g).max() / np.abs(g).max()))
+print(f"       20 poses (10 within 10 eps of a keepout circle), {active} with the penalty active; "
+      f"central differences h = 1e-7")
+report("keepout_penalty: max |grad - fd|_inf / |grad|_inf (active poses)", max(errs), 1e-6)
+report("keepout_penalty: y and yaw do not enter", float(max(abs(keepout_penalty(u, KC, KR, KL, KEPS)[1][[1, 5]]).max()
+                                                         for u in U20)), 1e-300)
+# a sample inside (d < 0) implies the clamp edge (segment) inside: gripper_keepout hits; the converse
+# can fail where the edge's closest point lies between samples, by at most ~ (deltaL / 4)^2 / (2 r)
+Ubig = keepout_poses(np.random.default_rng(4), 20000, True)
+dmins = np.array([keepout_penalty(u, KC, KR, KL, KEPS)[2] for u in Ubig])
+hits = np.array([gripper_keepout(_Rule, u[None, :]) is not None for u in Ubig])
+from contact import keepout_clearance                                    # noqa: E402
+seg = np.array([keepout_clearance(_Rule, u[None, :]) for u in Ubig])
+wrong = np.flatnonzero((dmins < 0) & ~hits)
+missed = np.flatnonzero(hits & (dmins >= 0))
+print(f"       20000 near poses: {int((dmins < 0).sum())} with a sample inside, {int(hits.sum())} "
+      f"gripper_keepout hits; sample inside but no hit: {len(wrong)}; hit with every sample outside "
+      f"(the converse fails): {len(missed)}" + (f", max sample-minus-edge clearance there "
+                                                f"{1e3 * float((dmins - seg)[missed].max()):.3f} mm" if len(missed) else ""))
+for i in missed[:5]:
+    print(f"         e.g. u = {np.round(Ubig[i], 4).tolist()}: samples {1e3 * dmins[i]:+.4f} mm, "
+          f"edge {1e3 * seg[i]:+.4f} mm")
+edge = np.abs(seg) < 1e-3
+print(f"       sample-minus-edge clearance: max {1e3 * float((dmins - seg).max()):.3f} mm over all poses "
+      f"(edge up to {-1e3 * seg.min():.1f} mm inside), {1e3 * float((dmins - seg)[edge].max()):.3f} mm over "
+      f"the {int(edge.sum())} with the edge within 1 mm of the keepout; bound there (deltaL / 4)^2 / (2 r) = "
+      f"{1e3 * (KL / 4) ** 2 / (2 * (KR[0] - 1e-3)):.3f} mm")
+report("sample inside => gripper_keepout hit (counterexamples)", float(len(wrong)), 0.5)
+report("sample - edge clearance, edge within 1 mm of the keepout [m]", float((dmins - seg)[edge].max()), 3e-4)
+
+
+def keepout_check(tag, env, cp, u0, param, xi0, objective, reject_snap):
+    """Total loss L_task + L_bnd: g . d against central differences, reverse and online;
+    the boundary part of the gradient, state against proxy."""
+    t0 = time.time()
+    U0 = T.commands(u0, param.rates(xi0), 6, 1.0 / env.Nsteps)
+    V = U0[:, 6:]
+    # keepout radius 1 eps beyond the closest approach of the samples: the motion grazes it
+    near = np.array([[np.linalg.norm(np.array([v[0], v[2]]) - s * env.deltaL * np.array(
+        [np.cos(v[3]) * np.cos(v[4]), np.sin(v[4])]) - c) for s in (0.0, 0.5, 1.0) for v in V]
+        for c in KC_scene(env)]).min(axis=1)
+    bnd = T.BoundaryPenalty(KC_scene(env), near + KEPS, env.deltaL, KEPS, 1e3, 1.0 / env.Nsteps)
+    mk = lambda gm, impl="reverse", b=bnd: T.Evaluator(  # noqa: E731
+        env, cp, param, u0, 6, objective=objective, grad_method=gm, grad_impl=impl, jac_reg=0.0,
+        ws_bounds=None, reject_snap=reject_snap, max_rollouts=10 ** 6, max_failures=10 ** 6,
+        verbose=False, boundary=b)
+    ev_s = mk("state")
+    base = ev_s(xi0)
+    if not base["ok"]:
+        raise RuntimeError(f"{tag}: base rollout failed: {base['reason']}")
+    on = mk("state", "online")(xi0)
+    g_s, g_o = base["g"], on["g"]
+    n_act = int(sum(bnd(v)[0] > 0 for v in V))
+    print(f"       {tag}: M = {env.Nsteps}, L_task = {base['loss_task']:.6e}, L_bnd = {base['loss_bnd']:.6e} "
+          f"(online {on['loss_bnd']:.6e}), min keepout {1e3 * base['min_keepout']:+.3f} mm, penalty on "
+          f"{n_act}/{len(V)} steps, |g| = {np.linalg.norm(g_s):.3e}")
+    # online makes the commands by a running sum, reverse by cumsum: they differ by rounding
+    report(f"{tag}: online L_bnd = reverse L_bnd (rel)", abs(on["loss_bnd"] - base["loss_bnd"]) / base["loss_bnd"], 1e-10)
+    X0 = env.positions(base["res"]["q_list"][-1])
+    rng = np.random.default_rng(5)
+    e_s, e_o, same = [], [], True
+    for j in range(N_DIR):
+        d = rng.normal(size=xi0.size)
+        d /= np.linalg.norm(d)
+        L = []
+        for sgn in (1, -1):
+            e = ev_s(xi0 + sgn * H_FD * d)
+            if not e["ok"]:
+                raise RuntimeError(f"{tag}: perturbed rollout failed: {e['reason']}")
+            same &= (e["res"]["snap_steps"] == base["res"]["snap_steps"]
+                     and float(np.abs(env.positions(e["res"]["q_list"][-1]) - X0).max()) < 1e-4)
+            L.append(e["loss"])
+        fd = (L[0] - L[1]) / (2 * H_FD)
+        e_s.append(abs(float(g_s @ d) - fd) / np.linalg.norm(g_s))
+        e_o.append(abs(float(g_o @ d) - fd) / np.linalg.norm(g_o))
+        print(f"         d{j}: fd {fd:+.10e}   reverse {float(g_s @ d):+.10e}   online {float(g_o @ d):+.10e}")
+    report(f"{tag}: perturbed rollouts on the base branch", 0.0 if same else 1.0, 0.5)
+    report(f"{tag}: reverse max |g.d - fd| / |g| (L_task + L_bnd)", max(e_s), TOL_FD)
+    report(f"{tag}: online  max |g.d - fd| / |g| (L_task + L_bnd)", max(e_o), TOL_FD)
+    # the boundary part: with minus without the penalty, state and proxy
+    part = {"state": g_s - mk("state", b=None)(xi0)["g"],
+            "proxy": mk("proxy")(xi0)["g"] - mk("proxy", b=None)(xi0)["g"]}
+    dp = float(np.linalg.norm(part["proxy"] - part["state"]) / np.linalg.norm(part["state"]))
+    print(f"         boundary part |g_bnd| = {np.linalg.norm(part['state']):.3e}; "
+          f"|g_bnd,proxy - g_bnd,state| / |g_bnd,state| = {dp:.3e}   ({time.time() - t0:.0f} s)")
+    report(f"{tag}: boundary part, proxy = state (rel)", dp, 1e-9)
+
+
+def KC_scene(env):
+    return np.array([[p.cx, p.cz] for p in T.pegs_of(env)])
+
+
+cfg, env, cp, u0 = scene("task_shape_pegs_3d.yaml")
+M = env.Nsteps
+R0 = straight_rates(M, np.array(cfg.task.shape_targets.P1.du, dtype=float))
+obj = T.TerminalShape(env.positions(final_state(env, cp, u0, 1.05 * R0)["q_list"][-1]), T.free_nodes(env))
+keepout_check("pegs / terminal / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), obj, False)
+net = T.NetRates(M, 6, hidden=64, seed=0)
+keepout_check("pegs / terminal / NetRates", env, cp, u0, net, net.from_rates(R0)[0], obj, False)
+endpose = T.EndPose(M, 6, T.commands(u0, R0, 6, 1.0 / M), u0, M)
+keepout_check("pegs / terminal / EndPose (window M)", env, cp, u0, endpose, np.zeros(6), obj, False)
+cfg, env, cp, u0 = scene("task_path_peg_3d.yaml")
+M = env.Nsteps
+R0 = straight_rates(M, np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]))
+res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
+traj = T.MidTracking(np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]]), env.mid_node)
+keepout_check("path / trajectory / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), traj, True)
 
 print("\n" + "=" * 72)
 print(f"{sum(results)}/{len(results)} checks passed"

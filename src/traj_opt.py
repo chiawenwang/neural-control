@@ -314,6 +314,47 @@ def commands(u0, R, k_end, dlam):
     return U
 
 
+class BoundaryPenalty:
+    """The gripper keepout as a boundary loss (``train.keepout: penalty``).
+
+    Per step k, on the active gripper's pose ``u_k`` (its 6 controls)::
+
+        l_b(u_k) = mu dlam sum_{s,o} 0.5 h(d_so(u_k))^2      (contact.keepout_penalty)
+
+    and ``L_bnd = sum_k l_b(u_k)`` joins the task loss, ``L = L_task + L_bnd``.
+    It depends on the commands only, not on the rod, so its gradient is the
+    same for every ``grad_method``::
+
+        dL_bnd/dr_j = dlam sum_{k>=j} dl_b/du_k
+
+    ``__call__(u6)`` returns ``(l_b, dl_b/du (6,), dmin)``, ``dmin`` the
+    samples' clearance of the keepout radius [m] (negative inside).
+    """
+
+    def __init__(self, centers, radii, deltaL, eps, weight, dlam, samples=(0.0, 0.5, 1.0), offset=0.0):
+        self.centers, self.radii = np.asarray(centers, dtype=float), np.asarray(radii, dtype=float)
+        self.deltaL, self.eps, self.offset = float(deltaL), float(eps), float(offset)
+        self.samples = tuple(float(s) for s in samples)
+        self.weight, self.dlam = float(weight), float(dlam)
+
+    def __call__(self, u6):
+        from contact import keepout_penalty
+        v, g, dmin = keepout_penalty(u6, self.centers, self.radii, self.deltaL, self.eps,
+                                     self.samples, self.offset)
+        c = self.weight * self.dlam
+        return c * v, c * g, dmin
+
+    def sequence(self, V):
+        """``(L_bnd, B (M, 6), dmin)`` of the gripper commands ``V`` (M, 6); row k of B is dl_b/du_k."""
+        L, dmin = 0.0, np.inf
+        B = np.zeros((len(V), 6))
+        for k, v in enumerate(V):
+            lb, B[k], d = self(v)
+            L += lb
+            dmin = min(dmin, d)
+        return L, B, dmin
+
+
 def workspace_violation(U, k_end, bounds):
     """Largest amount by which a gripper command leaves the box (0 inside; None: no box)."""
     if bounds is None:
@@ -420,13 +461,18 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
                       "energy_elastic": np.full(M, np.nan), "energy_contact": np.full(M, np.nan),
                       "energy_gravity": np.full(M, np.nan),
                       "strain": np.full(M, np.nan), "self_clearance": np.full(M, np.nan)}
-    if getattr(env, "gripper_keepout", None) is not None:
+    # train.keepout: reject -- a clamp edge in the keepout (env.gripper_keepout) makes the
+    # commands infeasible; penalty -- the keepout is a loss (env.keepout_penalty) and only
+    # env.gripper_collision (peg + rod radius + hard_margin, or None) is rejected
+    penalty = getattr(env, "keepout_penalty", None) is not None
+    rule = getattr(env, "gripper_collision" if penalty else "gripper_keepout", None)
+    if rule is not None:
         from contact import gripper_keepout
         commands_to_check = U.preview_commands() if isinstance(U, OnlineGradient) else U
-        hit = gripper_keepout(env, commands_to_check)
+        hit = gripper_keepout(env, commands_to_check, rule=rule)
         if hit is not None:
-            out.update(ok=False, reason="gripper_keepout", skipped=True,
-                       step_reason=f"active clamp edge at control step {hit + 1}")
+            out.update(ok=False, reason="gripper_collision" if penalty else "gripper_keepout",
+                       skipped=True, step_reason=f"active clamp edge at control step {hit + 1}")
             return out
     keepout_reporting = getattr(env, "gripper_keepout", None) is not None
     penetration_limit = getattr(env, "penetration_limit", None)
@@ -666,6 +712,9 @@ class OnlineGradient:
         Pi_k   = Pi_{k-1}   + w_k pi_k                      (direct rates)
 
     so that ``dL/dxi = zeta_M``, or ``dL/dr_j = dlam (Pi_M - Pi_{j-1})``.
+    A ``boundary`` (:class:`BoundaryPenalty`) adds its term when command k is
+    made, ``L_bnd += l_b(u_k)`` and, with ``g_k = dl_b/du_k``, ``zeta += g_k J_k``
+    or ``Pi_run += g_k`` (before step k's ``Pi_k`` is stored).
     Between steps only ``u_k``, ``J_k``, ``zeta`` (or ``Pi``) and the current
     step's equilibrium and factor are held; ``record=False`` keeps nothing
     that grows with M except the direct rates' ``Pi`` (M x k, the size of
@@ -673,7 +722,7 @@ class OnlineGradient:
     with a source, the uid of the factor the pull used.
     """
 
-    def __init__(self, env, param, xi, u0, k_end, objective, dlam, M, record=True):
+    def __init__(self, env, param, xi, u0, k_end, objective, dlam, M, record=True, boundary=None):
         self.env, self.param, self.xi = env, param, np.asarray(xi, dtype=float)
         self.u0, self.k_end = np.asarray(u0, dtype=float), int(k_end)
         self.objective, self.dlam, self.M, self.record = objective, float(dlam), int(M), record
@@ -684,6 +733,8 @@ class OnlineGradient:
         self.Pi_run = np.zeros(param.k)
         self.Pi = []
         self.L = 0.0
+        self.boundary = boundary
+        self.L_bnd, self.min_keepout = 0.0, np.inf
         self.extra = {}
         self.uid_log = []
         self.U = [] if record else None       # the commands, only when recording
@@ -712,6 +763,16 @@ class OnlineGradient:
         if not self.prefix:
             t = time.perf_counter()
             self.J += self.dlam * self.param.rate_jacobian(self.xi, k)
+            self.t_grad += time.perf_counter() - t
+        if self.boundary is not None:            # after J: J_k already includes step k
+            t = time.perf_counter()
+            lb, gb, dmin = self.boundary(u[self.k_end:])
+            self.L_bnd += lb
+            self.min_keepout = min(self.min_keepout, dmin)
+            if self.prefix:
+                self.Pi_run = self.Pi_run + gb
+            else:
+                self.zeta += gb @ self.J
             self.t_grad += time.perf_counter() - t
         self._u = u
         if self.record:
@@ -790,10 +851,15 @@ class Evaluator:
     Raises :class:`StopTraining` when a budget is exhausted or the threshold
     is reached; ``self.stop`` then says why, and ``self.best`` /
     ``self.threshold_eval`` keep the evaluations needed for the result.
+
+    With a ``boundary`` (:class:`BoundaryPenalty`, ``train.keepout: penalty``)
+    the optimizers see ``loss = L_task + L_bnd`` and its gradient, and the
+    best evaluation is the lowest of that; ``rms = sqrt(L_task)`` stays the
+    task error, and the threshold also needs ``min_keepout >= 0``.
     """
 
-    LOG_KEYS = ("loss", "rms", "gnorm", "ok", "reason", "time", "rollouts", "snaps",
-                "max_substeps", "newton_iterations", "max_penetration", "max_strain",
+    LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "gnorm", "ok", "reason", "time",
+                "rollouts", "snaps", "max_substeps", "newton_iterations", "max_penetration", "max_strain",
                 "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
                 "final_touching",
                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
@@ -804,7 +870,7 @@ class Evaluator:
                  grad_method="state", jac_reg=0.0, ws_bounds=None, workspace="reject",
                  stop_rms=0.0, max_rollouts=500, max_failures=20, verbose=True, tag="",
                  objective=None, reject_snap=False, grad_impl="reverse", online_record=True,
-                 log_path=None):
+                 log_path=None, boundary=None):
         if grad_impl not in GRAD_IMPLS:
             raise ValueError(f"grad_impl must be one of {GRAD_IMPLS}, got {grad_impl!r}")
         if grad_impl == "online":
@@ -823,6 +889,7 @@ class Evaluator:
         # the task loss: terminal shape (S) unless an objective is given (P: MidTracking)
         self.objective = objective if objective is not None else TerminalShape(target_shape, nodes)
         self.reject_snap = bool(reject_snap)
+        self.boundary = boundary
         self.grad_method, self.jac_reg = grad_method, float(jac_reg)
         self.ws_bounds, self.workspace = ws_bounds, workspace
         self.stop_rms = float(stop_rms)
@@ -875,6 +942,10 @@ class Evaluator:
             G = self.dlam * np.cumsum(g_seq[::-1], axis=0)[::-1]
         else:                                     # proxy: dL/dr_j = dlam * q_j
             G = self.dlam * g_seq
+        if self.boundary is not None:             # no mechanics: dlam * sum_{k>=j} dl_b/du_k for both
+            L_b, B, dmin = self.boundary.sequence(U[:, self.k_end:])
+            G = G + self.dlam * np.cumsum(B[::-1], axis=0)[::-1]
+            extra = dict(extra, loss_bnd=L_b, min_keepout=dmin)
         g = self.param.vjp(xi, G)
         self.grad_time.append(time.time() - t)
         return L, g, extra
@@ -892,7 +963,7 @@ class Evaluator:
         ws = _stream_workspace_violation(self.param, xi, self.u0, self.k_end, self.dlam, self.M,
                                          self.ws_bounds)
         acc = OnlineGradient(self.env, self.param, xi, self.u0, self.k_end, self.objective,
-                             self.dlam, self.M, record=record)
+                             self.dlam, self.M, record=record, boundary=self.boundary)
         if self.workspace == "reject" and ws > 1e-12:
             return acc, {"ok": False, "reason": f"workspace (+{ws:.3g})", "skipped": True,
                          "ws_violation": ws, "steps": 0}
@@ -928,11 +999,14 @@ class Evaluator:
             self.n_rollouts += 1
         self.n_evals += 1
         ev = {"xi": xi, "U": U, "ok": res["ok"], "reason": res["reason"], "loss": np.inf,
-              "g": None, "rms": np.nan, "res": res, "idx": self.n_evals - 1}
+              "g": None, "rms": np.nan, "res": res, "idx": self.n_evals - 1,
+              "loss_task": np.nan, "loss_bnd": np.nan, "min_keepout": np.nan}
         if res["ok"]:
             try:
                 if acc is not None:
                     L, g, extra = acc.L, acc.gradient(), acc.extras()
+                    if self.boundary is not None:
+                        extra.update(loss_bnd=acc.L_bnd, min_keepout=acc.min_keepout)
                     self.grad_time.append(acc.t_grad)
                     if acc.U is not None:
                         ev["U"] = U = np.asarray(acc.U)
@@ -942,8 +1016,11 @@ class Evaluator:
                 res["ok"], res["reason"] = False, f"adjoint: {exc}"[:160]
                 ev.update(ok=False, reason=res["reason"])
         if res["ok"]:
-            ev.update(loss=L, g=g, rms=float(np.sqrt(L)), **extra)
-            if self.best is None or L < self.best["loss"]:
+            L_bnd, dmin = extra.pop("loss_bnd", 0.0), extra.pop("min_keepout", np.inf)
+            total = L + L_bnd if self.boundary is not None else L
+            ev.update(loss=total, loss_task=L, loss_bnd=L_bnd, min_keepout=dmin, g=g,
+                      rms=float(np.sqrt(L)), **extra)
+            if self.best is None or total < self.best["loss"]:
                 self.best = ev
         else:
             self.n_failures += 1
@@ -953,7 +1030,7 @@ class Evaluator:
         self._record(ev)
         if not res["ok"] and self.n_failures >= self.max_failures:
             self._halt(f"{self.n_failures} failed rollouts (last: {res['reason']})")
-        if res["ok"] and ev["rms"] <= self.stop_rms:
+        if res["ok"] and ev["rms"] <= self.stop_rms and ev["min_keepout"] >= 0.0:
             self.threshold_eval = ev
             self._halt(f"rms {ev['rms'] * 1e3:.4f} mm <= stop_rms {self.stop_rms * 1e3:g} mm")
         return ev
@@ -967,6 +1044,8 @@ class Evaluator:
         lg = self.log
         lg["loss"].append(ev["loss"])
         lg["rms"].append(ev["rms"])
+        for k in ("loss_task", "loss_bnd", "min_keepout"):
+            lg[k].append(ev[k])
         lg["gnorm"].append(np.nan if ev["g"] is None else float(np.linalg.norm(ev["g"])))
         lg["ok"].append(bool(ev["ok"]))
         lg["reason"].append(ev["reason"])
@@ -1225,6 +1304,8 @@ def _say(ev_fn, tag, it, e, failed=False, extra=""):
         print(f"[{tag} it {it:03d}] FAILED rollout ({e['reason']}); failures {ev_fn.n_failures}"
               f"/{ev_fn.max_failures}, rollouts {ev_fn.n_rollouts}", flush=True)
         return
+    if getattr(ev_fn, "boundary", None) is not None:
+        extra = f"L_bnd={e['loss_bnd']:.3g} keepout={e['min_keepout'] * 1e3:+.2f} mm  " + extra
     print(f"[{tag} it {it:03d}] rms={e['rms'] * 1e3:8.3f} mm  rollouts={ev_fn.n_rollouts}  "
           f"snaps={e['res']['snaps']}  pen={e['res']['max_penetration'] * 1e3:.3f} mm  "
           f"t={time.time() - ev_fn.t0:7.1f}s  {extra}", flush=True)
