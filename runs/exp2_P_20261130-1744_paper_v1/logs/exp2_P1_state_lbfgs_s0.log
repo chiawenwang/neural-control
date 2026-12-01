@@ -1,0 +1,29 @@
+Task: 3D path tracking, target P1 -- P1: both pegs touched throughout (left peg below, right peg above the rod); straight end-pose move with a +8 mm z waypoint (smooth candidate 13)
+Trajectory: net (P = 4678), init designed (fit rms 1.56e-16)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 7.30 mm, max 9.99 mm, contact 100 % of the steps, snaps 0
+[P1_net_state_lbfgs_s0 it 001] rms=   2.652 mm  rollouts=4  snaps=0  pen=0.089 mm  t=    8.2s  alpha=0.0193 ls=5
+[P1_net_state_lbfgs_s0 it 002] rms=   2.042 mm  rollouts=5  snaps=0  pen=0.089 mm  t=   10.0s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 003] rms=   1.885 mm  rollouts=6  snaps=0  pen=0.089 mm  t=   11.8s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 004] rms=   1.638 mm  rollouts=7  snaps=0  pen=0.089 mm  t=   13.5s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 005] rms=   1.051 mm  rollouts=8  snaps=0  pen=0.089 mm  t=   15.3s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 006] rms=   0.343 mm  rollouts=9  snaps=0  pen=0.089 mm  t=   17.0s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 007] rms=   0.141 mm  rollouts=10  snaps=0  pen=0.089 mm  t=   18.8s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 008] rms=   0.127 mm  rollouts=11  snaps=0  pen=0.089 mm  t=   20.5s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 009] rms=   0.120 mm  rollouts=12  snaps=0  pen=0.089 mm  t=   22.2s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 010] rms=   0.098 mm  rollouts=13  snaps=0  pen=0.089 mm  t=   24.0s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 011] rms=   0.069 mm  rollouts=14  snaps=0  pen=0.089 mm  t=   25.7s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 012] rms=   0.055 mm  rollouts=15  snaps=0  pen=0.089 mm  t=   27.5s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 013] rms=   0.055 mm  rollouts=16  snaps=0  pen=0.089 mm  t=   29.2s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 014] rms=   0.055 mm  rollouts=17  snaps=0  pen=0.089 mm  t=   31.0s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 015] rms=   0.054 mm  rollouts=18  snaps=0  pen=0.089 mm  t=   32.7s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 016] rms=   0.054 mm  rollouts=19  snaps=0  pen=0.089 mm  t=   34.4s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 017] rms=   0.053 mm  rollouts=20  snaps=0  pen=0.089 mm  t=   36.2s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0 it 018] rms=   0.050 mm  rollouts=21  snaps=0  pen=0.089 mm  t=   37.9s  alpha=1 ls=1
+[P1_net_state_lbfgs_s0] stopped: rms 0.0458 mm <= stop_rms 0.05 mm
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_state_lbfgs_s0_path.{pdf,svg}  3.50 x 2.41 in (88.9 x 61.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_state_lbfgs_s0_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_state_lbfgs_s0_rms.{pdf,svg}  3.50 x 1.76 in (88.9 x 44.8 mm), font: Times New Roman
+[P1_net_state_lbfgs_s0] final rms 0.046 mm (best 0.046 mm), solved True, 18 updates, 22 rollouts, 2 failed (0 by the snap rule), 40s -> /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1

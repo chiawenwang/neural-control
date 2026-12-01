@@ -1,0 +1,23 @@
+Task: 3D path tracking, target P1 -- P1: both pegs touched throughout (left peg below, right peg above the rod); straight end-pose move with a +8 mm z waypoint (smooth candidate 13)
+Trajectory: net (P = 4678), init designed (fit rms 1.21e-16)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 7.50 mm, max 11.35 mm, contact 100 % of the steps, snaps 0
+[P1_net_proxy_lbfgs_s3 it 001] rms=   3.808 mm  rollouts=4  snaps=0  pen=0.088 mm  t=    7.7s  alpha=0.0206 ls=5
+[P1_net_proxy_lbfgs_s3 it 002] rms=   3.680 mm  rollouts=5  snaps=0  pen=0.088 mm  t=    9.4s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 003] rms=   3.544 mm  rollouts=6  snaps=0  pen=0.088 mm  t=   11.0s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 004] rms=   2.516 mm  rollouts=7  snaps=0  pen=0.089 mm  t=   12.6s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 005] rms=   1.310 mm  rollouts=8  snaps=0  pen=0.089 mm  t=   14.2s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 006] rms=   0.274 mm  rollouts=9  snaps=0  pen=0.089 mm  t=   15.8s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 007] rms=   0.204 mm  rollouts=10  snaps=0  pen=0.089 mm  t=   17.4s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 008] rms=   0.194 mm  rollouts=11  snaps=0  pen=0.089 mm  t=   19.0s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 009] rms=   0.182 mm  rollouts=12  snaps=0  pen=0.089 mm  t=   20.6s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 010] rms=   0.146 mm  rollouts=13  snaps=0  pen=0.089 mm  t=   22.2s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 011] rms=   0.138 mm  rollouts=14  snaps=0  pen=0.089 mm  t=   23.8s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3 it 012] rms=   0.101 mm  rollouts=15  snaps=0  pen=0.089 mm  t=   25.3s  alpha=1 ls=1
+[P1_net_proxy_lbfgs_s3] stopped: rms 0.0498 mm <= stop_rms 0.05 mm
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_proxy_lbfgs_s3_path.{pdf,svg}  3.50 x 2.41 in (88.9 x 61.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_proxy_lbfgs_s3_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_proxy_lbfgs_s3_rms.{pdf,svg}  3.50 x 1.76 in (88.9 x 44.8 mm), font: Times New Roman
+[P1_net_proxy_lbfgs_s3] final rms 0.050 mm (best 0.050 mm), solved True, 12 updates, 16 rollouts, 2 failed (0 by the snap rule), 27s -> /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1

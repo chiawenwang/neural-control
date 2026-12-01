@@ -1,0 +1,35 @@
+Task: 3D path tracking, target P1 -- P1: both pegs touched throughout (left peg below, right peg above the rod); straight end-pose move with a +8 mm z waypoint (smooth candidate 13)
+Trajectory: net (P = 4678), init designed (fit rms 1.42e-16)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: proxy   Optimizer: adam {'lr': 3e-05}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 7.40 mm, max 10.81 mm, contact 100 % of the steps, snaps 0
+[P1_net_proxy_adam_s4 it 010] rms=   3.076 mm  rollouts=11  snaps=0  pen=0.089 mm  t=   17.9s  
+[P1_net_proxy_adam_s4 it 020] rms=   2.050 mm  rollouts=21  snaps=0  pen=0.089 mm  t=   34.3s  
+[P1_net_proxy_adam_s4 it 030] rms=   0.960 mm  rollouts=31  snaps=0  pen=0.089 mm  t=   50.3s  
+[P1_net_proxy_adam_s4 it 040] rms=   0.667 mm  rollouts=41  snaps=0  pen=0.089 mm  t=   66.4s  
+[P1_net_proxy_adam_s4 it 050] rms=   0.586 mm  rollouts=51  snaps=0  pen=0.089 mm  t=   82.7s  
+[P1_net_proxy_adam_s4 it 060] rms=   0.415 mm  rollouts=61  snaps=0  pen=0.089 mm  t=   98.7s  
+[P1_net_proxy_adam_s4 it 070] rms=   0.336 mm  rollouts=71  snaps=0  pen=0.089 mm  t=  115.0s  
+[P1_net_proxy_adam_s4 it 080] rms=   0.303 mm  rollouts=81  snaps=0  pen=0.089 mm  t=  130.8s  
+[P1_net_proxy_adam_s4 it 090] rms=   0.278 mm  rollouts=91  snaps=0  pen=0.089 mm  t=  146.6s  
+[P1_net_proxy_adam_s4 it 100] rms=   0.258 mm  rollouts=101  snaps=0  pen=0.089 mm  t=  162.7s  
+[P1_net_proxy_adam_s4 it 110] rms=   0.239 mm  rollouts=111  snaps=0  pen=0.089 mm  t=  178.2s  
+[P1_net_proxy_adam_s4 it 120] rms=   0.220 mm  rollouts=121  snaps=0  pen=0.089 mm  t=  193.9s  
+[P1_net_proxy_adam_s4 it 130] rms=   0.202 mm  rollouts=131  snaps=0  pen=0.089 mm  t=  209.5s  
+[P1_net_proxy_adam_s4 it 140] rms=   0.185 mm  rollouts=141  snaps=0  pen=0.089 mm  t=  225.3s  
+[P1_net_proxy_adam_s4 it 150] rms=   0.170 mm  rollouts=151  snaps=0  pen=0.089 mm  t=  241.0s  
+[P1_net_proxy_adam_s4 it 160] rms=   0.157 mm  rollouts=161  snaps=0  pen=0.089 mm  t=  257.1s  
+[P1_net_proxy_adam_s4 it 170] rms=   0.144 mm  rollouts=171  snaps=0  pen=0.089 mm  t=  272.9s  
+[P1_net_proxy_adam_s4 it 180] rms=   0.132 mm  rollouts=181  snaps=0  pen=0.089 mm  t=  288.6s  
+[P1_net_proxy_adam_s4 it 190] rms=   0.122 mm  rollouts=191  snaps=0  pen=0.089 mm  t=  304.2s  
+[P1_net_proxy_adam_s4 it 200] rms=   0.112 mm  rollouts=201  snaps=0  pen=0.089 mm  t=  319.9s  
+[P1_net_proxy_adam_s4 it 210] rms=   0.103 mm  rollouts=211  snaps=0  pen=0.089 mm  t=  335.7s  
+[P1_net_proxy_adam_s4 it 220] rms=   0.095 mm  rollouts=221  snaps=0  pen=0.089 mm  t=  351.7s  
+[P1_net_proxy_adam_s4 it 230] rms=   0.088 mm  rollouts=231  snaps=0  pen=0.089 mm  t=  367.8s  
+[P1_net_proxy_adam_s4 it 240] rms=   0.082 mm  rollouts=241  snaps=0  pen=0.089 mm  t=  384.4s  
+[P1_net_proxy_adam_s4] stopped: rollout budget (250) used
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_proxy_adam_s4_path.{pdf,svg}  3.50 x 2.41 in (88.9 x 61.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_proxy_adam_s4_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1/P1_net_proxy_adam_s4_rms.{pdf,svg}  3.50 x 1.78 in (88.9 x 45.3 mm), font: Times New Roman
+[P1_net_proxy_adam_s4] final rms 0.076 mm (best 0.076 mm), solved True, 249 updates, 250 rollouts, 0 failed (0 by the snap rule), 400s -> /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P1

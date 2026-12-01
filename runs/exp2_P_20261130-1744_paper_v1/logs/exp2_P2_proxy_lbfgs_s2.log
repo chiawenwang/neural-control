@@ -1,0 +1,47 @@
+Task: 3D path tracking, target P2 -- P2: thread between both pegs from below; clamped cubic B-spline gripper path (parent 3, lam=0.3 via removed), yaw bump +1.05 sin(pi lam), 55 steps before the first contact (w 0.9) and 145 after (w 0.5)
+Trajectory: net (P = 4678), init designed (fit rms 3.57e-03)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 5.30 mm, max 20.39 mm, contact 72 % of the steps, snaps 0
+[P2_net_proxy_lbfgs_s2 it 001] rms=   4.619 mm  rollouts=4  snaps=0  pen=0.081 mm  t=    9.0s  alpha=0.0735 ls=3
+[P2_net_proxy_lbfgs_s2 it 002] rms=   4.558 mm  rollouts=5  snaps=0  pen=0.091 mm  t=   11.2s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 003] rms=   4.357 mm  rollouts=6  snaps=0  pen=0.088 mm  t=   13.4s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 004] rms=   4.005 mm  rollouts=7  snaps=0  pen=0.089 mm  t=   15.6s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 005] rms=   3.626 mm  rollouts=8  snaps=0  pen=0.088 mm  t=   17.8s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 006] rms=   3.394 mm  rollouts=9  snaps=0  pen=0.089 mm  t=   20.0s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 007] rms=   3.366 mm  rollouts=16  snaps=0  pen=0.090 mm  t=   34.9s  alpha=0.202 ls=7
+[P2_net_proxy_lbfgs_s2 it 008] rms=   3.365 mm  rollouts=36  snaps=0  pen=0.090 mm  t=   76.8s  alpha=0.0134 ls=20
+[P2_net_proxy_lbfgs_s2 it 009] rms=   3.286 mm  rollouts=61  snaps=0  pen=0.090 mm  t=  129.0s  alpha=0.0178 ls=5
+[P2_net_proxy_lbfgs_s2 it 010] rms=   3.279 mm  rollouts=63  snaps=0  pen=0.090 mm  t=  133.3s  alpha=0.254 ls=2
+[P2_net_proxy_lbfgs_s2 it 011] rms=   3.244 mm  rollouts=64  snaps=0  pen=0.090 mm  t=  135.4s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 012] rms=   3.148 mm  rollouts=65  snaps=0  pen=0.090 mm  t=  137.5s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 013] rms=   2.630 mm  rollouts=84  snaps=0  pen=0.092 mm  t=  181.1s  alpha=1 ls=19
+[P2_net_proxy_lbfgs_s2 it 014] rms=   2.403 mm  rollouts=85  snaps=0  pen=0.093 mm  t=  183.4s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 015] rms=   2.113 mm  rollouts=86  snaps=0  pen=0.093 mm  t=  185.6s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 016] rms=   1.826 mm  rollouts=88  snaps=0  pen=0.092 mm  t=  189.8s  alpha=0.168 ls=2
+[P2_net_proxy_lbfgs_s2 it 017] rms=   1.668 mm  rollouts=90  snaps=0  pen=0.091 mm  t=  194.0s  alpha=0.236 ls=2
+[P2_net_proxy_lbfgs_s2 it 018] rms=   1.615 mm  rollouts=92  snaps=0  pen=0.091 mm  t=  198.3s  alpha=0.127 ls=2
+[P2_net_proxy_lbfgs_s2 it 019] rms=   1.595 mm  rollouts=94  snaps=0  pen=0.091 mm  t=  202.5s  alpha=0.126 ls=2
+[P2_net_proxy_lbfgs_s2 it 020] rms=   1.577 mm  rollouts=97  snaps=0  pen=0.090 mm  t=  208.7s  alpha=0.26 ls=3
+[P2_net_proxy_lbfgs_s2 it 021] rms=   1.576 mm  rollouts=120  snaps=0  pen=0.090 mm  t=  259.5s  alpha=0.016 ls=5
+[P2_net_proxy_lbfgs_s2 it 022] rms=   1.575 mm  rollouts=122  snaps=0  pen=0.090 mm  t=  263.8s  alpha=0.229 ls=2
+[P2_net_proxy_lbfgs_s2 it 023] rms=   1.575 mm  rollouts=123  snaps=0  pen=0.090 mm  t=  265.8s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 024] rms=   1.573 mm  rollouts=124  snaps=0  pen=0.091 mm  t=  267.9s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 025] rms=   1.560 mm  rollouts=125  snaps=0  pen=0.090 mm  t=  270.1s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 026] rms=   1.534 mm  rollouts=126  snaps=0  pen=0.088 mm  t=  272.3s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 027] rms=   1.527 mm  rollouts=130  snaps=0  pen=0.087 mm  t=  280.9s  alpha=0.126 ls=4
+[P2_net_proxy_lbfgs_s2 it 028] rms=   1.519 mm  rollouts=133  snaps=0  pen=0.087 mm  t=  287.7s  alpha=0.0706 ls=3
+[P2_net_proxy_lbfgs_s2 it 029] rms=   1.482 mm  rollouts=135  snaps=0  pen=0.086 mm  t=  292.1s  alpha=0.211 ls=2
+[P2_net_proxy_lbfgs_s2 it 030] rms=   1.470 mm  rollouts=136  snaps=0  pen=0.085 mm  t=  294.4s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 031] rms=   1.469 mm  rollouts=137  snaps=0  pen=0.085 mm  t=  296.7s  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s2 it 032] rms=   1.469 mm  rollouts=157  snaps=0  pen=0.085 mm  t=  340.0s  alpha=0.0153 ls=20
+[P2_net_proxy_lbfgs_s2 it 033] rms=   1.469 mm  rollouts=177  snaps=0  pen=0.086 mm  t=  383.0s  alpha=0.032 ls=20
+[P2_net_proxy_lbfgs_s2 it 034] rms=   1.468 mm  rollouts=197  snaps=0  pen=0.086 mm  t=  424.8s  alpha=0.0321 ls=20
+[P2_net_proxy_lbfgs_s2 it 035] rms=   1.468 mm  rollouts=217  snaps=0  pen=0.087 mm  t=  470.0s  alpha=0.00641 ls=20
+[P2_net_proxy_lbfgs_s2 it 036] rms=   1.468 mm  rollouts=237  snaps=0  pen=0.087 mm  t=  514.1s  alpha=0.00975 ls=20
+[P2_net_proxy_lbfgs_s2] stopped: rollout budget (250) used
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2/P2_net_proxy_lbfgs_s2_path.{pdf,svg}  3.50 x 2.80 in (88.9 x 71.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2/P2_net_proxy_lbfgs_s2_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2/P2_net_proxy_lbfgs_s2_rms.{pdf,svg}  3.50 x 1.84 in (88.9 x 46.7 mm), font: Times New Roman
+[P2_net_proxy_lbfgs_s2] final rms 1.468 mm (best 1.468 mm), solved True, 36 updates, 250 rollouts, 0 failed (0 by the snap rule), 542s -> /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2

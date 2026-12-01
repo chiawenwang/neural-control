@@ -10,7 +10,7 @@ from plot_shape_initialization import first_gap
 from contact import gripper_keepout
 import path_tracking as PT
 out=Path('runs/exp2_P_design/smooth_candidates')
-formal=Path('runs/exp1_S_20261130-1119')
+formal=Path('runs/exp1_S_20261130-1119_paper_v1')
 target=np.load(formal/'S1/targets/S1.npz')['shape']
 end=np.load(formal/'S1/targets/S1.npz')['U_ref'][-1]
 settings={}

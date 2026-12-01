@@ -1,0 +1,35 @@
+Task: 3D path tracking, target P2 -- P2: thread between both pegs from below; clamped cubic B-spline gripper path (parent 3, lam=0.3 via removed), yaw bump +1.05 sin(pi lam), 55 steps before the first contact (w 0.9) and 145 after (w 0.5)
+Trajectory: net (P = 4678), init designed (fit rms 4.48e-03)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: state   Optimizer: adam {'lr': 3e-05}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 8.75 mm, max 12.87 mm, contact 76 % of the steps, snaps 0
+[P2_net_state_adam_s1 it 010] rms=   6.280 mm  rollouts=11  snaps=0  pen=0.090 mm  t=   24.2s  
+[P2_net_state_adam_s1 it 020] rms=   5.386 mm  rollouts=21  snaps=0  pen=0.087 mm  t=   46.2s  
+[P2_net_state_adam_s1 it 030] rms=   4.649 mm  rollouts=31  snaps=0  pen=0.088 mm  t=   68.2s  
+[P2_net_state_adam_s1 it 040] rms=   3.987 mm  rollouts=41  snaps=0  pen=0.088 mm  t=   90.2s  
+[P2_net_state_adam_s1 it 050] rms=   3.404 mm  rollouts=51  snaps=0  pen=0.088 mm  t=  112.2s  
+[P2_net_state_adam_s1 it 060] rms=   2.903 mm  rollouts=61  snaps=0  pen=0.089 mm  t=  134.3s  
+[P2_net_state_adam_s1 it 070] rms=   2.489 mm  rollouts=71  snaps=0  pen=0.089 mm  t=  156.4s  
+[P2_net_state_adam_s1 it 080] rms=   2.154 mm  rollouts=81  snaps=0  pen=0.088 mm  t=  178.9s  
+[P2_net_state_adam_s1 it 090] rms=   1.888 mm  rollouts=91  snaps=0  pen=0.088 mm  t=  201.6s  
+[P2_net_state_adam_s1 it 100] rms=   1.678 mm  rollouts=101  snaps=0  pen=0.087 mm  t=  223.9s  
+[P2_net_state_adam_s1 it 110] rms=   1.514 mm  rollouts=111  snaps=0  pen=0.086 mm  t=  246.1s  
+[P2_net_state_adam_s1 it 120] rms=   1.388 mm  rollouts=121  snaps=0  pen=0.084 mm  t=  268.2s  
+[P2_net_state_adam_s1 it 130] rms=   1.290 mm  rollouts=131  snaps=0  pen=0.082 mm  t=  290.6s  
+[P2_net_state_adam_s1 it 140] rms=   1.216 mm  rollouts=141  snaps=0  pen=0.080 mm  t=  313.2s  
+[P2_net_state_adam_s1 it 150] rms=   1.159 mm  rollouts=151  snaps=0  pen=0.078 mm  t=  335.4s  
+[P2_net_state_adam_s1 it 160] rms=   1.114 mm  rollouts=161  snaps=0  pen=0.075 mm  t=  357.7s  
+[P2_net_state_adam_s1 it 170] rms=   1.077 mm  rollouts=171  snaps=0  pen=0.074 mm  t=  380.0s  
+[P2_net_state_adam_s1 it 180] rms=   1.048 mm  rollouts=181  snaps=0  pen=0.074 mm  t=  402.3s  
+[P2_net_state_adam_s1 it 190] rms=   1.023 mm  rollouts=191  snaps=0  pen=0.074 mm  t=  424.3s  
+[P2_net_state_adam_s1 it 200] rms=   1.002 mm  rollouts=201  snaps=0  pen=0.074 mm  t=  446.4s  
+[P2_net_state_adam_s1 it 210] rms=   0.984 mm  rollouts=211  snaps=0  pen=0.074 mm  t=  468.5s  
+[P2_net_state_adam_s1 it 220] rms=   0.967 mm  rollouts=221  snaps=0  pen=0.074 mm  t=  490.3s  
+[P2_net_state_adam_s1 it 230] rms=   0.953 mm  rollouts=231  snaps=0  pen=0.074 mm  t=  512.9s  
+[P2_net_state_adam_s1 it 240] rms=   0.939 mm  rollouts=241  snaps=0  pen=0.074 mm  t=  535.6s  
+[P2_net_state_adam_s1] stopped: rollout budget (250) used
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2/P2_net_state_adam_s1_path.{pdf,svg}  3.50 x 2.81 in (88.9 x 71.3 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2/P2_net_state_adam_s1_error.{pdf,svg}  3.50 x 1.46 in (89.0 x 37.1 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2/P2_net_state_adam_s1_rms.{pdf,svg}  3.50 x 1.84 in (88.9 x 46.7 mm), font: Times New Roman
+[P2_net_state_adam_s1] final rms 0.928 mm (best 0.928 mm), solved True, 249 updates, 250 rollouts, 0 failed (0 by the snap rule), 556s -> /home/sciarm20/neural-control/runs/exp2_P_20261130-1744_paper_v1/P2

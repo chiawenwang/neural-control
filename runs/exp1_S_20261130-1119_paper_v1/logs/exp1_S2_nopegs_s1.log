@@ -1,0 +1,91 @@
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: net (P = 4678), init designed (fit rms 3.93e-16)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 0 peg(s) in training (trained WITHOUT pegs, evaluated with)
+Initial trajectory: rms 19.61 mm, pegs touched at the end [True, True], onset [6, 86]
+[S2_net_state_lbfgs_nopegs_s1 it 001] rms=  17.571 mm  rollouts=3  snaps=0  pen=0.000 mm  t=    3.1s  alpha=0.145 ls=2
+[S2_net_state_lbfgs_nopegs_s1 it 002] rms=  17.165 mm  rollouts=4  snaps=0  pen=0.000 mm  t=    4.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 003] rms=  17.065 mm  rollouts=5  snaps=0  pen=0.000 mm  t=    5.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 004] rms=  17.042 mm  rollouts=6  snaps=0  pen=0.000 mm  t=    5.9s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 005] rms=  17.032 mm  rollouts=7  snaps=0  pen=0.000 mm  t=    6.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 006] rms=  16.979 mm  rollouts=8  snaps=0  pen=0.000 mm  t=    7.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 007] rms=  16.865 mm  rollouts=9  snaps=0  pen=0.000 mm  t=    8.7s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 008] rms=  16.564 mm  rollouts=10  snaps=0  pen=0.000 mm  t=    9.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 009] rms=  15.931 mm  rollouts=11  snaps=0  pen=0.000 mm  t=   10.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 010] rms=  14.742 mm  rollouts=12  snaps=0  pen=0.000 mm  t=   11.4s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 011] rms=  12.773 mm  rollouts=13  snaps=0  pen=0.000 mm  t=   12.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 012] rms=  10.371 mm  rollouts=14  snaps=0  pen=0.000 mm  t=   13.2s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 013] rms=   9.300 mm  rollouts=15  snaps=0  pen=0.000 mm  t=   14.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 014] rms=   8.780 mm  rollouts=16  snaps=0  pen=0.000 mm  t=   15.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 015] rms=   8.450 mm  rollouts=17  snaps=0  pen=0.000 mm  t=   15.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 016] rms=   8.321 mm  rollouts=18  snaps=0  pen=0.000 mm  t=   16.7s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 017] rms=   8.264 mm  rollouts=19  snaps=0  pen=0.000 mm  t=   17.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 018] rms=   8.211 mm  rollouts=20  snaps=0  pen=0.000 mm  t=   18.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 019] rms=   8.206 mm  rollouts=21  snaps=0  pen=0.000 mm  t=   19.4s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 020] rms=   8.205 mm  rollouts=22  snaps=0  pen=0.000 mm  t=   20.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 021] rms=   8.199 mm  rollouts=23  snaps=0  pen=0.000 mm  t=   21.2s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 022] rms=   8.185 mm  rollouts=24  snaps=0  pen=0.000 mm  t=   22.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 023] rms=   8.104 mm  rollouts=25  snaps=0  pen=0.000 mm  t=   23.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 024] rms=   8.020 mm  rollouts=26  snaps=0  pen=0.000 mm  t=   23.9s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 025] rms=   7.961 mm  rollouts=27  snaps=0  pen=0.000 mm  t=   24.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 026] rms=   7.921 mm  rollouts=28  snaps=0  pen=0.000 mm  t=   25.7s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 027] rms=   7.891 mm  rollouts=29  snaps=0  pen=0.000 mm  t=   26.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 028] rms=   7.888 mm  rollouts=30  snaps=0  pen=0.000 mm  t=   27.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 029] rms=   7.887 mm  rollouts=31  snaps=0  pen=0.000 mm  t=   28.4s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 030] rms=   7.887 mm  rollouts=32  snaps=0  pen=0.000 mm  t=   29.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 031] rms=   7.887 mm  rollouts=33  snaps=0  pen=0.000 mm  t=   30.2s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 032] rms=   7.886 mm  rollouts=34  snaps=0  pen=0.000 mm  t=   31.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 033] rms=   7.886 mm  rollouts=35  snaps=0  pen=0.000 mm  t=   32.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 034] rms=   7.883 mm  rollouts=36  snaps=0  pen=0.000 mm  t=   32.9s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 035] rms=   7.878 mm  rollouts=37  snaps=0  pen=0.000 mm  t=   33.7s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 036] rms=   7.859 mm  rollouts=38  snaps=0  pen=0.000 mm  t=   34.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 037] rms=   7.815 mm  rollouts=39  snaps=0  pen=0.000 mm  t=   35.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 038] rms=   7.701 mm  rollouts=40  snaps=0  pen=0.000 mm  t=   36.4s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 039] rms=   7.420 mm  rollouts=41  snaps=0  pen=0.000 mm  t=   37.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 040] rms=   6.783 mm  rollouts=42  snaps=0  pen=0.000 mm  t=   38.2s  alpha=1 ls=1
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 80.077 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+[S2_net_state_lbfgs_nopegs_s1 it 041] rms=   6.297 mm  rollouts=44  snaps=0  pen=0.000 mm  t=   39.9s  alpha=0.371 ls=2
+[S2_net_state_lbfgs_nopegs_s1 it 042] rms=   5.858 mm  rollouts=46  snaps=0  pen=0.000 mm  t=   41.6s  alpha=0.363 ls=2
+[S2_net_state_lbfgs_nopegs_s1 it 043] rms=   5.572 mm  rollouts=47  snaps=0  pen=0.000 mm  t=   42.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 044] rms=   5.371 mm  rollouts=48  snaps=0  pen=0.000 mm  t=   43.4s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 045] rms=   4.551 mm  rollouts=49  snaps=0  pen=0.000 mm  t=   44.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 046] rms=   4.164 mm  rollouts=50  snaps=0  pen=0.000 mm  t=   45.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 047] rms=   3.992 mm  rollouts=51  snaps=0  pen=0.000 mm  t=   46.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 048] rms=   3.949 mm  rollouts=52  snaps=0  pen=0.000 mm  t=   46.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 049] rms=   3.935 mm  rollouts=53  snaps=0  pen=0.000 mm  t=   47.7s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 050] rms=   3.922 mm  rollouts=54  snaps=0  pen=0.000 mm  t=   48.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 051] rms=   3.907 mm  rollouts=55  snaps=0  pen=0.000 mm  t=   49.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 052] rms=   3.877 mm  rollouts=56  snaps=0  pen=0.000 mm  t=   50.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 053] rms=   3.843 mm  rollouts=58  snaps=0  pen=0.000 mm  t=   52.0s  alpha=0.355 ls=2
+[S2_net_state_lbfgs_nopegs_s1 it 054] rms=   3.775 mm  rollouts=59  snaps=0  pen=0.000 mm  t=   52.9s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 055] rms=   3.711 mm  rollouts=60  snaps=0  pen=0.000 mm  t=   53.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 056] rms=   3.690 mm  rollouts=62  snaps=0  pen=0.000 mm  t=   55.5s  alpha=0.489 ls=2
+[S2_net_state_lbfgs_nopegs_s1 it 057] rms=   3.677 mm  rollouts=63  snaps=0  pen=0.000 mm  t=   56.4s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 058] rms=   3.659 mm  rollouts=64  snaps=0  pen=0.000 mm  t=   57.2s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 059] rms=   3.655 mm  rollouts=65  snaps=0  pen=0.000 mm  t=   58.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 060] rms=   3.654 mm  rollouts=66  snaps=0  pen=0.000 mm  t=   59.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 061] rms=   3.653 mm  rollouts=67  snaps=0  pen=0.000 mm  t=   59.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 062] rms=   3.653 mm  rollouts=68  snaps=0  pen=0.000 mm  t=   60.7s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 063] rms=   3.653 mm  rollouts=69  snaps=0  pen=0.000 mm  t=   61.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 064] rms=   3.653 mm  rollouts=70  snaps=0  pen=0.000 mm  t=   62.4s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 065] rms=   3.653 mm  rollouts=71  snaps=0  pen=0.000 mm  t=   63.3s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 066] rms=   3.653 mm  rollouts=72  snaps=0  pen=0.000 mm  t=   64.2s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 067] rms=   3.653 mm  rollouts=73  snaps=0  pen=0.000 mm  t=   65.0s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 068] rms=   3.653 mm  rollouts=74  snaps=0  pen=0.000 mm  t=   65.9s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 069] rms=   3.653 mm  rollouts=75  snaps=0  pen=0.000 mm  t=   66.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 070] rms=   3.653 mm  rollouts=76  snaps=0  pen=0.000 mm  t=   67.6s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 071] rms=   3.653 mm  rollouts=77  snaps=0  pen=0.000 mm  t=   68.5s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 072] rms=   3.653 mm  rollouts=79  snaps=0  pen=0.000 mm  t=   70.3s  alpha=0.421 ls=2
+[S2_net_state_lbfgs_nopegs_s1 it 073] rms=   3.653 mm  rollouts=80  snaps=0  pen=0.000 mm  t=   71.1s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 074] rms=   3.653 mm  rollouts=82  snaps=0  pen=0.000 mm  t=   72.9s  alpha=0.5 ls=2
+[S2_net_state_lbfgs_nopegs_s1 it 075] rms=   3.653 mm  rollouts=83  snaps=0  pen=0.000 mm  t=   73.8s  alpha=1 ls=1
+[S2_net_state_lbfgs_nopegs_s1 it 076] rms=   3.653 mm  rollouts=103  snaps=0  pen=0.000 mm  t=   91.5s  alpha=0.0156 ls=20
+[S2_net_state_lbfgs_nopegs_s1 it 077] rms=   3.653 mm  rollouts=123  snaps=0  pen=0.000 mm  t=  109.5s  alpha=6.1e-05 ls=20
+[S2_net_state_lbfgs_nopegs_s1 it 078] rms=   3.653 mm  rollouts=143  snaps=0  pen=0.000 mm  t=  127.3s  alpha=0.5 ls=20
+[S2_net_state_lbfgs_nopegs_s1] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119_paper_v1/S2/S2_net_state_lbfgs_nopegs_s1_shape.{pdf,svg}  3.50 x 2.82 in (88.9 x 71.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119_paper_v1/S2/S2_net_state_lbfgs_nopegs_s1_error.{pdf,svg}  3.50 x 1.51 in (88.9 x 38.4 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S_20261130-1119_paper_v1/S2/S2_net_state_lbfgs_nopegs_s1_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[S2_net_state_lbfgs_nopegs_s1] final rms 4.280 mm (best 3.653 mm), solved False, 78 updates, 183 rollouts, 0 failed, max penetration 0.061 mm, 163s -> /home/sciarm20/neural-control/runs/exp1_S_20261130-1119_paper_v1/S2
