@@ -18,10 +18,11 @@ the material frames from the frame state's reference director ``a1_ref`` and
 the edge angles in q (:func:`material_frames`).
 """
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import matplotlib.pyplot as plt
-from matplotlib.animation import FuncAnimation, PillowWriter
+from matplotlib.animation import PillowWriter
 
 
 # ---------------------------------------------------------------------------
@@ -158,9 +159,8 @@ def gripper_frame_legend(ax):
 # Material frames (torsion only)
 # ---------------------------------------------------------------------------
 
-#: Where the cross-section triads are drawn, and how each axis is coloured.
-_TRIAD_COLORS = ("#7f7f7f", "#d55e00", "#009e73")      # t, m1, m2 of the middle edge
-_TRIAD_LABELS = ("mid edge t", "mid edge m1", "mid edge m2")
+#: The material director m1 in the paper scene figures.
+_M1_COLOR = "#d55e00"
 
 
 def material_frames(env, q, a1):
@@ -181,23 +181,152 @@ def material_frames(env, q, a1):
     return 0.5 * (X[1:] + X[:-1]), t, m1, m2
 
 
-def _material_triads(q_traj, env, idx, a1_traj):
-    """``(anchors (n, 1, 3), triads (n, 1, 3, 3))``: the middle edge's midpoint and its
-    ``(t, m1, m2)`` per kept animation frame (``idx``), from the recorded ``a1_traj``."""
-    e = (env.nv - 1) // 2
-    anchors, triads = [], []
-    for i in idx:
-        mid, t, m1, m2 = material_frames(env, q_traj[i], a1_traj[i])
-        anchors.append(mid[e][None])
-        triads.append(np.stack([t[e], m1[e], m2[e]])[None])
-    return np.asarray(anchors), np.asarray(triads)
+#: Look of the rollout GIF (same as scripts/make_demo_der_rotation.py): one rod
+#: colour, node dots, black clamped ends, red material directors m1, orange
+#: contact nodes, an RGB triad per gripper, opaque grey pegs and a floor shadow.
+_GIF_ROD = "#13658b"
+_GIF_CONTACT = "#ea580c"
+_GIF_DIRECTOR = "#dc2626"
+_GIF_TRIAD = ("#ef4444", "#16a34a", "#2563eb")
+_GIF_PEG, _GIF_PEG_CAP, _GIF_PEG_EDGE = "#c9d1dc", "#e2e8f0", "#64748b"
+_GIF_SHADOW = "#cbd5e1"
+_GIF_TARGET = "#4b5563"
+_GIF_TRACK = "#be552e"
+_GIF_INK, _GIF_INK2 = "#111827", "#4b5563"
+
+
+def _contact_nodes(env, X, width=4.0):
+    """Mask of the nodes within ``width`` smoothing lengths of a peg surface."""
+    mask = np.zeros(len(X), dtype=bool)
+    for obs in getattr(env, "obstacles", []) or []:
+        if hasattr(obs, "r_rod") and hasattr(obs, "eps"):
+            gap = np.hypot(X[:, 0] - obs.cx, X[:, 2] - obs.cz) - (obs.radius + obs.r_rod)
+            mask |= gap < width * obs.eps
+    return mask
+
+
+class _Occlusion:
+    """Draw order of the GIF scene under the orthographic camera ``view``.
+
+    mplot3d sorts whole artists, not pixels, so an opaque peg would either hide
+    the whole rod or none of it.  Instead every point is ray-cast towards the
+    camera against the (cut) pegs: a point a peg hides gets a ``zorder`` just
+    below that peg's, any other point one above all pegs.  Pegs are ranked by
+    depth (far peg first)."""
+
+    FRONT = 100.0
+
+    @staticmethod
+    def eye_of(view):
+        """Unit vector towards the camera of ``view = (elev, azim)`` (degrees)."""
+        el, az = np.deg2rad(view)
+        return np.array([np.cos(el) * np.cos(az), np.cos(el) * np.sin(az), np.sin(el)])
+
+    def __init__(self, pegs, view):
+        self.eye = self.eye_of(view)
+        self.pegs = pegs                          # [(cx, cz, radius, y0, y1), ...]
+        depth = [self.eye @ (cx, 0.5 * (y0 + y1), cz) for cx, cz, _, y0, y1 in pegs]
+        self.peg_z = 10.0 + 10.0 * np.argsort(np.argsort(depth))
+
+    def layer(self, P):
+        """``zorder`` base per point ``(n, 3)``: below the farthest peg hiding it, else FRONT."""
+        P = np.atleast_2d(P)
+        z = np.full(len(P), self.FRONT)
+        ex, ey, ez = self.eye
+        a = ex * ex + ez * ez
+        for (cx, cz, r, y0, y1), pz in zip(self.pegs, self.peg_z):
+            dx, dz = P[:, 0] - cx, P[:, 2] - cz
+            b = 2 * (dx * ex + dz * ez)
+            disc = b * b - 4 * a * (dx * dx + dz * dz - r * r)
+            root = np.sqrt(np.maximum(disc, 0.0))
+            t0, t1 = (-b - root) / (2 * a), (-b + root) / (2 * a)       # inside the circle
+            if abs(ey) > 1e-12:                                        # inside the y range
+                ta, tb = (y0 - P[:, 1]) / ey, (y1 - P[:, 1]) / ey
+                t0, t1 = np.maximum(t0, np.minimum(ta, tb)), np.minimum(t1, np.maximum(ta, tb))
+            hidden = (disc > 0) & (t1 > np.maximum(t0, 0.0) + 1e-9)
+            z[hidden] = np.minimum(z[hidden], pz - 1.0)
+        return z
+
+    def runs(self, P, sub=4):
+        """``[(polyline, zorder base), ...]``: ``P`` subdivided ``sub`` times per segment
+        and cut where the layer changes, so each piece is drawn in its own layer."""
+        P = np.asarray(P, dtype=float)
+        if len(P) < 2:
+            return [(P, self.layer(P)[0])] if len(P) else []
+        t = (np.arange(sub) / sub)[None, :, None]
+        Q = np.vstack([(P[:-1, None] * (1 - t) + P[1:, None] * t).reshape(-1, 3), P[-1:]])
+        z = self.layer(0.5 * (Q[1:] + Q[:-1]))
+        cuts = np.flatnonzero(np.diff(z)) + 1
+        return [(Q[a:b + 1], z[a]) for a, b in zip(np.r_[0, cuts], np.r_[cuts, len(z)])]
+
+
+def _gif_pegs(env, rod_y, rod_len, eye_y, reach):
+    """``[(cx, cz, radius, y0, y1), ...]``: the pegs cut around the rod's y range
+    ``rod_y``, reaching ``reach[0]`` rod lengths out on the camera side and
+    ``reach[1]`` on the far side (the near end sticking out shows what is in front)."""
+    near, far = reach[0] * rod_len, reach[1] * rod_len
+    lo, hi = (rod_y[0] - near, rod_y[1] + far) if eye_y < 0 else (rod_y[0] - far, rod_y[1] + near)
+    return [(obs.cx, obs.cz, obs.radius, max(obs.cy - obs.half_length, lo),
+             min(obs.cy + obs.half_length, hi))
+            for obs in getattr(env, "obstacles", []) or [] if hasattr(obs, "draw_surface")]
+
+
+def _light_azdeg(eye):
+    """Compass azimuth (deg, clockwise from north = +y) of a light 40 deg left of the camera."""
+    return (90.0 - np.degrees(np.arctan2(eye[1], eye[0])) - 40.0) % 360.0
+
+
+def _draw_pegs(ax, env, occ):
+    """Opaque pegs (``occ.pegs``, in ``occ``'s layers): shaded side, the cap facing
+    the camera and the two silhouette lines; spheres as in :func:`draw_obstacles`."""
+    from matplotlib.colors import LightSource
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+    th = np.linspace(0.0, 2 * np.pi, 72)
+    light = LightSource(azdeg=_light_azdeg(occ.eye), altdeg=55)
+    ex, ey, ez = occ.eye
+    for (cx, cz, r, y0, y1), pz in zip(occ.pegs, occ.peg_z):
+        T, Y = np.meshgrid(th[::-1], (y0, y1))         # this order: normals point outwards
+        ax.plot_surface(cx + r * np.cos(T), Y, cz + r * np.sin(T), color=_GIF_PEG,
+                        linewidth=0, shade=True, antialiased=False, lightsource=light,
+                        zorder=pz)
+        y_cap = y0 if ey < 0 else y1
+        rim = np.column_stack([cx + r * np.cos(th), np.full_like(th, y_cap), cz + r * np.sin(th)])
+        ax.add_collection3d(Poly3DCollection([rim], facecolor=_GIF_PEG_CAP,
+                                             edgecolor=_GIF_PEG_EDGE, linewidth=0.9, zorder=pz + 0.5))
+        for a in np.arctan2(-ex, ez) + np.array([0.0, np.pi]):         # silhouette generators
+            ax.plot([cx + r * np.cos(a)] * 2, [y0, y1], [cz + r * np.sin(a)] * 2,
+                    color=_GIF_PEG_EDGE, lw=0.9, zorder=pz + 0.5)
+    spheres = [o for o in getattr(env, "obstacles", []) or [] if not hasattr(o, "draw_surface")]
+    if spheres:
+        draw_obstacles(ax, SimpleNamespace(obstacles=spheres), alpha=0.45, color=_GIF_PEG)
+
+
+def _step_errors(frames, env, target, target_shape, track):
+    """``(error per frame in mm, label)``: the shape RMS over the free nodes, the
+    tracked node's distance to the per-step target, or to the fixed target."""
+    if target_shape is not None:
+        free = getattr(env, "free_index", None)
+        nodes = (np.unique(free[free < env.n_pos] // 3) if free is not None
+                 else np.arange(frames.shape[1]))
+        d = frames[:, nodes] - np.asarray(target_shape, dtype=float)[nodes]
+        return 1e3 * np.sqrt(np.mean(np.sum(d ** 2, axis=2), axis=1)), "Shape RMS [mm]"
+    if target is None:
+        return None, None
+    if target.ndim == 2:
+        n = min(len(frames), len(target))
+        err = np.full(len(frames), np.nan)
+        err[:n] = np.linalg.norm(frames[:n, track] - target[:n], axis=1)
+        return 1e3 * err, "Tracking error [mm]"
+    return 1e3 * np.linalg.norm(frames[:, track] - target, axis=1), "Distance to target [mm]"
 
 
 def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
                         filename='control_animation.gif',
                         fps=20, dpi=100, max_frames=200, title='DLO control rollout',
                         track_node=None, track_label='Midpoint', gripper_node=None,
-                        target_shape=None, u_traj=None, a1_traj=None):
+                        target_shape=None, u_traj=None, a1_traj=None,
+                        view=(22, -74), zoom=0.95, hold=(0.5, 1.5), error_panel=True,
+                        peg_reach=(0.18, 0.05)):
     """Animate the full control rollout of the rod and write it out as a GIF.
 
     Parameters
@@ -208,168 +337,227 @@ def save_trajectory_gif(q_traj, env, target_pos, save_path='outputs',
         trajectory ``(n_steps, 3)``; a trajectory is drawn as a dashed curve
         with the current target marked on it.
     track_node : the node whose position and path are highlighted (default:
-        the mid node); ``track_label`` names it in the legend.
+        the mid node) when there is a target point or path; ``track_label``
+        names it in the legend.
     gripper_node : if given, that node's path is drawn as well (the gripper).
     target_shape : a whole target rod shape ``(nv, 3)`` (shape formation),
-        drawn as a static curve; ``target_pos`` may then be None.
+        drawn as a static dashed curve; ``target_pos`` may then be None.
     u_traj : the controls ``q_traj`` was solved under, one per entry (the
         recorded U): the gripper axes.  Required.
     a1_traj : the recorded frame state's ``a1_ref``, one per entry: the
-        material frame of the middle edge.  Required.
+        material directors m1 drawn on every other edge.  Required.
+    view : ``(elev, azim)`` of the orthographic camera; ``zoom`` its zoom.
+    hold : seconds the first and the last frame stay on screen.
+    error_panel : plot the error per step (shape RMS, tracking error or
+        distance to the target) under the scene, with the current step marked.
+    peg_reach : how far (rod lengths) the cut pegs reach past the rod's y range
+        on the camera side and on the far side.
 
-    The environment's obstacles (``env.obstacles``) are drawn underneath, translucently, and the gripper frames (x along the
-    clamped tangent, y the yaw director, z their cross product) follow the
-    grippers frame by frame.
+    The style is the one of ``scripts/make_demo_der_rotation.py``: no axes,
+    an equal-scale box fitted to the rod, targets and pegs, node dots, black
+    clamped ends, nodes touching a peg in orange, a floor shadow and an RGB
+    gripper triad (x along the clamped tangent, y the yaw director, z their
+    cross product) at both ends.  The pegs are opaque and cut around the rod;
+    whatever a peg hides is drawn behind it (:class:`_Occlusion`).
 
     Returns the path written, or ``None`` if there was nothing to animate.
     """
+    from matplotlib.legend_handler import HandlerTuple
+    from matplotlib.lines import Line2D
+
     if q_traj is None or len(q_traj) == 0:
         print("No trajectory recorded - skipping GIF.")
         return None
-
     if u_traj is None or a1_traj is None:
         raise ValueError("save_trajectory_gif needs the recorded controls (u_traj) and "
                          "frame state (a1_traj) of every step")
+    all_frames = np.asarray([_positions(q, env) for q in q_traj])
     frames, src_idx = _as_frames(q_traj, max_frames, env)
-    n_frames = len(frames)
-    mid_idx = env.mid_node if track_node is None else int(track_node)
-    triad_data = _material_triads(q_traj, env, src_idx, a1_traj)
-
+    n_steps = len(q_traj)
+    track = env.mid_node if track_node is None else int(track_node)
     target = None if target_pos is None else np.asarray(target_pos, dtype=float)
     is_traj_target = target is not None and target.ndim == 2
-    # `src_idx` (from _as_frames) says which step each animation frame came
-    # from, which is what the per-step tracking target is looked up with.
+    shape = None if target_shape is None else np.asarray(target_shape, dtype=float)
+    errors, error_label = _step_errors(all_frames, env, target, shape, track)
+    if not error_panel:
+        errors = None
+    rod_len = float(np.linalg.norm(np.diff(all_frames[0], axis=0), axis=1).sum())
 
-    # Fixed axis limits over the whole rollout, so the rod does not jitter.
-    pts_all = frames.reshape(-1, 3)
-    extra = [target.reshape(-1, 3)] if target is not None else []
-    if target_shape is not None:
-        extra.append(np.asarray(target_shape, dtype=float).reshape(-1, 3))
-    for obs in getattr(env, 'obstacles', []) or []:
-        if hasattr(obs, 'bounds'):
-            extra.append(np.stack(obs.bounds()))
-        elif hasattr(obs, 'radius') and not hasattr(obs, 'draw'):
-            c = np.array([obs.cx, obs.cy, obs.cz], dtype=float)
-            extra.append(np.stack([c - obs.radius, c + obs.radius]))
-    ws_box = getattr(env, 'workspace_box', None)
-    if ws_box is not None:
-        extra.append(np.stack(ws_box))
-    ref = np.vstack([pts_all] + extra)
-    lo, hi = ref.min(axis=0), ref.max(axis=0)
-    span = max((hi - lo).max(), 1e-3)
-    pad = 0.08 * span
-    ctr = 0.5 * (lo + hi)
-    lims = np.stack([ctr - 0.5 * span - pad, ctr + 0.5 * span + pad], axis=1)
+    # An equal-scale box around everything that moves or is aimed at and the
+    # pegs, cut around the rod in y.
+    rod_y = (all_frames[..., 1].min(), all_frames[..., 1].max())
+    occ = _Occlusion(_gif_pegs(env, rod_y, rod_len, _Occlusion.eye_of(view)[1], peg_reach), view)
+    pts = [all_frames.reshape(-1, 3)]
+    if target is not None:
+        pts.append(target.reshape(-1, 3))
+    if shape is not None:
+        pts.append(shape)
+    for cx, cz, r, y0, y1 in occ.pegs:
+        pts.append(np.array([[cx - r, y0, cz - r], [cx + r, y1, cz + r]]))
+    for lo_o, hi_o in obstacle_bounds(env):
+        if not any(np.isclose(lo_o[0], cx - r) for cx, _, r, _, _ in occ.pegs):
+            pts.append(np.stack([lo_o, hi_o]))
+    pts = np.vstack(pts)
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    pad = 0.06 * (hi - lo).max()
+    lo, hi = lo - pad, hi + pad
+    z_floor = lo[2]
 
-    fig = plt.figure(figsize=(8, 6))
-    ax = fig.add_subplot(111, projection='3d')
-    ax.set_zlabel('z (m)', fontsize=11)
-    ax.set_zlim(*lims[2])
-    try:
-        ax.set_box_aspect((1, 1, 1))
-    except AttributeError:      # matplotlib < 3.3
-        pass
-    ax.set_xlim(*lims[0])
-    ax.set_ylim(*lims[1])
-    ax.set_xlabel('x (m)', fontsize=11)
-    ax.set_ylabel('y (m)', fontsize=11)
-    ax.grid(True, alpha=0.3)
-    draw_obstacles(ax, env)
-    draw_workspace(ax, env)
+    # mplot3d fits the scene into a square inside the axes, so the 3D axes is a
+    # square as wide as the figure, centred on the scene band; its empty top and
+    # bottom fall outside the figure or under the error panel.
+    width, band = 7.2, 4.2                       # in: figure width, scene band height
+    below = 2.05 if errors is not None else 0.75   # in: legend (+ error panel)
+    head = 0.8                                   # in: title above the scene band
+    height = band + below + head
+    fig = plt.figure(figsize=(width, height), facecolor="white")
+    centre = (below + 0.5 * band) / height
+    ax = fig.add_axes([0.0, centre - 0.5 * width / height, 1.0, width / height],
+                      projection="3d", zorder=0)
+    ax_err = None
+    if errors is not None:
+        ax_err = fig.add_axes([0.12, 0.55 / height, 0.82, 1.0 / height], zorder=1)
+    ax.set_facecolor("white")
+    ax.set_axis_off()
+    ax.set_proj_type("ortho")
+    ax.view_init(elev=view[0], azim=view[1])
+    ax.set(xlim=(lo[0], hi[0]), ylim=(lo[1], hi[1]), zlim=(lo[2], hi[2]))
+    ax.set_box_aspect(hi - lo, zoom=zoom)
+    ax.computed_zorder = False                   # draw order from _Occlusion
 
-    coords = lambda p: [p[..., c] for c in range(3)]         # noqa: E731
+    _draw_pegs(ax, env, occ)
+    handles = [(Line2D([], [], color=_GIF_ROD, lw=2.4, marker="o", ms=4.5, mfc=_GIF_ROD,
+                       mec="white", mew=0.4), "DLO")]
+    def polyline(P, **kw):
+        return [ax.plot(*piece.T, zorder=z + 0.1, **kw)[0] for piece, z in occ.runs(P)]
 
-    if target_shape is not None:
-        ax.plot(*coords(np.asarray(target_shape, dtype=float)), color='k', linewidth=2.2,
-                alpha=0.8, label='Target shape')
+    dashed = dict(color=_GIF_TARGET, ls=(0, (4, 2.5)), lw=1.6, alpha=0.9)
+    if shape is not None:
+        polyline(shape, **dashed)
+        handles.append((Line2D([], [], color=_GIF_TARGET, ls=(0, (4, 2.5)), lw=1.6),
+                        "Target shape"))
     if is_traj_target:
-        ax.plot(*coords(target), color='tab:blue', ls='--', linewidth=2.2, alpha=0.95,
-                label='Target path', zorder=6)
+        polyline(target, **dashed)
+        handles.append((Line2D([], [], color=_GIF_TARGET, ls=(0, (4, 2.5)), lw=1.6),
+                        "Reference path"))
     elif target is not None:
-        ax.plot(*[[v] for v in target], 'bx', markersize=13, markeredgewidth=3,
-                label='Target', zorder=10)
-
-    rod, = ax.plot([], [], [], 'ko-', linewidth=2,
-                   markersize=4, alpha=0.75, label='Rod')
-    ends, = ax.plot([], [], [], 'gs', markersize=9,
-                    linestyle='None', label='Boundary')
-    mid, = ax.plot([], [], [], 'ro', markersize=9,
-                   linestyle='None', label=track_label, zorder=10)
-    trail, = ax.plot([], [], [], 'r-', linewidth=1,
-                     alpha=0.5, label=f'{track_label} path')
-    grip_trail = None
+        ax.scatter(*target, s=110, marker="x", color=_GIF_TARGET, linewidths=2.4,
+                   depthshade=False, zorder=occ.layer(target)[0] + 0.6)
+        handles.append((Line2D([], [], color=_GIF_TARGET, marker="x", ls="none", ms=8, mew=2.2),
+                        "Target"))
+    show_track = target is not None
+    if show_track:
+        handles.append((Line2D([], [], color=_GIF_TRACK, lw=1.8), f"{track_label} path"))
     if gripper_node is not None:
-        grip_trail, = ax.plot([], [], [], 'g-', linewidth=1.5,
-                              alpha=0.7, label='Gripper path')
-    # Cross-section orientation at the midpoint (the ends are the gripper
-    # frames). Only a twisting rod has one: without torsion the material frame
-    # is not a degree of freedom and there would be nothing to show.
-    triad_artists = []
-    if triad_data is not None:
-        arrow_len = 0.12 * span
-        from matplotlib.lines import Line2D
-        for color, label in zip(_TRIAD_COLORS, _TRIAD_LABELS):
-            ax.add_line(Line2D([], [], color=color, lw=2, label=label))
+        handles.append((Line2D([], [], color=_GIF_INK2, lw=1.0, ls=":"), "Gripper path"))
+    if getattr(env, "obstacles", None):
+        handles.append((Line2D([], [], color=_GIF_CONTACT, marker="o", ls="none", ms=6,
+                               mec="white", mew=0.4), "Contact"))
+    handles.append((Line2D([], [], color=_GIF_DIRECTOR, lw=1.6), r"Director $\mathbf{m}_1$"))
+    handles.append((tuple(Line2D([], [], color=c, lw=2.2) for c in _GIF_TRIAD),
+                    "Gripper frame"))
+    fig.legend(*zip(*handles), loc="lower center",
+               bbox_to_anchor=(0.5, (below - 0.6) / height),
+               ncol=len(handles) if len(handles) <= 5 else -(-len(handles) // 2), fontsize=9, frameon=False, columnspacing=1.4,
+               handlelength=2.2, handler_map={tuple: HandlerTuple(ndivide=None, pad=0.1)})
 
-    tgt_now = None
-    if is_traj_target:
-        tgt_now, = ax.plot([], [], [], 'bx', markersize=11,
-                           markeredgewidth=2.5, linestyle='None', label='Target now',
-                           zorder=10)
-    # The gripper frames, rebuilt every frame (quiver has no in-place update).
-    frame_len = 0.1 * span
-    frame_artists = []
-    gripper_frame_legend(ax)
-    ax.legend(fontsize=8, loc='upper left', bbox_to_anchor=(1.0, 1.0), frameon=False)
-    fig.subplots_adjust(left=0.02, right=0.76)
+    top = 1 - 0.2 / height
+    fig.text(0.04, top, title, fontsize=12.5, fontweight="bold", color=_GIF_INK,
+             va="top", ha="left")
+    title_right = fig.text(0.96, top, "", fontsize=11.5, color=_GIF_INK, va="top", ha="right")
+    error_name = {"Shape RMS [mm]": "RMS"}.get(error_label, (error_label or "").split(" [")[0].lower())
 
-    def _set(artist, pts):
-        pts = np.atleast_2d(pts)
-        artist.set_data(pts[:, 0], pts[:, 1])
-        artist.set_3d_properties(pts[:, 2])
+    marker = cursor = None
+    if ax_err is not None:
+        steps = np.arange(1, n_steps + 1)
+        ax_err.set_facecolor("white")
+        ax_err.plot(steps, errors, color=_GIF_ROD, lw=1.8)
+        finite = errors[np.isfinite(errors) & (errors > 0)]
+        if finite.size and finite.max() / finite.min() > 50:
+            ax_err.set_yscale("log")
+        marker, = ax_err.plot([], [], "o", color=_GIF_ROD, ms=6, mec="white", mew=0.8, zorder=6)
+        cursor = ax_err.axvline(1, color="#374151", ls=":", lw=1.2)
+        ax_err.set_xlim(1, n_steps)
+        ax_err.set_xlabel("Control step", fontsize=9.5, color="#374151")
+        ax_err.set_ylabel(error_label, fontsize=9.5, color="#374151")
+        ax_err.tick_params(labelsize=8.5, colors=_GIF_INK2)
+        ax_err.grid(alpha=0.22)
+        for side in ("top", "right"):
+            ax_err.spines[side].set_visible(False)
 
-    def update(k):
-        pts = frames[k]
-        _set(rod, pts)
-        _set(ends, pts[[0, -1]])
-        _set(mid, pts[mid_idx])
-        _set(trail, frames[:k + 1, mid_idx])
-        artists = [rod, ends, mid, trail]
-        if grip_trail is not None:
-            _set(grip_trail, frames[:k + 1, gripper_node])
-            artists.append(grip_trail)
-        if triad_data is not None:
-            # quiver has no in-place update, so the arrows are rebuilt each frame
-            while triad_artists:
-                triad_artists.pop().remove()
-            anchors, triads = triad_data
-            for j in range(anchors.shape[1]):
-                o = anchors[k, j]
-                for a, color in enumerate(_TRIAD_COLORS):
-                    d = triads[k, j, a] * arrow_len
-                    triad_artists.append(ax.quiver(
-                        o[0], o[1], o[2], d[0], d[1], d[2],
-                        color=color, linewidth=1.6, arrow_length_ratio=0.25))
-            artists.extend(triad_artists)
-        while frame_artists:
-            frame_artists.pop().remove()
+    dynamic = []
+    director_len = 0.065 * rod_len
+    triad_len = 0.13 * rod_len
+
+    def scatter(P, z, **kw):
+        """``P`` scattered layer by layer (``z`` the layer of each point)."""
+        for layer in np.unique(z):
+            dynamic.append(ax.scatter(*P[z == layer].T, depthshade=False, zorder=layer + 0.3,
+                                      **kw))
+
+    def draw(k):
+        while dynamic:
+            dynamic.pop().remove()
         i = int(src_idx[k])
-        frame_artists.extend(draw_gripper_frames(ax, env, q_traj[i], frame_len, u_traj[i]))
-        artists.extend(frame_artists)
+        X = frames[k]
+        dynamic.extend(ax.plot(X[:, 0], X[:, 1], np.full(len(X), z_floor),
+                               lw=2.0, color=_GIF_SHADOW, alpha=0.5, zorder=1))
+        if show_track:
+            dynamic.extend(polyline(all_frames[:i + 1, track], color=_GIF_TRACK, lw=1.8,
+                                    alpha=0.95))
+        if gripper_node is not None:
+            dynamic.extend(polyline(all_frames[:i + 1, gripper_node], color=_GIF_INK2, lw=1.0,
+                                    ls=":"))
+        dynamic.extend(polyline(X, lw=2.4, color=_GIF_ROD, solid_capstyle="round"))
+        inner = np.arange(1, len(X) - 1)
+        touch = _contact_nodes(env, X)[inner]
+        z_nodes = occ.layer(X)
+        for idx, color, size in ((inner[~touch], _GIF_ROD, 22), (inner[touch], _GIF_CONTACT, 32)):
+            if len(idx):
+                scatter(X[idx], z_nodes[idx], s=size, color=color, edgecolors="white",
+                        linewidths=0.45)
+        mid, _, m1, _ = material_frames(env, q_traj[i], a1_traj[i])
+        mid, m1 = mid[::2], m1[::2]
+        z_mid = occ.layer(mid)
+        for layer in np.unique(z_mid):
+            sel = z_mid == layer
+            dynamic.append(ax.quiver(*mid[sel].T, *m1[sel].T, length=director_len,
+                                     color=_GIF_DIRECTOR, arrow_length_ratio=0.3, linewidth=1.3,
+                                     alpha=0.9, zorder=layer + 0.2))
+        scatter(X[[0, -1]], z_nodes[[0, -1]] + 0.2, s=44, marker="s", color=_GIF_INK,
+                edgecolors="white", linewidths=0.5)
+        for origin, axes in gripper_frames(env, q_traj[i], u_traj[i]):
+            z = occ.layer(origin)[0] + 0.6
+            for a, color in zip(axes, _GIF_TRIAD):
+                dynamic.append(ax.quiver(*origin, *a, length=triad_len, color=color,
+                                         linewidth=2.0, arrow_length_ratio=0.28, zorder=z))
         if is_traj_target:
-            j = min(src_idx[k], len(target) - 1)
-            _set(tgt_now, target[j])
-            artists.append(tgt_now)
-        ax.set_title(f'{title}   step {src_idx[k] + 1}/{len(q_traj)}',
-                     fontsize=12, fontweight='bold')
-        return artists
+            j = min(i, len(target) - 1)
+            dynamic.append(ax.scatter(*target[j], s=70, facecolors="none",
+                                      edgecolors=_GIF_TARGET, linewidths=1.8, depthshade=False,
+                                      zorder=occ.layer(target[j])[0] + 0.6))
+        status = f"step {i + 1} / {n_steps}"
+        if errors is not None and np.isfinite(errors[i]):
+            status += f"   \u00b7   {error_name} {errors[i]:.3f} mm"
+            marker.set_data([i + 1], [errors[i]])
+            cursor.set_xdata([i + 1, i + 1])
+        title_right.set_text(status)
 
     os.makedirs(save_path, exist_ok=True)
     out = os.path.join(save_path, filename)
-    anim = FuncAnimation(fig, update, frames=n_frames, blit=False)
-    anim.save(out, writer=PillowWriter(fps=fps), dpi=dpi)
+    writer = PillowWriter(fps=fps)
+    with writer.saving(fig, out, dpi=dpi):
+        for k in range(len(frames)):
+            draw(k)
+            repeats = 1
+            if k == 0:
+                repeats = max(1, round(hold[0] * fps))
+            elif k == len(frames) - 1:
+                repeats = max(1, round(hold[1] * fps))
+            for _ in range(repeats):
+                writer.grab_frame(facecolor="white")
     plt.close(fig)
-    print(f"Saved {n_frames}-frame animation to {out}")
+    print(f"Saved {len(frames)}-frame animation to {out}")
     return out
 
 
@@ -488,7 +676,7 @@ def paper_scene(path, env, *, rod_init=None, rod_final=None, rod_snaps=(),
             if frames_a1 is not None:
                 mid, _, m1, _ = material_frames(env, frames_q, frames_a1)
                 sel = slice(1, None, 3)
-                ax.quiver(*mid[sel].T, *(0.5 * L * m1[sel]).T, color=_TRIAD_COLORS[1],
+                ax.quiver(*mid[sel].T, *(0.5 * L * m1[sel]).T, color=_M1_COLOR,
                           linewidth=0.6, arrow_length_ratio=0.2)
             for a in list(ax.collections) + list(ax.lines):
                 if id(a) not in before:
