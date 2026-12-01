@@ -57,7 +57,9 @@ The keepout penalty (train.keepout: penalty):
      c. with a BoundaryPenalty whose radius the straight move grazes (1 eps
      inside): g . d of L_task + L_bnd, reverse and online, against central
      differences (NetRates, DirectRates, EndPose; terminal and trajectory),
-     and the boundary part of the gradient, proxy against state
+     and the boundary part of the gradient, proxy against state; and the
+     threshold: no stop while the final clamp edge is inside the keepout with
+     every sample outside it, a stop once the edge is clear (reverse, online)
 
 Removed with the pipe task (2026-11-28): the one-clamped-end pipe scene, whose
 state gradient was off from the converged central differences by 1.4e-4
@@ -797,6 +799,51 @@ R0 = straight_rates(M, np.array([-0.125, -0.12, 0.0, 0.0, 0.0, 0.0]))
 res_t = final_state(env, cp, u0, 1.05 * R0, reject_snap=True)
 traj = T.MidTracking(np.array([env.positions(q)[env.mid_node] for q in res_t["q_list"]]), env.mid_node)
 keepout_check("path / trajectory / DirectRates", env, cp, u0, T.DirectRates(M, 6), R0.reshape(-1), traj, True)
+
+# the threshold needs the clamp edge clear of env.gripper_keepout (the evaluation's keepout_clear):
+# a keepout circle the final edge enters between its samples (samples outside) must not stop
+cfg, env, cp, u0 = scene("task_shape_pegs_3d.yaml")
+M = env.Nsteps
+R0 = straight_rates(M, np.array(cfg.task.shape_targets.P1.du, dtype=float))
+U0 = T.commands(u0, R0, 6, 1.0 / M)
+x, _, z, a_, b_ = U0[-1, 6:11]
+txz = np.array([np.cos(a_) * np.cos(b_), np.sin(b_)])
+nrm = np.array([-txz[1], txz[0]]) / np.linalg.norm(txz)
+D, foot = 0.034, np.array([x, z]) - 0.25 * env.deltaL * txz          # the edge's closest point at s = 1/4
+gap = np.hypot(D, 0.25 * env.deltaL * np.linalg.norm(txz)) - D      # samples s = 0, 1/2 that much farther
+for sgn in (1, -1):                       # the side where no other command comes closer
+    C = (foot + sgn * D * nrm)[None, :]
+    samples = min(keepout_penalty(u, C, [D], env.deltaL, KEPS)[2] for u in U0[:, 6:])
+    if samples > 0.5 * gap and keepout_clearance(env, U0, rule=(C, np.array([D]))) > -1e-12:
+        break
+else:
+    raise RuntimeError("stop rule: no keepout circle the final edge alone enters")
+obj = T.TerminalShape(env.positions(final_state(env, cp, u0, 1.05 * R0)["q_list"][-1]), T.free_nodes(env))
+lim = np.array([D + 0.5 * gap])
+env.gripper_keepout, env.gripper_collision = (C, lim), None
+stops = {}
+for label, limit in (("edge inside, samples outside", lim), ("edge clear", np.array([D - 1e-4]))):
+    env.gripper_keepout = (C, limit)
+    env.keepout_penalty = T.BoundaryPenalty(C, limit, env.deltaL, KEPS, 1e3, 1.0 / M)
+    for impl in ("reverse", "online"):
+        ev = T.Evaluator(env, cp, T.DirectRates(M, 6), u0, 6, objective=obj, grad_impl=impl, ws_bounds=None,
+                         stop_rms=1.0, max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False,
+                         boundary=env.keepout_penalty)
+        try:
+            e = ev(R0.reshape(-1))
+            stopped = False
+        except T.StopTraining:
+            e, stopped = ev.threshold_eval, True
+        e = e or {"min_keepout": np.nan, "min_keepout_edge": np.nan, "U": None}
+        stops[label, impl] = stopped
+        hit = gripper_keepout(env, U0)
+        print(f"       stop rule, {label} ({impl}): rms <= stop_rms; samples {1e3 * e['min_keepout']:+.4f} mm, "
+              f"edge {1e3 * e['min_keepout_edge']:+.4f} mm, keepout_clear {hit is None}; stopped {stopped}")
+del env.keepout_penalty
+report("stop rule: no stop with the edge inside and the samples outside",
+       float(stops["edge inside, samples outside", "reverse"] or stops["edge inside, samples outside", "online"]), 0.5)
+report("stop rule: stops with the edge clear", float(not (stops["edge clear", "reverse"]
+                                                         and stops["edge clear", "online"])), 0.5)
 
 print("\n" + "=" * 72)
 print(f"{sum(results)}/{len(results)} checks passed"

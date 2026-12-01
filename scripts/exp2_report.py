@@ -12,7 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from exp1_finish import failure_class  # noqa: E402
-from exp1_report import keepout_cells, keepout_fields  # noqa: E402
+from exp1_report import KEEPOUT_COLUMNS, keepout_cells, keepout_fields, keepout_rule  # noqa: E402
 
 LEVELS_MM = (3, 1, .3, .1, .05)
 SCENES = ("P1", "P2")
@@ -259,7 +259,8 @@ def gifs(base, rows, workers=1):
 def markdown(base, rows, start, end):
     done = [x for x in rows if x["status"] == "completed" and x["method"] != "H1"]
     first = next(iter(done), None)
-    repro = read_json(first["result"]).get("repro", {}) if first else {}
+    record = read_json(first["result"]) if first else {}
+    repro = record.get("repro", {})
     train = repro.get("config_resolved", {}).get("train", {})
     mid = lambda v: f"{median(v):.4g}" if v else "—"  # noqa: E731
     lines = ["# Experiment 2 · P (path tracking with contact)", "", f"- Start {start}", f"- End {end}",
@@ -267,10 +268,10 @@ def markdown(base, rows, start, end):
              f"- Rollout budget {train.get('max_rollouts')}, infeasible cap {train.get('max_failures')}, "
              f"stop RMS {1000 * float(train.get('stop_rms') or 0):g} mm, success RMS {1000 * float(train.get('solve_rms') or 0):g} mm, "
              f"Adam lr {(train.get('adam') or {}).get('lr')}, snap = infeasible ({train.get('reject_snap')})",
-             "- Gripper keepout 34 mm (peg + rod radius + 10 mm), penetration above "
+             f"- Gripper keepout 34 mm (peg + rod radius + 10 mm) {keepout_rule(record, train)}; penetration above "
              f"{1000 * float(train.get('penetration_limit') or 0):g} mm rejected.", "",
-             "## Methods", "", "| Scene | Method | Runs | Success | Reached stop tolerance | Median final RMS (mm) | Median rollouts | Snap rejections | Infeasible | Median final keepout clearance (mm) | Runs with L_bnd > 0 |",
-             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+             "## Methods", "", "| Scene | Method | Runs | Success | Reached stop tolerance | Median final RMS (mm) | Median rollouts | Snap rejections | Infeasible | " + KEEPOUT_COLUMNS + " |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for scene in SCENES:
         for method in METHOD_ORDER:
             rs = [x for x in done if x["scene"] == scene and x["method"] == method]

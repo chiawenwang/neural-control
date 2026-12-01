@@ -39,6 +39,7 @@ def generate(base, scene, seed):
     name = "pegs" if scene == "S1" else "weave"
     cfg = S.experiment_config(base / "config" / f"task_shape_{name}_3d.yaml")
     env, cp = S.make_env(cfg)
+    env.keepout_penalty = None      # initializations reject the gripper keepout in either train.keepout mode
     u0 = S.initial_control(cfg)
     target, U_ref, _ = S.load_target(base / scene, scene, cfg, env)
     n = len(U_ref)

@@ -93,7 +93,8 @@ from train_shape import (experiment_config as _shape_config, opt_settings,
                          rates_of, peg_sides, designed_commands, _json_default, _axes3d, INK, INK2, COLORS,
                          GRAD_METHODS, start_record, end_record, rollout_diagnostics, impl_flag,
                          stop_tolerance, target_criteria, workspace_report, criteria_failures,
-                         install_peg_rules, keepout_record, _make_env as _shape_make_env)
+                         install_peg_rules, keepout_record, keepout_rejected,
+                         _make_env as _shape_make_env)
 
 DEFAULT_CONFIG = _ROOT / "configs" / "task_path_peg_3d.yaml"
 
@@ -465,8 +466,16 @@ def calibrated_init(cfg, out_dir, target, seed, env, cp, U_ref, ref, trec, u0):
     the same first and last side and number of changes as the designed
     motion); ``twist_branch``: no one-step flip of the total twist's sign.  A
     rollout failing either shrinks the amplitude (a new direction once its RMS
-    is below the band).  Cached in OUT/inits/<target>_s<seed>.npz/.json.
+    is below the band).  Cached in OUT/inits/<target>_s<seed>.npz/.json.  The
+    rollouts reject the gripper keepout whatever ``train.keepout`` is
+    (train_shape.keepout_rejected).
     """
+    with keepout_rejected(env):
+        return _calibrated_init(cfg, out_dir, target, seed, env, cp, U_ref, ref, trec, u0)
+
+
+def _calibrated_init(cfg, out_dir, target, seed, env, cp, U_ref, ref, trec, u0):
+    """:func:`calibrated_init` without the keepout rule."""
     d = Path(out_dir) / "inits"
     f = d / f"{target}_s{seed}.json"
     if f.exists():

@@ -66,6 +66,7 @@ from blas_threads import limit_blas_threads
 limit_blas_threads()
 
 import argparse
+from contextlib import contextmanager
 import json
 import shutil
 import time
@@ -162,6 +163,19 @@ def install_peg_rules(env, cfg, specs):
     if cfg.train.get("keepout", "reject") == "penalty" and getattr(env, "keepout_penalty", None) is None:
         raise ValueError("train.keepout: penalty, but the scene has no gripper keepout (pegs and a "
                          "target spec's gripper_keepout margin)")
+
+
+@contextmanager
+def keepout_rejected(env):
+    """Rollouts inside reject a clamp edge in ``env.gripper_keepout`` whatever
+    ``train.keepout`` is (``env.keepout_penalty`` hidden): the rule of the
+    initializations, which start clear of the keepout in either mode."""
+    penalty = getattr(env, "keepout_penalty", None)
+    env.keepout_penalty = None
+    try:
+        yield env
+    finally:
+        env.keepout_penalty = penalty
 
 
 def _make_env(cfg, pegs=True):
@@ -656,8 +670,16 @@ def calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_s
     ends touching every peg; otherwise the next
     direction is drawn (``seed + 1000 * attempt``).  Cached in
     OUT/inits/<target>_s<seed>.npz/.json, so every method of this (target,
-    seed) starts from the same commands.
+    seed) starts from the same commands.  The rollouts reject the gripper
+    keepout whatever ``train.keepout`` is (:func:`keepout_rejected`).
     """
+    with keepout_rejected(env):
+        return _calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_shape, nodes,
+                                u0, plot=plot)
+
+
+def _calibrated_init(cfg, out_dir, target, seed, env, checkpoint, U_ref, target_shape, nodes, u0, *, plot):
+    """:func:`calibrated_init` without the keepout rule."""
     d = Path(out_dir) / "inits"
     f = d / f"{target}_s{seed}.json"
     if f.exists():

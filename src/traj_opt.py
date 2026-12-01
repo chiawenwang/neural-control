@@ -855,11 +855,16 @@ class Evaluator:
     With a ``boundary`` (:class:`BoundaryPenalty`, ``train.keepout: penalty``)
     the optimizers see ``loss = L_task + L_bnd`` and its gradient, and the
     best evaluation is the lowest of that; ``rms = sqrt(L_task)`` stays the
-    task error, and the threshold also needs ``min_keepout >= 0``.
+    task error.  ``min_keepout`` is the boundary loss's sample clearance,
+    ``min_keepout_edge`` the clamp edge's (contact.keepout_clearance, every
+    admissible evaluation); the threshold also needs the edge clear of
+    ``env.gripper_keepout`` at every command (contact.gripper_keepout, the
+    evaluation's ``keepout_clear``), checked only once ``rms <= stop_rms``.
     """
 
-    LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "gnorm", "ok", "reason", "time",
-                "rollouts", "snaps", "max_substeps", "newton_iterations", "max_penetration", "max_strain",
+    LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "min_keepout_edge", "gnorm", "ok",
+                "reason", "time", "rollouts", "snaps", "max_substeps", "newton_iterations", "max_penetration",
+                "max_strain",
                 "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
                 "final_touching",
                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
@@ -1000,7 +1005,7 @@ class Evaluator:
         self.n_evals += 1
         ev = {"xi": xi, "U": U, "ok": res["ok"], "reason": res["reason"], "loss": np.inf,
               "g": None, "rms": np.nan, "res": res, "idx": self.n_evals - 1,
-              "loss_task": np.nan, "loss_bnd": np.nan, "min_keepout": np.nan}
+              "loss_task": np.nan, "loss_bnd": np.nan, "min_keepout": np.nan, "min_keepout_edge": np.nan}
         if res["ok"]:
             try:
                 if acc is not None:
@@ -1020,6 +1025,11 @@ class Evaluator:
             total = L + L_bnd if self.boundary is not None else L
             ev.update(loss=total, loss_task=L, loss_bnd=L_bnd, min_keepout=dmin, g=g,
                       rms=float(np.sqrt(L)), **extra)
+            if self.boundary is not None:            # the commands: reverse U, online acc.U or a preview
+                from contact import keepout_clearance
+                cmds = U if U is not None else acc.preview_commands()
+                edge = keepout_clearance(self.env, cmds)
+                ev["min_keepout_edge"] = np.nan if edge is None else edge
             if self.best is None or total < self.best["loss"]:
                 self.best = ev
         else:
@@ -1030,7 +1040,11 @@ class Evaluator:
         self._record(ev)
         if not res["ok"] and self.n_failures >= self.max_failures:
             self._halt(f"{self.n_failures} failed rollouts (last: {res['reason']})")
-        if res["ok"] and ev["rms"] <= self.stop_rms and ev["min_keepout"] >= 0.0:
+        clear = True
+        if res["ok"] and self.boundary is not None and ev["rms"] <= self.stop_rms:
+            from contact import gripper_keepout
+            clear = gripper_keepout(self.env, cmds) is None
+        if res["ok"] and ev["rms"] <= self.stop_rms and clear:
             self.threshold_eval = ev
             self._halt(f"rms {ev['rms'] * 1e3:.4f} mm <= stop_rms {self.stop_rms * 1e3:g} mm")
         return ev
@@ -1044,7 +1058,7 @@ class Evaluator:
         lg = self.log
         lg["loss"].append(ev["loss"])
         lg["rms"].append(ev["rms"])
-        for k in ("loss_task", "loss_bnd", "min_keepout"):
+        for k in ("loss_task", "loss_bnd", "min_keepout", "min_keepout_edge"):
             lg[k].append(ev[k])
         lg["gnorm"].append(np.nan if ev["g"] is None else float(np.linalg.norm(ev["g"])))
         lg["ok"].append(bool(ev["ok"]))
@@ -1305,7 +1319,8 @@ def _say(ev_fn, tag, it, e, failed=False, extra=""):
               f"/{ev_fn.max_failures}, rollouts {ev_fn.n_rollouts}", flush=True)
         return
     if getattr(ev_fn, "boundary", None) is not None:
-        extra = f"L_bnd={e['loss_bnd']:.3g} keepout={e['min_keepout'] * 1e3:+.2f} mm  " + extra
+        extra = (f"L_bnd={e['loss_bnd']:.3g} keepout={e['min_keepout'] * 1e3:+.2f} mm "
+                 f"(edge {e['min_keepout_edge'] * 1e3:+.2f} mm)  " + extra)
     print(f"[{tag} it {it:03d}] rms={e['rms'] * 1e3:8.3f} mm  rollouts={ev_fn.n_rollouts}  "
           f"snaps={e['res']['snaps']}  pen={e['res']['max_penetration'] * 1e3:.3f} mm  "
           f"t={time.time() - ev_fn.t0:7.1f}s  {extra}", flush=True)

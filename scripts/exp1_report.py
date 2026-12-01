@@ -45,20 +45,37 @@ def branch_fields(result, record):
 
 def keepout_fields(record):
     """``final_min_keepout`` [m], the final commands' clamp-edge clearance of the
-    gripper keepout, and ``bnd_active``, whether the boundary loss L_bnd was > 0
-    at any evaluation of the training (``train.keepout: penalty``); None where
-    the record predates them."""
+    gripper keepout, and ``inside_iterate``, whether an admissible evaluation
+    (``ok``) of the training had its clamp edge inside the keepout
+    (``min_keepout_edge < 0``; never with ``train.keepout: reject``, which
+    rejects those); None where the record predates them."""
     log = record.get("evals") or {}
-    bnd = [v for v in log.get("loss_bnd", []) if v is not None]
-    return {"final_min_keepout": record.get("final_min_keepout"),
-            "bnd_active": any(v > 0 for v in bnd) if "loss_bnd" in log else None}
+    inside = (any(ok and v is not None and v < 0 for ok, v in zip(log.get("ok", []), log["min_keepout_edge"]))
+              if "min_keepout_edge" in log else None)
+    return {"final_min_keepout": record.get("final_min_keepout"), "inside_iterate": inside}
 
 
 def keepout_cells(rs):
-    """Summary cells: median final keepout clearance (mm) and the runs with L_bnd > 0."""
+    """Summary cells: median final keepout clearance (mm), the runs with an accepted
+    iterate inside the keepout, and the smallest final keepout clearance (mm)."""
     clear = [1000 * r["final_min_keepout"] for r in rs if r.get("final_min_keepout") is not None]
-    known = [r["bnd_active"] for r in rs if r.get("bnd_active") is not None]
-    return [f"{median(clear):.4g}" if clear else "—", f"{sum(known)}/{len(known)}" if known else "—"]
+    known = [r["inside_iterate"] for r in rs if r.get("inside_iterate") is not None]
+    return [f"{median(clear):.4g}" if clear else "—", f"{sum(known)}/{len(known)}" if known else "—",
+            f"{min(clear):.4g}" if clear else "—"]
+
+
+KEEPOUT_COLUMNS = ("Median final keepout clearance (mm) | Runs with an accepted iterate inside the keepout | "
+                   "Min final keepout clearance (mm)")
+
+
+def keepout_rule(record, train):
+    """How the training treated the gripper keepout (the summary's ``keepout_mode``;
+    records without it are reject runs)."""
+    if record.get("keepout_mode", "reject") == "penalty":
+        kp = train.get("keepout_penalty") or {}
+        return (f"as boundary loss (weight {float(kp.get('weight')):g}, smoothing "
+                f"{1000 * float(kp.get('smoothing')):g} mm); evaluation requires the clamp edge clear of it")
+    return "rejected"
 
 
 def markdown(base, rows, start, end):
@@ -67,7 +84,8 @@ def markdown(base, rows, start, end):
         if r['method'] != 'H1' and r['status'] == 'completed':
             groups[r['scene'], r['method']].append(r)
     first = next((v[0] for v in groups.values()), None)
-    repro = json.loads(Path(first['result']).read_text())['repro'] if first else {}
+    record = json.loads(Path(first['result']).read_text()) if first else {}
+    repro = record.get('repro', {})
     train = repro.get('config_resolved', {}).get('train', {})
     settings = {k: train.get(k) for k in ('max_rollouts', 'max_failures', 'workspace',
                                           'solve_rms', 'stop_rms', 'stop_margin', 'adam')}
@@ -75,13 +93,14 @@ def markdown(base, rows, start, end):
              '- Commit ' + repro.get('git', {}).get('commit', 'unknown'),
              f'- Settings {json.dumps(settings)}',
              f'- Maximum rollouts per run: {train.get("max_rollouts", "—")}', '',
-             '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions | Median final keepout clearance (mm) | Runs with L_bnd > 0 |',
-             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+             '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions | ' + KEEPOUT_COLUMNS + ' |',
+             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     copied = base / "copied_s1.json"
     spec = repro.get("config_resolved", {}).get("task", {}).get("shape_targets", {})
     margin = next((item["gripper_keepout"] for item in spec.values() if "gripper_keepout" in item), None)
     if margin is not None:
-        lines[7:7] = [f'- Active clamp edge keepout: peg radius + rod radius + {margin*1000:g} mm.',
+        lines[7:7] = [f'- Active clamp edge keepout: peg radius + rod radius + {margin*1000:g} mm, '
+                      f'{keepout_rule(record, train)}.',
                       ('- Penetration is recorded only. Tunneling rejection remains active.'
                        if train.get("penetration_limit") is None else
                        f'- Penetration above {1000*train["penetration_limit"]:g} mm is rejected in training and evaluation. Tunneling rejection remains active.')]
