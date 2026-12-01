@@ -64,6 +64,13 @@ def keepout_cells(rs):
             f"{min(clear):.4g}" if clear else "—"]
 
 
+def fragile_cell(rs):
+    """Runs whose final motion is not robust (``robust`` False; train_shape.robustness);
+    — when no run records it."""
+    known = [r["robust"] for r in rs if r.get("robust") is not None]
+    return str(sum(not v for v in known)) if known else "—"
+
+
 KEEPOUT_COLUMNS = ("Median final keepout clearance (mm) | Runs with an accepted iterate inside the keepout | "
                    "Min final keepout clearance (mm)")
 
@@ -93,8 +100,8 @@ def markdown(base, rows, start, end):
              '- Commit ' + repro.get('git', {}).get('commit', 'unknown'),
              f'- Settings {json.dumps(settings)}',
              f'- Maximum rollouts per run: {train.get("max_rollouts", "—")}', '',
-             '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions | ' + KEEPOUT_COLUMNS + ' |',
-             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+             '| Scene | Method | Runs | Solved | Reached tolerance | Median rollouts to tolerance | Median RMS (mm) | Median rollouts | Final snaps | Infeasible | W excursions | ' + KEEPOUT_COLUMNS + ' | Fragile |',
+             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     copied = base / "copied_s1.json"
     spec = repro.get("config_resolved", {}).get("task", {}).get("shape_targets", {})
     margin = next((item["gripper_keepout"] for item in spec.values() if "gripper_keepout" in item), None)
@@ -116,7 +123,7 @@ def markdown(base, rows, start, end):
         values = [scene, method, len(rs), sum(bool(r['solved']) for r in rs), len(hits), mid(hits), mid(rms),
                   mid([r['rollouts'] for r in rs]), sum(r['final_snaps'] or 0 for r in rs),
                   sum(r['failures'] or 0 for r in rs), sum((r['final_ws_violation'] or 0)>0 for r in rs),
-                  *keepout_cells(rs)]
+                  *keepout_cells(rs), fragile_cell(rs)]
         lines.append('| ' + ' | '.join(map(str, values)) + ' |')
     references = sorted({row["e_fit"] for row in rows if row.get("e_fit") is not None})
     if len(references) == 1:

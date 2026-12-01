@@ -231,7 +231,7 @@ def summarize(jobs):
                "status": "completed" if complete(j) else read_json(j.status).get("state", "pending"),
                "result": str(j.result), "log": str(j.log)}
         for k in ("final_rms", "solved", "rollouts", "final_snaps", "snaps_total", "failures",
-                  "final_ws_violation", "stop"):
+                  "final_ws_violation", "stop", "robust"):
             row[k] = r.get(k)
         if j.method == "H1":
             row["directions"] = len(r.get("dirs", []))
@@ -502,6 +502,34 @@ def copy_s1(previous, commit):
         raise SystemExit("Copied S1 data or logs are incomplete")
     write_json(BASE / "copied_s1.json", {"directory": previous.name, "commit": commit})
 
+#: train.keepout_penalty of a ``--keepout penalty`` batch (paper v2).
+KEEPOUT_PENALTY = {"weight": 1.0e3, "smoothing": 1.0e-3, "samples": [0.0, 0.5, 1.0], "offset": 0.0,
+                   "hard_margin": 0.0}
+
+
+def set_keepout(paths, mode):
+    """Write ``train.keepout`` (and, for penalty, ``train.keepout_penalty``) into the batch
+    configs ``paths``; reject leaves them as prepared (the default)."""
+    if mode == "reject":
+        return
+    for path in paths:
+        cfg = yaml.safe_load(path.read_text())
+        cfg["train"]["keepout"] = mode
+        cfg["train"]["keepout_penalty"] = dict(KEEPOUT_PENALTY)
+        path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+
+
+def check_keepout(paths, mode):
+    """A batch is run in the keepout mode it was prepared with (configs without the key: reject)."""
+    for path in (p for p in paths if p.is_file()):
+        found = (yaml.safe_load(path.read_text()).get("train") or {}).get("keepout", "reject")
+        if found != mode:
+            raise SystemExit(f"{path}: train.keepout is {found}, but --keepout {mode} was given")
+
+
+def scene_configs(scenes):
+    return [BASE / "config" / f"task_shape_{'pegs' if scene == 'S1' else 'weave'}_3d.yaml" for scene in scenes]
+
 
 def selected_jobs(scenes):
     return [job for job in plan() if job.scene in scenes]
@@ -516,6 +544,8 @@ def main():
     parser.add_argument("--source", type=Path)
     parser.add_argument("--scenes", choices=("S1", "S2"), nargs="+")
     parser.add_argument("--reuse-s1", type=Path)
+    parser.add_argument("--keepout", choices=("reject", "penalty"), default="reject",
+                        help="train.keepout of the batch, written at prepare (default reject: as prepared)")
     args = parser.parse_args()
     BASE = args.directory.resolve()
     CONTROL = BASE / "logs"
@@ -534,6 +564,7 @@ def main():
         reviewed_inputs(source, scenes)
         commit = check_reuse(source, previous) if previous else None
         prepare(source, scenes)
+        set_keepout(scene_configs(scenes), args.keepout)
         if previous:
             copy_s1(previous, commit)
         if args.scenes:
@@ -551,6 +582,7 @@ def main():
         jobs = [replace(jobs[0], command=jobs[0].command + ["--max-rollouts", "3"])]
     if args.action == "run":
         reviewed_inputs(BASE, scenes)
+        check_keepout(scene_configs(scenes), args.keepout)
         if (BASE / "copied_s1.json").is_file() and not all(complete(j) for j in selected_jobs(("S1",))):
             raise SystemExit("Copied S1 results are incomplete")
         run(jobs, args.workers)

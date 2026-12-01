@@ -835,13 +835,54 @@ def setup(args, cfg):
     return dict(env=env, checkpoint=checkpoint, env_eval=env_eval, cp_eval=cp_eval,
                 target_shape=target_shape, U_ref=U_ref, target_rec=target_rec, u0=u0, k_end=k_end,
                 k=k, M=M, param=param, xi0=xi0, init_info=init_info, nodes=nodes,
-                ws=workspace_bounds(cfg, k), label=label)
+                ws=workspace_bounds(cfg, k), label=label, grad_impl=str(cfg.train.get("grad_impl", "reverse")))
+
+
+def commands_of(S, xi):
+    """The commands of ``xi`` made as the run's training makes them: online by the
+    running sum (traj_opt.commands_running, those of the online gradient bit for
+    bit), reverse by the cumsum of the rates (traj_opt.commands)."""
+    if S.get("grad_impl") == "online":
+        return T.commands_running(S["u0"], S["param"], xi, S["k_end"], 1.0 / S["M"], S["M"])
+    return T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
+
+
+#: Seed of the two fixed directions of :func:`robustness`.
+ROBUST_SEED = 0
+
+
+def robustness(xi, fin, replay):
+    """Robustness of the final motion: 4 replays at ``xi +- eps d1``, ``xi +- eps d2``
+    (``d1``, ``d2`` unit vectors drawn with ``ROBUST_SEED``, ``eps = 1e-6 max(1, |xi|)``)
+    by ``replay(xi)`` (the script's evaluation).  ``robust``: every replay feasible
+    and its final task error within ``max(0.1 final_rms, 0.05 mm)`` of ``final_rms``;
+    None when the final evaluation itself failed (nothing to replay)."""
+    xi = np.asarray(xi, dtype=float)
+    D = np.random.default_rng(ROBUST_SEED).normal(size=(2, xi.size))
+    D /= np.linalg.norm(D, axis=1, keepdims=True)
+    eps = 1e-6 * max(1.0, float(np.linalg.norm(xi)))
+    out = {"robust": None, "replay_rms": [], "replay_snaps": [], "replay_ok": [], "replay_reason": [],
+           "replay_eps": eps, "replay_tol": None}
+    if not fin["ok"]:
+        return out
+    tol = max(0.1 * fin["rms"], 5e-5)
+    for d in D:
+        for sign in (1.0, -1.0):
+            ev = replay(xi + sign * eps * d)
+            out["replay_ok"].append(bool(ev["ok"]))
+            out["replay_rms"].append(ev.get("rms"))
+            out["replay_snaps"].append(int(ev["res"].get("snaps", 0)))
+            out["replay_reason"].append(ev["res"].get("reason", ""))
+    out["robust"] = bool(all(out["replay_ok"])
+                         and all(abs(r - fin["rms"]) <= tol for r in out["replay_rms"]))
+    out["replay_tol"] = tol
+    return out
 
 
 def evaluation(S, xi, record=True):
     """Roll ``xi`` out on the evaluation scene (with the pegs) and measure it."""
     env, cp = S["env_eval"], S["cp_eval"]
-    U = T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
+    U = commands_of(S, xi)
     res = T.rollout(env, cp, U, keep_J="last", record=record)
     res["ws_violation"] = T.workspace_violation(U, S["k_end"], S["ws"])
     out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"])}
@@ -850,6 +891,15 @@ def evaluation(S, xi, record=True):
         out.update(loss=L, rms=float(np.sqrt(L)), shape=X,
                    node_err=np.linalg.norm(X - S["target_shape"], axis=1))
     return out
+
+
+def replay_loss_diff(fin, final_ev, other_scene=False):
+    """``|L_eval - L_train|`` of the final iterate: its evaluation against the loss
+    the training computed (0 when they replay the same commands on the same scene;
+    None when there is no trained iterate or the training scene differs)."""
+    if final_ev is None or other_scene or not fin["ok"]:
+        return None
+    return float(abs(fin["loss"] - final_ev.get("loss_task", final_ev["loss"])))
 
 
 def keepout_record(env, U, k_end):
@@ -948,14 +998,15 @@ def cmd_train(args):
     fin = evaluation(S, xi_final)
     env_e = S["env_eval"]
     adm, adm_checks = admissible(fin, cfg, env_e) if fin["ok"] else (False, {"all_steps_stable": False})
-    solved = bool(fin["ok"] and adm and fin["rms"] < float(tr.solve_rms))
+    rob = robustness(xi_final, fin, lambda x: evaluation(S, x, record=False))
+    solved = bool(fin["ok"] and adm and fin["rms"] < float(tr.solve_rms) and rob["robust"])
     # the best admissible rollout of the optimization (in the training scene), replayed in the
     # evaluation scene with everything recorded; the final one when they coincide
     best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, xi_best)
     evals = {}
     for tag, ev in (("init", init_eval), ("final", fin), ("best", best)):
         a_ok, a_ch = admissible(ev, cfg, env_e) if ev["ok"] else (False, {"all_steps_stable": False})
-        sv = bool(ev["ok"] and a_ok and ev["rms"] < float(tr.solve_rms))
+        sv = bool(ev["ok"] and a_ok and ev["rms"] < float(tr.solve_rms)) and (tag != "final" or solved)
         evals[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(tr.solve_rms),
                                             float(tr.max_penetration), tr.workspace),
                           diagnostics=rollout_diagnostics(ev["res"]))
@@ -988,6 +1039,7 @@ def cmd_train(args):
         "final_force": fin["res"].get("final_force"),
         "keepout_mode": tr.get("keepout", "reject"),
         "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
+        **rob, "final_replay_loss_diff": replay_loss_diff(fin, final_ev, variant),
         "snaps_total": int(np.nansum(ev_fn.log["snaps"])),
         "updates_to_5mm": first_below(5e-3), "updates_to_1mm": first_below(1e-3),
         "iterates": iters,

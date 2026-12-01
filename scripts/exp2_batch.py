@@ -376,6 +376,30 @@ def prepare(source, scenes, trial=False):
     if trial:
         write_json(BASE / "smoke.json", {"job": "P1_state_lbfgs_s0", "max_rollouts": 3})
 
+#: train.keepout_penalty of a ``--keepout penalty`` batch (paper v2).
+KEEPOUT_PENALTY = {"weight": 1.0e3, "smoothing": 1.0e-3, "samples": [0.0, 0.5, 1.0], "offset": 0.0,
+                   "hard_margin": 0.0}
+
+
+def set_keepout(paths, mode):
+    """Write ``train.keepout`` (and, for penalty, ``train.keepout_penalty``) into the batch
+    configs ``paths``; reject leaves them as prepared (the default)."""
+    if mode == "reject":
+        return
+    for path in paths:
+        cfg = yaml.safe_load(path.read_text())
+        cfg["train"]["keepout"] = mode
+        cfg["train"]["keepout_penalty"] = dict(KEEPOUT_PENALTY)
+        path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+
+
+def check_keepout(paths, mode):
+    """A batch is run in the keepout mode it was prepared with (configs without the key: reject)."""
+    for path in (p for p in paths if p.is_file()):
+        found = (yaml.safe_load(path.read_text()).get("train") or {}).get("keepout", "reject")
+        if found != mode:
+            raise SystemExit(f"{path}: train.keepout is {found}, but --keepout {mode} was given")
+
 
 def main():
     global BASE, CONTROL
@@ -388,6 +412,8 @@ def main():
     ap.add_argument("--scenes", choices=tuple(CONFIGS), nargs="+")
     ap.add_argument("--trial", action="store_true", help="prepare: one job (P1 state L-BFGS seed 0, 3 rollouts)")
     ap.add_argument("--no-gif", action="store_true", help="summary: skip the GIFs")
+    ap.add_argument("--keepout", choices=("reject", "penalty"), default="reject",
+                    help="train.keepout of the batch, written at prepare (default reject: as prepared)")
     args = ap.parse_args()
     BASE = args.directory.resolve()
     CONTROL = BASE / "logs"
@@ -397,6 +423,7 @@ def main():
     scenes = tuple(args.scenes or saved or CONFIGS)
     if args.action == "prepare":
         prepare(args.source.resolve(), scenes, args.trial)
+        set_keepout([BASE / "config" / CONFIGS[s] for s in scenes], args.keepout)
         return
     if not 1 <= args.workers <= 7:
         ap.error("--workers must be between 1 and 7")
@@ -407,6 +434,7 @@ def main():
                 for j in jobs if j.key == smoke["job"]]
     if args.action == "run":
         reviewed_inputs(BASE, scenes)
+        check_keepout([BASE / "config" / CONFIGS[s] for s in scenes], args.keepout)
         run(jobs, args.workers, args.hours)
     elif args.action == "status":
         show_status(jobs)

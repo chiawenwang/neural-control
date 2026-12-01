@@ -314,6 +314,19 @@ def commands(u0, R, k_end, dlam):
     return U
 
 
+def commands_running(u0, param, xi, k_end, dlam, M):
+    """The commands of :func:`commands` made one step at a time, ``u_k = u_{k-1} + dlam r_k``
+    with ``r_k = param.rate_at(xi, k)``: the arithmetic of :class:`OnlineGradient` (its
+    commands bit for bit), which differs from :func:`commands` (cumsum of ``param.rates``)
+    by rounding.  The evaluation of an online run replays these."""
+    U = np.empty((int(M), len(u0)))
+    u = np.asarray(u0, dtype=float).copy()
+    for k in range(int(M)):
+        u[k_end:] += dlam * param.rate_at(xi, k)
+        U[k] = u
+    return U
+
+
 class BoundaryPenalty:
     """The gripper keepout as a boundary loss (``train.keepout: penalty``).
 
@@ -746,13 +759,8 @@ class OnlineGradient:
         return self.M
 
     def preview_commands(self):
-        """Make a geometry-only pass using the same arithmetic as streaming."""
-        commands = np.empty((self.M, len(self.u0)))
-        u = self.u0.copy()
-        for k in range(self.M):
-            u[self.k_end:] += self.dlam * self.param.rate_at(self.xi, k)
-            commands[k] = u
-        return commands
+        """All the commands at once, without rolling out (:func:`commands_running`, the same arithmetic)."""
+        return commands_running(self.u0, self.param, self.xi, self.k_end, self.dlam, self.M)
 
     def __getitem__(self, k):
         if k != self._next:

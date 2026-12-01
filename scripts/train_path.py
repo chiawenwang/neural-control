@@ -93,7 +93,7 @@ from train_shape import (experiment_config as _shape_config, opt_settings,
                          rates_of, peg_sides, designed_commands, _json_default, _axes3d, INK, INK2, COLORS,
                          GRAD_METHODS, start_record, end_record, rollout_diagnostics, impl_flag,
                          stop_tolerance, target_criteria, workspace_report, criteria_failures,
-                         install_peg_rules, keepout_record, keepout_rejected,
+                         install_peg_rules, keepout_record, keepout_rejected, robustness, replay_loss_diff,
                          _make_env as _shape_make_env)
 
 DEFAULT_CONFIG = _ROOT / "configs" / "task_path_peg_3d.yaml"
@@ -603,7 +603,7 @@ def setup(args, cfg):
     return dict(env=env, checkpoint=cp, ref=ref, U_ref=U_ref, target_rec=trec, u0=u0, k_end=k_end, k=k,
                 M=M, param=param, xi0=xi0, init_info=init_info, node=env.mid_node,
                 objective=T.MidTracking(ref, env.mid_node), ws=workspace_bounds(cfg, k), label=label,
-                req=trec.get("require_touch"))
+                req=trec.get("require_touch"), grad_impl=str(cfg.train.get("grad_impl", "reverse")))
 
 
 def evaluation(S, U, reject_snap=False):
@@ -640,6 +640,9 @@ def admissible(ev, cfg, env=None):
 
 
 def commands_of(S, xi):
+    """The commands of ``xi`` as the run's training makes them (train_shape.commands_of)."""
+    if S.get("grad_impl") == "online":
+        return T.commands_running(S["u0"], S["param"], xi, S["k_end"], 1.0 / S["M"], S["M"])
     return T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
 
 
@@ -679,12 +682,13 @@ def save_run(args, cfg, S, name, run_dir, summary, arrays, fin, init_eval=None, 
                                       gripper_node=env.nv - 1)
 
 
-def evaluations(cfg, named, env=None):
-    """The paper's verdict (Sec. VII-A) of each ``(tag, ev)``, every check with its value."""
+def evaluations(cfg, named, env=None, robust=True):
+    """The paper's verdict (Sec. VII-A) of each ``(tag, ev)``, every check with its value;
+    ``robust`` (train_shape.robustness) joins the final one's solved."""
     out = {}
     for tag, ev in named:
         a_ok, a_ch = admissible(ev, cfg, env) if ev["ok"] else (False, {"all_steps_stable": False})
-        sv = bool(ev["ok"] and a_ok and ev["rms"] <= float(cfg.train.solve_rms))
+        sv = bool(ev["ok"] and a_ok and ev["rms"] <= float(cfg.train.solve_rms)) and (tag != "final" or bool(robust))
         out[tag] = dict(evaluation_record(ev["res"], a_ch, a_ok, sv, ev.get("rms"), float(cfg.train.solve_rms),
                                           float(cfg.train.max_penetration), cfg.train.workspace),
                         diagnostics=rollout_diagnostics(ev["res"]))
@@ -768,7 +772,9 @@ def cmd_train(args):
     xi_best = S["xi0"] if ev_fn.best is None else ev_fn.best["xi"]
     fin = evaluation(S, commands_of(S, xi_final))
     adm, adm_checks = admissible(fin, cfg, env) if fin["ok"] else (False, {"all_steps_stable": False})
-    solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms))
+    # replays with the training's snap rule: a snap makes a replay infeasible (P)
+    rob = robustness(xi_final, fin, lambda x: evaluation(S, commands_of(S, x), reject_snap=bool(tr.reject_snap)))
+    solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms) and rob["robust"])
     best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, commands_of(S, xi_best))
     first_below = lambda thr: next((i for i, it in enumerate(iters) if it["rms"] <= thr), None)  # noqa: E731
     reasons = [r for r, ok in zip(ev_fn.log["reason"], ev_fn.log["ok"]) if not ok]
@@ -797,7 +803,9 @@ def cmd_train(args):
         "best_final_rms": best.get("rms"), "best_is_final": best is fin,
         "keepout_mode": tr.get("keepout", "reject"),
         "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
-        "evaluation": evaluations(cfg, (("init", init_eval), ("final", fin), ("best", best)), env),
+        **rob, "final_replay_loss_diff": replay_loss_diff(fin, final_ev),
+        "evaluation": evaluations(cfg, (("init", init_eval), ("final", fin), ("best", best)), env,
+                                  robust=rob["robust"]),
         "grad_impl": ev_fn.grad_impl,
         **end_record(start, ev_fn),
     }
