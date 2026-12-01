@@ -1,0 +1,14 @@
+NOTE: no P2_net_state_lbfgs_s*.npz in runs/exp2_P_smoke/P2: cap = max_step 0.03; run greedy after the main runs for the paper's bound
+Greedy on P2: step cap 0.03 (from path_tracker.max_step (no state/L-BFGS runs found yet)), alphas (1.0, 0.5, 0.25), damping 0.03
+  step   25/200  error   0.00 mm  alpha 1.00  u [ 0.42   0.066  0.109  0.011  0.712 -0.004]  2s
+  step   50/200  error   0.00 mm  alpha 1.00  u [ 0.408  0.09   0.132 -0.033  0.667 -0.01 ]  3s
+  step   75/200  error   9.70 mm  alpha 0.00  u [0.394 0.075 0.156 0.045 0.582 0.007]  79s
+  step  100/200  error  12.93 mm  alpha 0.00  u [0.392 0.074 0.156 0.036 0.582 0.005]  1152s
+  step  125/200  error  11.98 mm  alpha 0.00  u [0.4   0.115 0.185 0.03  0.405 0.049]  1610s
+  step  150/200  error  57.09 mm  alpha 0.00  u [0.4   0.115 0.185 0.03  0.405 0.049]  1615s
+  step  175/200  error  77.28 mm  alpha 0.00  u [0.4   0.115 0.185 0.03  0.405 0.049]  1621s
+  step  200/200  error  75.12 mm  alpha 0.00  u [0.4   0.115 0.185 0.03  0.405 0.049]  1630s
+[tro_style] runs/exp2_P_smoke/P2/P2_greedy_state_greedy_s0_path.{pdf,svg}  3.50 x 2.87 in (88.9 x 73.0 mm), font: Times New Roman
+[tro_style] runs/exp2_P_smoke/P2/P2_greedy_state_greedy_s0_error.{pdf,svg}  3.50 x 1.52 in (88.9 x 38.7 mm), font: Times New Roman
+[P2_greedy_state_greedy_s0] 200 steps, 125 held, rejected {'newton': 45, 'unstable': 2, 'error': 0, 'snap': 65, 'tunnel': 0, 'gripper_keepout': 0, 'workspace_clip': 48}; final rms 40.269 mm, max 84.85 mm, solved False, admissible True, replay deviation 0.0, 1630s -> runs/exp2_P_smoke/P2
+WALL 1633.78 s

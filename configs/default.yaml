@@ -226,10 +226,16 @@ task:
   # the common initialization: the designed (tracker) motion plus
   # lambda*e + sin(pi lambda)*b, scaled into rms_band of tracking RMS.
   path_targets: {}
+  # P: build the start as a shape scene of S (train_shape._make_env: the
+  # targets' initial_approach, pegs present while settling), so that P starts
+  # from the state its frozen targets were designed from (exp. 2)
+  start_as_shape: false
   path_init:
     seed_base: 2000
     rms_band: [0.01, 0.02]     # [m]
     require_contact: true      # the initial trajectory must touch every peg on the way
+    side_sequence: false       # the rod's side of each peg, step by step, as on the designed motion
+    twist_branch: false        # no one-step sign flip of the total twist (> 0.3 rad), as on the designed motion
     end_pos: 0.02
     end_ang: 0.05
     end_yaw: 0.05

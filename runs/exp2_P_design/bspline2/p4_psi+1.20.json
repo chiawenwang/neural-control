@@ -1,0 +1,388 @@
+{
+  "completed": true,
+  "reason": "",
+  "step_reason": "",
+  "snap_steps": [],
+  "keepout_hit": null,
+  "w": 0.5,
+  "checks": {
+    "snap_free": true,
+    "twist_no_flip": true,
+    "stable": true,
+    "keepout": true,
+    "penetration": true,
+    "self_contact": true,
+    "cap": true,
+    "bend": true,
+    "angles": true,
+    "side_start": true,
+    "side_left_never": true,
+    "side_right_once": true,
+    "side_final": true,
+    "terminal_shape": true,
+    "early_contact": true,
+    "final_contact": true,
+    "contact_30pct": true,
+    "mid_clearance": true,
+    "contact_necessity": true,
+    "mid_step_ratio_noncontact": false,
+    "gripper_no_stall": true,
+    "gripper_max_over_mean": true,
+    "no_noncontact_reversal": true
+  },
+  "failures": [
+    "mid_step_ratio_noncontact"
+  ],
+  "passes": false,
+  "metrics": {
+    "min_ratio": 0.13196991735802072,
+    "max_ratio": 1.6840240591188502,
+    "cv": 0.33476247673314635,
+    "max_angle": 140.11172814871244,
+    "mean_angle": 5.823307002896749,
+    "length": 0.2663540626533478,
+    "length_over_chord": 2.726925828544557,
+    "normalized_fit_rms": 0.05647616357807355
+  },
+  "sides_initial": [
+    -1,
+    -1
+  ],
+  "sides_final": [
+    -1,
+    1
+  ],
+  "target_sides": [
+    -1,
+    1
+  ],
+  "side_changes": [
+    [],
+    [
+      140
+    ]
+  ],
+  "undefined_side_steps": [
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132,
+    133,
+    134,
+    135,
+    136,
+    137,
+    138,
+    139
+  ],
+  "twist_flips": [],
+  "twist_zero_crossings": [
+    86
+  ],
+  "max_abs_twist": 1.265234817789616,
+  "twist_end": -0.44465854714452624,
+  "min_eig": 0.008160509110385735,
+  "eig_step": 147,
+  "max_penetration": 7.519305138511956e-05,
+  "min_self": 0.02480967223689419,
+  "cap_contact": false,
+  "bend_max": 0.1115712378713719,
+  "max_abs_angle": 1.199956612755673,
+  "end_rms": 6.2447825217614055e-09,
+  "contacts": [
+    [
+      [
+        55,
+        200
+      ]
+    ],
+    [
+      [
+        181,
+        200
+      ]
+    ]
+  ],
+  "contact_counts": [
+    146,
+    20
+  ],
+  "events": [
+    {
+      "peg": 1,
+      "kind": "start",
+      "step": 55
+    },
+    {
+      "peg": 2,
+      "kind": "start",
+      "step": 181
+    }
+  ],
+  "first_contact": 55,
+  "min_mid_peg": [
+    0.09989284766990916,
+    0.11335302529581516
+  ],
+  "nopeg_rms": 0.05462735679669781,
+  "nopeg_reason": null,
+  "gripper": {
+    "min_over_mean": 0.48684403766300255,
+    "max_over_mean": 1.9636804829858452,
+    "argmin": 63,
+    "argmax": 92,
+    "mean_mm": 5.619022848241246,
+    "pos_min_over_mean": 0.06038707061180556,
+    "pos_max_over_mean": 2.2662749404572557
+  },
+  "turns": [
+    {
+      "step": 1,
+      "angle_deg": 41.52983491069122,
+      "radius_mm": 0.36120513089773126,
+      "reversal": false,
+      "contact_events": [],
+      "touching_pegs": [],
+      "contact_caused": false
+    },
+    {
+      "step": 2,
+      "angle_deg": 23.247004831843366,
+      "radius_mm": 0.7761003341295665,
+      "reversal": false,
+      "contact_events": [],
+      "touching_pegs": [],
+      "contact_caused": false
+    },
+    {
+      "step": 55,
+      "angle_deg": 90.7548743249292,
+      "radius_mm": 1.1786056850230477,
+      "reversal": true,
+      "contact_events": [
+        {
+          "peg": 1,
+          "kind": "start",
+          "step": 55
+        }
+      ],
+      "touching_pegs": [
+        1
+      ],
+      "contact_caused": true
+    },
+    {
+      "step": 91,
+      "angle_deg": 25.2106214264572,
+      "radius_mm": 0.6923197506879821,
+      "reversal": false,
+      "contact_events": [],
+      "touching_pegs": [
+        1
+      ],
+      "contact_caused": true
+    },
+    {
+      "step": 92,
+      "angle_deg": 103.81942974650836,
+      "radius_mm": 0.1182291374340815,
+      "reversal": true,
+      "contact_events": [],
+      "touching_pegs": [
+        1
+      ],
+      "contact_caused": true
+    },
+    {
+      "step": 164,
+      "angle_deg": 27.29689768187585,
+      "radius_mm": 2.392877848347354,
+      "reversal": false,
+      "contact_events": [],
+      "touching_pegs": [
+        1
+      ],
+      "contact_caused": true
+    },
+    {
+      "step": 165,
+      "angle_deg": 32.017988235789645,
+      "radius_mm": 1.8455331988346413,
+      "reversal": false,
+      "contact_events": [],
+      "touching_pegs": [
+        1
+      ],
+      "contact_caused": true
+    },
+    {
+      "step": 181,
+      "angle_deg": 140.11172814871244,
+      "radius_mm": 0.6625168024461734,
+      "reversal": true,
+      "contact_events": [
+        {
+          "peg": 2,
+          "kind": "start",
+          "step": 181
+        }
+      ],
+      "touching_pegs": [
+        1,
+        2
+      ],
+      "contact_caused": true
+    }
+  ],
+  "step_ratio": {
+    "noncontact_min": 0.18187347498493106,
+    "noncontact_max": 1.0833958106286994,
+    "noncontact_cv": 0.32620424830767625,
+    "noncontact_steps": 54,
+    "contact_min": 0.13196991735802072,
+    "contact_max": 1.6840240591188502,
+    "noncontact_out_of_band": [
+      1,
+      2,
+      3
+    ]
+  },
+  "n_turns20": 8,
+  "n_noncontact_turns20": 2,
+  "n_before_contact": 55,
+  "name": "p4_psi+1.20",
+  "parent": 4,
+  "psi": 1.2,
+  "window": "full",
+  "spline": "cubic B-spline (scipy make_interp_spline k=3, clamped ends), interpolating the parent via poses",
+  "knots": [
+    0.0,
+    0.42,
+    0.52,
+    0.62,
+    0.77,
+    1.0
+  ],
+  "via_poses": [
+    [
+      0.3933333333333333,
+      0.045,
+      0.08,
+      0.04,
+      0.7,
+      0.0
+    ],
+    [
+      0.36,
+      0.133,
+      0.103,
+      0.0,
+      0.21999999999999997,
+      0.0
+    ],
+    [
+      0.28,
+      0.174,
+      0.14,
+      0.15,
+      0.54,
+      0.0
+    ],
+    [
+      0.282,
+      0.172,
+      0.24800000000000003,
+      0.13,
+      1.1700000000000002,
+      0.0
+    ],
+    [
+      0.383,
+      0.105,
+      0.27699999999999997,
+      0.22,
+      0.3,
+      0.0
+    ],
+    [
+      0.4348241023678425,
+      0.032,
+      0.25,
+      0.34,
+      1.1,
+      0.0
+    ]
+  ],
+  "fine": {
+    "steps": 800,
+    "ok": true,
+    "snaps": [],
+    "L_mid": 0.26695990480223736,
+    "L_grip": 1.1240511829823228,
+    "lam_c": 0.365,
+    "c": 292
+  },
+  "n1_trials": [
+    {
+      "n1": 55,
+      "first_contact": 55,
+      "passes": false,
+      "failures": [
+        "mid_step_ratio_noncontact"
+      ]
+    }
+  ]
+}

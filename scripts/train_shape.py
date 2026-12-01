@@ -123,8 +123,15 @@ def make_env(cfg, pegs=True):
     env, checkpoint = _make_env(cfg, pegs)
     if not pegs:
         return env, checkpoint
-    specs = cfg.task.get("shape_targets") or {}
-    margin = next((spec["gripper_keepout"] for spec in specs.values()
+    install_peg_rules(env, cfg, (cfg.task.get("shape_targets") or {}).values())
+    return env, checkpoint
+
+
+def install_peg_rules(env, cfg, specs):
+    """The rollout rules of the pegs: ``env.gripper_keepout`` from the first target
+    spec with ``gripper_keepout`` (margin [m] beyond peg + rod radius), and
+    ``env.penetration_limit`` from ``train.penetration_limit``."""
+    margin = next((spec["gripper_keepout"] for spec in specs
                    if spec.get("gripper_keepout") is not None), None)
     limit = cfg.train.get("penetration_limit")
     if margin is not None or limit is not None:
@@ -135,7 +142,6 @@ def make_env(cfg, pegs=True):
         if margin is not None and obstacles:
             env.gripper_keepout = (np.array([[p.cx, p.cz] for p in obstacles]),
                                    np.array([p.radius + env.R_outer + float(margin) for p in obstacles]))
-    return env, checkpoint
 
 
 def _make_env(cfg, pegs=True):

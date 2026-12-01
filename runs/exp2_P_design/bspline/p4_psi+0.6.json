@@ -1,0 +1,880 @@
+{
+  "completed": true,
+  "reason": "",
+  "step_reason": "",
+  "snap_steps": [
+    174,
+    177
+  ],
+  "keepout_hit": null,
+  "w": 0.5,
+  "checks": {
+    "snap_free": false,
+    "twist_no_flip": true,
+    "stable": true,
+    "keepout": true,
+    "penetration": true,
+    "self_contact": true,
+    "cap": true,
+    "bend": true,
+    "angles": true,
+    "side_start": true,
+    "side_left_never": true,
+    "side_right_once": true,
+    "side_final": true,
+    "terminal_shape": false,
+    "early_contact": false,
+    "final_contact": true,
+    "contact_30pct": true,
+    "mid_clearance": true,
+    "contact_necessity": true,
+    "mid_step_ratio": false,
+    "gripper_no_stall": true,
+    "gripper_max_over_mean": true,
+    "no_noncontact_reversal": false
+  },
+  "failures": [
+    "snap",
+    "terminal_shape",
+    "early_contact",
+    "mid_step_ratio",
+    "no_noncontact_reversal"
+  ],
+  "passes": false,
+  "metrics": {
+    "min_ratio": 0.09138908345818379,
+    "max_ratio": 4.959886659658752,
+    "cv": 0.6717448493323345,
+    "max_angle": 153.05023676116787,
+    "mean_angle": 15.961055340322314,
+    "length": 0.4595651776255593,
+    "length_over_chord": 5.562902742843532,
+    "normalized_fit_rms": 0.04054587053933338
+  },
+  "sides_initial": [
+    -1,
+    -1
+  ],
+  "sides_final": [
+    -1,
+    1
+  ],
+  "target_sides": [
+    -1,
+    1
+  ],
+  "side_changes": [
+    [],
+    [
+      129
+    ]
+  ],
+  "undefined_side_steps": [
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128
+  ],
+  "twist_flips": [],
+  "twist_zero_crossings": [],
+  "max_abs_twist": 2.401371118020161,
+  "twist_end": 0.764299343965109,
+  "min_eig": 0.0021734118051951737,
+  "eig_step": 60,
+  "max_penetration": 8.74646121921778e-05,
+  "min_self": 0.02477709764553867,
+  "cap_contact": false,
+  "bend_max": 0.10897891458068952,
+  "max_abs_angle": 1.1708250519360293,
+  "end_rms": 0.06755227834536524,
+  "contacts": [
+    [
+      [
+        35,
+        200
+      ]
+    ],
+    [
+      [
+        177,
+        200
+      ]
+    ]
+  ],
+  "contact_counts": [
+    166,
+    24
+  ],
+  "events": [
+    {
+      "peg": 1,
+      "kind": "start",
+      "step": 35
+    },
+    {
+      "peg": 2,
+      "kind": "start",
+      "step": 177
+    }
+  ],
+  "first_contact": 35,
+  "min_mid_peg": [
+    0.02606795457266751,
+    0.12178146359456497
+  ],
+  "nopeg_rms": 0.11929937091811474,
+  "nopeg_reason": null,
+  "gripper": {
+    "min_over_mean": 0.09439048454111412,
+    "max_over_mean": 1.8774220004365307,
+    "argmin": 51,
+    "argmax": 97,
+    "mean_mm": 5.194424507292381,
+    "pos_min_over_mean": 0.07829547242646323,
+    "pos_max_over_mean": 2.2043488979703434
+  },
+  "turns": [
+    {
+      "step": 11,
+      "angle_deg": 46.853680728482786,
+      "radius_mm": 0.9257490765446847,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 12,
+      "angle_deg": 121.66166294596096,
+      "radius_mm": 0.7103524573837694,
+      "reversal": true,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 35,
+      "angle_deg": 45.929010812415335,
+      "radius_mm": 2.946452841697293,
+      "reversal": false,
+      "contact_events": [
+        {
+          "peg": 1,
+          "kind": "start",
+          "step": 35
+        }
+      ],
+      "contact_caused": true
+    },
+    {
+      "step": 51,
+      "angle_deg": 28.617128718242892,
+      "radius_mm": 13.542328066874923,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 53,
+      "angle_deg": 26.81788243545567,
+      "radius_mm": 10.298345054743043,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 54,
+      "angle_deg": 28.007980447754825,
+      "radius_mm": 8.539673198176828,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 56,
+      "angle_deg": 25.9961159144742,
+      "radius_mm": 9.302728600669981,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 59,
+      "angle_deg": 30.62248437446878,
+      "radius_mm": 7.342735053971301,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 60,
+      "angle_deg": 21.507924479161407,
+      "radius_mm": 11.512862333171997,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 61,
+      "angle_deg": 44.32553909013866,
+      "radius_mm": 4.327846776769274,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 63,
+      "angle_deg": 27.64357309856565,
+      "radius_mm": 6.667231312905688,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 64,
+      "angle_deg": 29.472579705835315,
+      "radius_mm": 6.1833512675644435,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 65,
+      "angle_deg": 25.236068513763513,
+      "radius_mm": 7.116672329363402,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 66,
+      "angle_deg": 24.14344204441295,
+      "radius_mm": 7.263954209294761,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 70,
+      "angle_deg": 33.14140269903649,
+      "radius_mm": 5.70734621582505,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 71,
+      "angle_deg": 52.14877221875765,
+      "radius_mm": 3.5513195351482083,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 72,
+      "angle_deg": 20.76055132688107,
+      "radius_mm": 7.399993668917606,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 79,
+      "angle_deg": 40.19126071051269,
+      "radius_mm": 3.8667219763679768,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 80,
+      "angle_deg": 32.15179135017221,
+      "radius_mm": 4.679730649626873,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 82,
+      "angle_deg": 29.693856173005518,
+      "radius_mm": 4.1619091695925805,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 83,
+      "angle_deg": 28.556131288952894,
+      "radius_mm": 4.14094684834696,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 86,
+      "angle_deg": 23.61486806582005,
+      "radius_mm": 4.177950602240534,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 89,
+      "angle_deg": 22.809417125490718,
+      "radius_mm": 3.5217251033400063,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 96,
+      "angle_deg": 46.03328493673462,
+      "radius_mm": 0.4636583717771882,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 97,
+      "angle_deg": 58.677115905277724,
+      "radius_mm": 0.32258548235845325,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 98,
+      "angle_deg": 22.977927385005145,
+      "radius_mm": 1.1595364170668487,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 107,
+      "angle_deg": 27.353703663964474,
+      "radius_mm": 3.251963529185582,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 108,
+      "angle_deg": 33.705543164726464,
+      "radius_mm": 2.6923762841845416,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 109,
+      "angle_deg": 35.295525411607166,
+      "radius_mm": 3.1869746389154603,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 111,
+      "angle_deg": 23.51417697841543,
+      "radius_mm": 5.467653126494412,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 114,
+      "angle_deg": 23.175865000813936,
+      "radius_mm": 6.20894000784996,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 117,
+      "angle_deg": 25.000540185186786,
+      "radius_mm": 4.219916463121939,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 118,
+      "angle_deg": 25.767707797774456,
+      "radius_mm": 3.9245805076666644,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 119,
+      "angle_deg": 32.44784903584027,
+      "radius_mm": 2.969225808949304,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 121,
+      "angle_deg": 44.433771735218635,
+      "radius_mm": 2.0863630195771634,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 122,
+      "angle_deg": 64.61674339010825,
+      "radius_mm": 1.449897501188314,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 135,
+      "angle_deg": 37.80510672710349,
+      "radius_mm": 3.0474198416451705,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 136,
+      "angle_deg": 36.17259805409705,
+      "radius_mm": 3.2927529827788318,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 138,
+      "angle_deg": 37.37942673566168,
+      "radius_mm": 3.3905866381640855,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 139,
+      "angle_deg": 35.98772776897341,
+      "radius_mm": 3.629533484201004,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 141,
+      "angle_deg": 34.977051018770844,
+      "radius_mm": 3.9038456606335843,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 142,
+      "angle_deg": 38.26998979011775,
+      "radius_mm": 3.6997715250167458,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 145,
+      "angle_deg": 30.173835202296743,
+      "radius_mm": 5.105296197519413,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 146,
+      "angle_deg": 29.834547338762416,
+      "radius_mm": 5.316284016040301,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 147,
+      "angle_deg": 31.291837389666266,
+      "radius_mm": 5.142532165568401,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 148,
+      "angle_deg": 30.878398832045256,
+      "radius_mm": 5.414532055055408,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 149,
+      "angle_deg": 32.245419846385225,
+      "radius_mm": 5.326503532527602,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 150,
+      "angle_deg": 31.99656642958561,
+      "radius_mm": 5.456773938125161,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 151,
+      "angle_deg": 23.794888078412846,
+      "radius_mm": 7.275670121538417,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 153,
+      "angle_deg": 30.98778497156934,
+      "radius_mm": 5.924647935839918,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 154,
+      "angle_deg": 30.163172045548546,
+      "radius_mm": 5.959741482904068,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 155,
+      "angle_deg": 32.01717723537809,
+      "radius_mm": 5.752871685899024,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 156,
+      "angle_deg": 31.889733705669446,
+      "radius_mm": 5.739861483181521,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 157,
+      "angle_deg": 35.22705718060149,
+      "radius_mm": 5.300029887053656,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 158,
+      "angle_deg": 35.43951342975347,
+      "radius_mm": 5.321850112507245,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 159,
+      "angle_deg": 42.539650626537195,
+      "radius_mm": 4.929427425272023,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 160,
+      "angle_deg": 37.17891738763256,
+      "radius_mm": 5.294156015401077,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 161,
+      "angle_deg": 30.255975252616924,
+      "radius_mm": 6.294547870567139,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 162,
+      "angle_deg": 27.00155151929589,
+      "radius_mm": 6.970390829881945,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 164,
+      "angle_deg": 30.6747730821402,
+      "radius_mm": 6.370632718358609,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 165,
+      "angle_deg": 33.20206805395263,
+      "radius_mm": 6.435524179517626,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 166,
+      "angle_deg": 34.807845325699255,
+      "radius_mm": 6.418947013299364,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 167,
+      "angle_deg": 33.44373222178786,
+      "radius_mm": 6.13436837006812,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 170,
+      "angle_deg": 26.521501704701762,
+      "radius_mm": 11.743535886992964,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 171,
+      "angle_deg": 35.73035593641717,
+      "radius_mm": 10.227526144859258,
+      "reversal": false,
+      "contact_events": [],
+      "contact_caused": false
+    },
+    {
+      "step": 174,
+      "angle_deg": 27.46305193979734,
+      "radius_mm": 11.384982544480257,
+      "reversal": false,
+      "contact_events": [
+        {
+          "peg": 2,
+          "kind": "start",
+          "step": 177
+        }
+      ],
+      "contact_caused": true
+    },
+    {
+      "step": 177,
+      "angle_deg": 153.05023676116787,
+      "radius_mm": 11.593140238208727,
+      "reversal": true,
+      "contact_events": [
+        {
+          "peg": 2,
+          "kind": "start",
+          "step": 177
+        }
+      ],
+      "contact_caused": true
+    }
+  ],
+  "n_turns20": 67,
+  "n_noncontact_turns20": 64,
+  "name": "p4_psi+0.6",
+  "parent": 4,
+  "psi": 0.6,
+  "window": "full",
+  "spline": "cubic B-spline (scipy make_interp_spline k=3, clamped ends), interpolating the parent via poses",
+  "knots": [
+    0.0,
+    0.3,
+    0.42,
+    0.52,
+    0.62,
+    0.77,
+    1.0
+  ],
+  "via_poses": [
+    [
+      0.3933333333333333,
+      0.045,
+      0.08,
+      0.04,
+      0.7,
+      0.0
+    ],
+    [
+      0.391,
+      0.048,
+      0.0802,
+      0.04,
+      0.69,
+      0.0
+    ],
+    [
+      0.36,
+      0.133,
+      0.103,
+      0.0,
+      0.21999999999999997,
+      0.0
+    ],
+    [
+      0.28,
+      0.174,
+      0.14,
+      0.15,
+      0.54,
+      0.0
+    ],
+    [
+      0.282,
+      0.172,
+      0.24800000000000003,
+      0.13,
+      1.1700000000000002,
+      0.0
+    ],
+    [
+      0.383,
+      0.105,
+      0.27699999999999997,
+      0.22,
+      0.3,
+      0.0
+    ],
+    [
+      0.4348241023678425,
+      0.032,
+      0.25,
+      0.34,
+      1.1,
+      0.0
+    ]
+  ],
+  "fine": {
+    "steps": 800,
+    "ok": true,
+    "snaps": [],
+    "L_mid": 0.4639818192077361,
+    "L_grip": 1.0395332631154608,
+    "first_contact_lam": 0.36375
+  },
+  "w_trials": [
+    {
+      "w": 0.5,
+      "predicted_first_contact": 36,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.45,
+      "predicted_first_contact": 36,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.55,
+      "predicted_first_contact": 35,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.4,
+      "predicted_first_contact": 37,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.6,
+      "predicted_first_contact": 34,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.35,
+      "predicted_first_contact": 37,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.65,
+      "predicted_first_contact": 34,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.3,
+      "predicted_first_contact": 38,
+      "skipped": "predicted contact before step 51"
+    },
+    {
+      "w": 0.7,
+      "predicted_first_contact": 33,
+      "skipped": "predicted contact before step 51"
+    }
+  ]
+}

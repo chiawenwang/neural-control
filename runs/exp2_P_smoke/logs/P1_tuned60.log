@@ -1,0 +1,15 @@
+Task: 3D path tracking, target P1 -- P1: both pegs touched throughout (left peg below, right peg above the rod); straight end-pose move with a +8 mm z waypoint (smooth candidate 13)
+Trajectory: endpose60 (P = 6), init designed + end pose offset 0
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 4 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 7.30 mm, max 9.99 mm, contact 100 % of the steps, snaps 0
+[P1_endpose60_state_lbfgs_s0 it 001] rms=   6.773 mm  rollouts=2  snaps=0  pen=0.089 mm  t=    6.1s  alpha=1 ls=1
+[P1_endpose60_state_lbfgs_s0 it 002] rms=   6.768 mm  rollouts=3  snaps=0  pen=0.089 mm  t=    9.2s  alpha=1 ls=1
+[P1_endpose60_state_lbfgs_s0 it 003] rms=   6.768 mm  rollouts=4  snaps=0  pen=0.089 mm  t=   12.3s  alpha=1 ls=1
+[P1_endpose60_state_lbfgs_s0] stopped: rollout budget (4) used
+[tro_style] runs/exp2_P_smoke/P1/P1_endpose60_state_lbfgs_s0_path.{pdf,svg}  3.50 x 2.42 in (88.9 x 61.4 mm), font: Times New Roman
+[tro_style] runs/exp2_P_smoke/P1/P1_endpose60_state_lbfgs_s0_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.9 mm), font: Times New Roman
+[tro_style] runs/exp2_P_smoke/P1/P1_endpose60_state_lbfgs_s0_rms.{pdf,svg}  3.50 x 1.78 in (88.9 x 45.2 mm), font: Times New Roman
+[P1_endpose60_state_lbfgs_s0] final rms 6.768 mm (best 6.768 mm), solved False, 3 updates, 4 rollouts, 0 failed (0 by the snap rule), 12s -> runs/exp2_P_smoke/P1
+WALL 36.79 s

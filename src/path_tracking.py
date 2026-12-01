@@ -22,8 +22,9 @@ angles counted as ``a`` metres per radian; the designed motion uses
 ``max_step``, the greedy baseline the largest step of our solutions).  Each
 trial length ``alpha * du`` is a real quasi-static step from the previous
 equilibrium; a trial that fails (Newton, unstable, model error), leaves the
-workspace, passes through a peg, or -- the task's rule -- is flagged as a
-snap-through, is rejected.  The trial with the lowest error at step k is
+workspace, puts the active clamp edge into a peg's keepout
+(``env.gripper_keepout``, the replay's rule), passes through a peg, or -- the
+task's rule -- is flagged as a snap-through, is rejected.  The trial with the lowest error at step k is
 kept; if none is admissible, or none is better than holding the pose, the
 pose is held.  Exactly M steps are taken, so the result is a command
 sequence of the horizon (M, n_u), which replays to the same states.
@@ -39,6 +40,7 @@ import time
 
 import numpy as np
 
+from contact import gripper_keepout
 from greedy_control import shape_sensitivity
 
 PATH_KINDS = ("sine_xz", "line", "arc")
@@ -139,7 +141,8 @@ def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_
         raise RuntimeError("the checkpoint has no equilibrium Jacobian (settle the start first)")
     M = len(ref)
     U, q_list, err, alpha_used = [], [], [], []
-    rej = {"newton": 0, "unstable": 0, "error": 0, "snap": 0, "tunnel": 0, "workspace_clip": 0}
+    rej = {"newton": 0, "unstable": 0, "error": 0, "snap": 0, "tunnel": 0, "gripper_keepout": 0,
+           "workspace_clip": 0}
     held = 0
     q_prev = np.asarray(checkpoint["q"]).copy()
     ok = True
@@ -171,6 +174,9 @@ def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_
                 c = np.clip(un[k_end:], ws_bounds[0], ws_bounds[1])
                 rej["workspace_clip"] += bool(np.any(c != un[k_end:]))
                 un[k_end:] = c
+            if gripper_keepout(env, un[None, :]) is not None:
+                rej["gripper_keepout"] += 1
+                continue
             try:
                 _, _, info = env.step(un)
             except (ValueError, FloatingPointError, np.linalg.LinAlgError, RuntimeError):
@@ -198,7 +204,8 @@ def track_reference(env, checkpoint, u0, ref, node, *, cap, damping=0.03, angle_
         except (ValueError, FloatingPointError, np.linalg.LinAlgError, RuntimeError):
             hinfo = {"converged": False}
         h_ok = bool(hinfo.get("converged") and hinfo.get("stable") is not False
-                    and not (reject_snap and hinfo.get("snap")))
+                    and not (reject_snap and hinfo.get("snap"))
+                    and gripper_keepout(env, base[None, :]) is None)
         if h_ok:
             eh = float(np.linalg.norm(env.positions(hinfo["q"])[node] - ref[j]))
             if best is None or eh <= best[0]:
