@@ -1,0 +1,945 @@
+diff --git a/outputs/neural_control_animation.gif b/outputs/neural_control_animation.gif
+deleted file mode 100644
+index 0c6376c..0000000
+Binary files a/outputs/neural_control_animation.gif and /dev/null differ
+diff --git a/outputs/pipe_task_animation.gif b/outputs/pipe_task_animation.gif
+deleted file mode 100644
+index 4705f6d..0000000
+Binary files a/outputs/pipe_task_animation.gif and /dev/null differ
+diff --git a/scripts/demo_der_rotation.py b/scripts/demo_der_rotation.py
+index 56e7e1d..b5c055d 100644
+--- a/scripts/demo_der_rotation.py
++++ b/scripts/demo_der_rotation.py
+@@ -1,73 +1,53 @@
+-"""Rotate a clamped 3D DER through half a turn, with and without a peg."""
++"""Generate an academic slide-ready slow-motion GIF of one Newton solve
++with centered, tight-framed 3D overview, synced orthographic 3-views (XZ, XY, YZ),
++residual curve, and mid-solve peg contact engagement."""
+ import argparse
+ from pathlib import Path
+ import sys
+-from time import perf_counter
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ sys.path.insert(0, str(ROOT / "src"))
+ 
+ from blas_threads import limit_blas_threads
+-
+ limit_blas_threads()
+ 
+ import matplotlib
+-
+ matplotlib.use("Agg")
+-
+ import matplotlib.pyplot as plt
+ from matplotlib.animation import PillowWriter
+-from matplotlib.patches import Circle
++from matplotlib.gridspec import GridSpec
++from matplotlib.lines import Line2D
++from matplotlib.patches import Circle, Rectangle
++from matplotlib.ticker import MaxNLocator
+ import numpy as np
+ 
+ from config import load_config
+-from contact import PegObstacle, get_contact_energy
++from contact import PegObstacle, any_crossed, get_contact_forces, step_cap_factor
+ from env_factory import build_env
++from newton import is_stable
+ from rodframes import gripper_rotation
+ 
+-ENERGY_NAMES = ("total", "stretch", "bend", "twist", "contact", "gravity")
+-CASES = ("with_peg", "no_peg")
+-COLORS = ("#13658b", "#be552e")
+-ARROW_LENGTH = 0.075
+-
+ 
+ def parse_args():
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("--steps", type=int, default=180)
+-    parser.add_argument("--tilt-deg", type=float, default=12)
+-    parser.add_argument("--span-ratio", type=float, default=0.93,
+-                        help="Clamp separation as a fraction of the undeformed rod length.")
+-    parser.add_argument("--peg-height", type=float, default=-0.044,
+-                        help="Peg axis z in metres, relative to the clamp plane.")
+-    parser.add_argument("--direction", type=int, choices=(+1, -1), default=+1)
+-    parser.add_argument("--out", type=Path, default=ROOT / "outputs/demo_der")
+-    parser.add_argument("--no-gif", action="store_true")
+-    parser.add_argument("--fps", type=int, default=15)
+-    parser.add_argument("--frames", default="0,0.25,0.5,0.75,1.0",
+-                        help="Comma-separated progress values in [0, 1].")
+-    parser.add_argument("--seed", type=int, default=0)
+-    args = parser.parse_args()
+-    try:
+-        args.frames = [float(s) for s in args.frames.split(",")]
+-    except ValueError:
+-        parser.error("--frames must be a comma-separated list of numbers")
+-    if not all(0 <= s <= 1 for s in args.frames):
+-        parser.error("--frames values must lie in [0, 1]")
+-    if len({round(100 * s) for s in args.frames}) != len(args.frames):
+-        parser.error("--frames must have distinct rounded percentages for PNG filenames")
+-    if args.steps < 1 or args.fps < 1:
+-        parser.error("--steps and --fps must be positive")
+-    if not 0 < args.tilt_deg < 89.9 or not np.isfinite(args.peg_height):
+-        parser.error("--tilt-deg must be in (0, 89.9) and --peg-height must be finite")
+-    if not 0 < args.span_ratio < 1:
+-        parser.error("--span-ratio must be in (0, 1)")
+-    if not 0 <= args.seed < 2**32:
+-        parser.error("--seed must be in [0, 2**32)")
+-    return args
++    parser.add_argument("--s-start", type=float, default=0.22,
++                        help="Pre-jump rotation progress in [0, 1] (guaranteed no-contact).")
++    parser.add_argument("--s-target", type=float, default=0.80,
++                        help="Target rotation progress after single large perturbation.")
++    parser.add_argument("--dz", type=float, default=0.0,
++                        help="Optional vertical shift (m) of right gripper on the jump.")
++    parser.add_argument("--min-init-gap", type=float, default=0.010,
++                        help="Minimum clearance (m) enforced before the jump.")
++    parser.add_argument("--zoom", type=float, default=1.28,
++                        help="3D camera zoom factor for the centered main overview.")
++    parser.add_argument("--max-iter", type=int, default=50)
++    parser.add_argument("--dpi", type=int, default=140)
++    parser.add_argument("--out", type=Path,
++                        default=ROOT / "outputs/demo_der/slide_single_newton.gif")
++    return parser.parse_args()
+ 
+ 
+ def rotation_path(position, tilt, direction, elevation_eps):
+-    """Return pose(s) with fixed position and orientation R_x(direction * pi * s) R0."""
+     initial = gripper_rotation(0.0, tilt)
+ 
+     def pose(s):
+@@ -77,297 +57,562 @@ def rotation_path(position, tilt, direction, elevation_eps):
+         tx, ty, tz = rotation[:, 0]
+         azimuth = np.arctan2(ty, tx)
+         elevation = np.arctan2(tz, np.hypot(tx, ty))
+-        assert abs(elevation) <= tilt + 1e-12
+-        assert abs(elevation) < np.pi / 2 - elevation_eps
+         local = gripper_rotation(azimuth, elevation).T @ rotation
+         roll = np.arctan2(local[2, 1], local[1, 1])
+-        # Keep the roll continuous at the half-turn in either direction.
+         roll += 2 * np.pi * np.round((angle - roll) / (2 * np.pi))
+         return np.r_[position, azimuth, elevation, roll]
+ 
+     return pose
+ 
+ 
+-def make_peg(env, config, span, height):
+-    return PegObstacle(span / 2, 0, height, config.radius, config.half_length_y,
+-                       env.R_outer, env.nv, env.deltaL, k_contact=config.k_contact,
+-                       smoothing=config.smoothing, samples_per_edge=config.samples_per_edge)
+-
+-
+-def initialize(env, initial):
+-    """Compress and tilt the initially straight rod under gravity."""
+-    env.reset()
+-    rest = env.u_prev.copy()
+-    iterations = 0
+-    for j, s in enumerate(np.linspace(0, 1, 21)):
+-        info = env.settle(rest + s * (initial - rest))
+-        iterations += info["newton_iterations"]
+-        if not info["converged"] or info["stable"] is False:
+-            return info, iterations, j
+-    return info, iterations, None
+-
+-
+-def save_state(env, info, peg, step):
+-    q = env.q
+-    energies = env.energy.energy_components(q)
+-    energies["contact"] = get_contact_energy(q, env.obstacles, n_pos=env.n_pos)
+-    energies["gravity"] = float(-env.W @ q)
+-    energies["total"] = sum(energies.values())
+-    contact = peg.report(q, dense_samples=64) if peg else {}
+-    _, _, _, m1, _ = env.energy.frames(q)
+-    return dict(
+-        step=step, positions=env.positions().copy(), edge_angles=env.twist_angles().copy(),
+-        material_director=m1, control=info["control"], converged=info["converged"],
+-        newton_iterations=info["newton_iterations"], substeps=info["substeps"],
+-        snap=info["snap"], snap_by=info["snap_by"] or "",
+-        min_clearance=contact.get("min_clearance", np.nan),
+-        contact_force=contact.get("force", np.nan),
+-        **{f"energy_{name}": energies[name] for name in ENERGY_NAMES},
+-    )
+-
+-
+-def fail_message(info):
+-    return (f"{info['reason'] or 'unstable equilibrium'} "
+-            f"(converged={info['converged']}, stable={info['stable']}, "
+-            f"residual={info['newton']['residual']:.3g}, "
+-            f"iterations={info['newton_iterations']})")
+-
+-
+-def rollout(env, name, checkpoint, info0, peg, left, pose, args):
+-    env.clear_obstacles()
+-    env.set_state(checkpoint)
+-    if peg:
+-        if peg.report(env.q, dense_samples=64)["n_touching"]:
+-            reason = "peg intersects or touches the settled initial rod"
+-            print(f"{name}: {reason}", flush=True)
+-            return [], dict(failed_step=0, failure_reason=reason)
+-        env.add_obstacle(peg)
+-
+-    rows = [save_state(env, info0, peg, 0)]
+-    for step in range(1, args.steps + 1):
+-        previous = env.get_state()
+-        _, _, info = env.step(np.r_[left, pose(step / args.steps)])
+-        if not info["converged"] or info["stable"] is False:
+-            reason = fail_message(info)
+-            print(f"{name}: step {step}/{args.steps} failed: {reason}", flush=True)
+-            env.set_state(previous)
+-            return rows, dict(failed_step=step, failure_reason=reason,
+-                              failed_converged=info["converged"],
+-                              failed_newton_iterations=info["newton_iterations"])
+-        rows.append(save_state(env, info, peg, step))
+-        if info["snap"]:
+-            print(f"{name}: snap-through at step {step} ({info['snap_by']})", flush=True)
+-    return rows, dict(failed_step=-1, failure_reason="")
+-
+-
+-def scene_limits(rollouts, cone, peg):
+-    points = [cone, *peg.bounds()]
+-    for rows in rollouts:
+-        for row in rows:
+-            positions = row["positions"]
+-            midpoints = (positions[:-1] + positions[1:]) / 2
+-            left = row["control"][:6]
+-            points.extend([positions, midpoints + 0.023 * row["material_director"],
+-                           left[:3] + ARROW_LENGTH * gripper_rotation(*left[3:])[:, 0]])
+-    points = np.vstack(points)
+-    return points.min(axis=0) - 0.025, points.max(axis=0) + 0.025
+-
+-
+-def draw_frame(ax, row, name, color, cone, peg, limits, args):
++def trace_newton_solve(env, target_control, peg, max_iter=50):
++    """Run one quasi-static Newton solve (with contact) and record every iteration."""
++    control_node = env._control_node_from_pose(target_control)
++    q = env._apply_boundary(env.q, control_node)
++    free = env.free_index
++    W = env.W
++    tol = env.tol
++    n_pos = env.n_pos
++    obstacles = env.obstacles
++    max_node_step = env.newton_cfg.get("max_node_step")
++
++    def residual(qq, want_jac=True):
++        if want_jac:
++            F_el, J_el = env.energy.force_and_jacobian(qq)
++            Fc, Jc = get_contact_forces(qq, obstacles, n_pos=n_pos)
++            return -F_el - Fc - W, -J_el - Jc
++        F_el = env.energy.force(qq)
++        Fc = get_contact_forces(qq, obstacles, forces_only=True, n_pos=n_pos)
++        return -F_el - Fc - W, None
++
++    f, J = residual(q, True)
++    r = float(np.linalg.norm(f[free]))
++    recent = [r]
++    lam = 0.0
++    history = []
++
++    def record(it_idx, qq, ff, rr):
++        pos = env.positions(qq).copy()
++        _, _, _, m1, _ = env.energy.frames(qq)
++        f_nodes = -ff[:n_pos].reshape(-1, 3).copy()
++        f_nodes[[0, 1, -2, -1]] = 0.0
++
++        report = peg.report(qq, dense_samples=64) if peg is not None else {}
++        min_clr = float(report.get("min_clearance", np.nan))
++        f_contact = float(report.get("force", 0.0))
++        if not np.isfinite(f_contact):
++            f_contact = 0.0
++        contact_active = bool(
++            peg is not None and np.isfinite(min_clr) and min_clr < 3.0 * peg.eps
++        )
++        contact_mask = None
++        if contact_active:
++            dist = np.hypot(pos[:, 0] - peg.cx, pos[:, 2] - peg.cz) - (peg.radius + peg.r_rod)
++            contact_mask = dist < 4.0 * peg.eps
++
++        history.append(dict(
++            it=it_idx, pos=pos, m1=m1.copy(),
++            f_nodes=f_nodes, residual=rr,
++            min_clearance=min_clr, contact_force=f_contact,
++            contact_active=contact_active, contact_mask=contact_mask,
++        ))
++
++    record(0, q, f, r)
++
++    converged = False
++    for it in range(1, max_iter + 1):
++        if r < tol:
++            converged = True
++            break
++
++        J_ff = J[np.ix_(free, free)]
++        f_free = f[free]
++        scale = max(float(np.abs(np.diag(J_ff)).max()), 1.0)
++
++        accepted = False
++        for _ in range(6):
++            A = J_ff + lam * scale * np.eye(J_ff.shape[0]) if lam > 0.0 else J_ff
++            try:
++                dq = np.linalg.solve(A, f_free)
++            except np.linalg.LinAlgError:
++                lam = max(lam * 10.0, 1e-10)
++                continue
++            r_ref = max(recent)
++            guard = bool(max_node_step) and bool(obstacles)
++            alpha = 1.0
++            if guard:
++                full = np.zeros_like(q)
++                full[free] = dq
++                alpha = step_cap_factor(full[:n_pos], max_node_step)
++            for _ in range(12):
++                q_try = q.copy()
++                q_try[free] = q[free] - alpha * dq
++                if guard and any_crossed(obstacles, q, q_try):
++                    alpha *= 0.5
++                    continue
++                f_try, _ = residual(q_try, False)
++                r_try = float(np.linalg.norm(f_try[free]))
++                if np.isfinite(r_try) and r_try <= r_ref:
++                    accepted = True
++                    break
++                alpha *= 0.5
++            if accepted:
++                break
++            lam = max(lam * 10.0, 1e-8)
++
++        if not accepted:
++            q_try = q.copy()
++            q_try[free] = q[free] - dq
++        else:
++            lam = max(lam * 0.5, 0.0)
++
++        q = q_try
++        f, J = residual(q, True)
++        r = float(np.linalg.norm(f[free]))
++        recent.append(r)
++        if len(recent) > 8:
++            recent.pop(0)
++        record(it, q, f, r)
++
++        if r < tol:
++            converged = True
++            break
++
++    stable = is_stable(J, free) if converged else False
++    if converged and stable:
++        env.energy.commit(q, directors=env._yaw_directors(target_control))
++    return history, converged, stable, tol
++
++
++def draw_clipped_peg_3d(ax, peg, y_lo, y_hi, alpha=0.46, color="#94a3b8"):
++    """Draw the peg cylinder trimmed to [y_lo, y_hi] so it doesn't bloat the 3D viewport."""
++    theta = np.linspace(0.0, 2.0 * np.pi, 36)
++    y = np.linspace(y_lo, y_hi, 2)
++    T, Y = np.meshgrid(theta, y)
++    X = peg.cx + peg.radius * np.cos(T)
++    Z = peg.cz + peg.radius * np.sin(T)
++    ax.plot_surface(X, Y, Z, color=color, alpha=alpha, linewidth=0,
++                    antialiased=True, shade=True, zorder=2)
++
++
++def draw_gripper_triad_3d(ax, origin, R, length=0.064):
++    for col_idx, c in enumerate(("#ef4444", "#16a34a", "#2563eb")):
++        ax.quiver(*origin, *R[:, col_idx], length=length, color=c,
++                  linewidth=2.2, arrow_length_ratio=0.28, zorder=10)
++
++
++def draw_ortho_view(ax, plane, h, pos0, peg, limits_2d, arrow_scale,
++                    is_commit, right_origin, R_right):
++    """Draw one tight-framed orthographic projection (XZ, XY, or YZ)."""
+     ax.clear()
+-    lo, hi = limits
+-    ax.set_xlabel("x [m]", labelpad=1)
+-    ax.set_ylabel("y", labelpad=-5)
+-    ax.set_zlabel("z", labelpad=-5)
+-    ax.set_box_aspect(hi - lo, zoom=0.97)
+-    ax.view_init(elev=20, azim=-78)
+-    ax.set_proj_type("ortho")
+-    ax.set_xticks([0, 0.25, 0.5])
+-    ax.set_yticks([-0.1, 0.1])
+-    ax.set_zticks([z for z in (-0.05, 0, 0.05) if lo[2] <= z <= hi[2]])
+-    ax.set(xlim=(lo[0], hi[0]), ylim=(lo[1], hi[1]), zlim=(lo[2], hi[2]))
+-    ax.tick_params(labelsize=7, pad=0)
+-    ax.plot(*cone.T, ls="--", lw=1.4, color="#a26216")
+-    if peg:
+-        peg.draw_surface(ax, alpha=0.46, color="#778392")
+-    if row is None:
+-        ax.set_title(f"{name} · unavailable", fontsize=10)
+-        return
+-    pos = row["positions"]
+-    ax.plot(*pos.T, lw=3, color=color)
+-    ax.scatter(*pos[[0, -1]].T, s=23, color="#232935", depthshade=False)
+-    # Draw both tangents pointing from the clamps into the rod. The simulator
+-    # orients all edges left to right, so its right tangent points outward.
+-    for sign, end in zip((1, -1), row["control"].reshape(2, 6)):
+-        tangent = sign * gripper_rotation(*end[3:])[:, 0]
+-        ax.quiver(*end[:3], *tangent, length=ARROW_LENGTH, color="#232935",
+-                  linewidth=1.5, arrow_length_ratio=0.25)
+-    midpoints = (pos[:-1] + pos[1:]) / 2
+-    directors = row["material_director"]
+-    take = slice(1, None, 3)
+-    ax.quiver(*midpoints[take].T, *directors[take].T, length=0.023,
+-              color="#71609b", arrow_length_ratio=0.26, linewidth=1)
+-    step = row["step"]
+-    angle = args.direction * 180 * step / args.steps
+-    ax.set_title(f"{name} · φ {angle:g}° · step {step}/{args.steps}", fontsize=9)
+-
+-
+-def save_gif(path, panels, draw, indices, fps):
+-    fig, axs = plt.subplots(1, len(panels), figsize=(4.3 * len(panels), 3.05),
+-                            subplot_kw={"projection": "3d"}, squeeze=False)
+-    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.03, top=0.89, wspace=0.02)
+-    writer = PillowWriter(fps=fps)
+-    with writer.saving(fig, str(path), dpi=78):
+-        for i in indices:
+-            for ax, case in zip(axs[0], panels):
+-                draw(ax, case, i)
+-            writer.grab_frame()
+-    plt.close(fig)
+-
+-
+-def save_figures(rollouts, cone, peg, args):
+-    limits = scene_limits(rollouts, cone, peg)
+-
+-    def draw(ax, case, i):
+-        rows = rollouts[case]
+-        row = rows[i] if i < len(rows) else None
+-        draw_frame(ax, row, CASES[case], COLORS[case], cone, peg if case == 0 else None,
+-                   limits, args)
+-
+-    fig, axs = plt.subplots(2, len(args.frames), squeeze=False,
+-                            figsize=(2.8 * len(args.frames), 4.4),
+-                            subplot_kw={"projection": "3d"})
+-    for case, rows in enumerate(rollouts):
+-        for col, s in enumerate(args.frames):
+-            i = round(s * args.steps)
+-            draw(axs[case, col], case, i)
+-            if i < len(rows):
+-                single = plt.figure(figsize=(5.2, 3.6))
+-                draw(single.add_subplot(projection="3d"), case, i)
+-                single.savefig(args.out / CASES[case] / f"frame_{round(100*s):03d}.png", dpi=130)
+-                plt.close(single)
+-        if rows and not args.no_gif:
+-            indices = np.linspace(0, len(rows) - 1, min(61, len(rows)), dtype=int)
+-            save_gif(args.out / CASES[case] / "rollout.gif", [case], draw, indices, args.fps)
+-    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.02, top=0.95, hspace=0.09,
+-                        wspace=0.05)
+-    fig.savefig(args.out / "comparison_keyframes.png", dpi=125)
+-    plt.close(fig)
+-
+-    longest = max(map(len, rollouts))
+-    if longest and not args.no_gif:
+-        indices = np.linspace(0, longest - 1, min(61, longest), dtype=int)
+-        save_gif(args.out / "comparison.gif", [0, 1], draw, indices, args.fps)
+-
+-    save_peg_axis_view(rollouts, peg, limits, args)
+-
+-
+-def save_peg_axis_view(rollouts, peg, limits, args):
+-    """Project the keyframes onto the x–z plane along the cylinder axis."""
+-    lo, hi = limits
+-    fig, axs = plt.subplots(2, len(args.frames), squeeze=False, sharex=True, sharey=True,
+-                            figsize=(2.6 * len(args.frames), 3.5), layout="constrained")
+-    for case, rows in enumerate(rollouts):
+-        for col, progress in enumerate(args.frames):
+-            ax = axs[case, col]
+-            step = round(progress * args.steps)
+-            ax.set(xlim=(lo[0], hi[0]), ylim=(lo[2], hi[2]), aspect="equal",
+-                   xticks=[0, 0.25, 0.5])
+-            ax.grid(alpha=0.25)
+-            if case == 0:
+-                ax.add_patch(Circle((peg.cx, peg.cz), peg.radius, facecolor="#c2c8d0",
+-                                    edgecolor="#778392", zorder=2))
+-                ax.set_title(f"φ {args.direction * 180 * step / args.steps:g}°")
++    ax.set_facecolor("white")
++    lo, hi = limits_2d
++    pos = h["pos"]
++    rod_color = "#15803d" if is_commit else "#13658b"
++    contact_active = h["contact_active"]
++    contact_mask = h["contact_mask"]
++
++    if plane == "XZ":
++        a, b = 0, 2
++        tag, xlabel, ylabel = "Front View (X–Z)", "x [m]", "z [m]"
++    elif plane == "XY":
++        a, b = 0, 1
++        tag, xlabel, ylabel = "Top View (X–Y)", "x [m]", "y [m]"
++    else:  # YZ
++        a, b = 1, 2
++        tag, xlabel, ylabel = "Side View (Y–Z)", "y [m]", "z [m]"
++
++    if plane == "XZ":
++        ax.add_patch(Circle((peg.cx, peg.cz), peg.radius,
++                            fc="#cbd5e1", ec="#64748b", lw=1.2, alpha=0.85, zorder=2))
++        env_color = "#ea580c" if contact_active else "#94a3b8"
++        ax.add_patch(Circle((peg.cx, peg.cz), peg.radius + peg.r_rod,
++                            fc="none", ec=env_color, ls="--", lw=1.1, alpha=0.9, zorder=3))
++    elif plane == "XY":
++        ax.add_patch(Rectangle((peg.cx - peg.radius, -1.0),
++                               2.0 * peg.radius, 2.0,
++                               fc="#cbd5e1", ec="#64748b", lw=1.0, alpha=0.45, zorder=2))
++    else:  # YZ
++        ax.add_patch(Rectangle((-1.0, peg.cz - peg.radius),
++                               2.0, 2.0 * peg.radius,
++                               fc="#cbd5e1", ec="#64748b", lw=1.0, alpha=0.45, zorder=2))
++
++    if h["it"] > 0:
++        ax.plot(pos0[:, a], pos0[:, b], lw=1.4, ls="--", color="#9ca3af", alpha=0.65, zorder=3)
++
++    ax.plot(pos[:, a], pos[:, b], lw=2.1, color=rod_color, alpha=0.92, zorder=4)
++    interior = np.arange(1, len(pos) - 1)
++    if contact_mask is not None and np.any(contact_mask[interior]):
++        norm_idx = interior[~contact_mask[interior]]
++        touch_idx = interior[contact_mask[interior]]
++        if len(norm_idx):
++            ax.scatter(pos[norm_idx, a], pos[norm_idx, b], s=20, color=rod_color,
++                       edgecolors="white", linewidths=0.4, zorder=6)
++        ax.scatter(pos[touch_idx, a], pos[touch_idx, b], s=30, color="#ea580c",
++                   edgecolors="white", linewidths=0.5, zorder=7)
++    else:
++        ax.scatter(pos[interior, a], pos[interior, b], s=20, color=rod_color,
++                   edgecolors="white", linewidths=0.4, zorder=6)
++
++    ax.scatter(pos[[0, -1], a], pos[[0, -1], b], s=32, marker="s", color="#111827",
++               edgecolors="white", linewidths=0.45, zorder=8)
++
++    mids = (pos[:-1] + pos[1:]) / 2.0
++    take = slice(0, None, 2)
++    m1_len = 0.025
++    ax.quiver(mids[take, a], mids[take, b],
++              m1_len * h["m1"][take, a], m1_len * h["m1"][take, b],
++              angles="xy", scale_units="xy", scale=1.0,
++              color="#dc2626", width=0.006, headwidth=3.5, headlength=4.0,
++              alpha=0.88, zorder=9)
++
++    triad_len = 0.042
++    for col_idx, c in enumerate(("#ef4444", "#16a34a", "#2563eb")):
++        vec = triad_len * R_right[:, col_idx]
++        if np.hypot(vec[a], vec[b]) > 1e-4:
++            ax.quiver(right_origin[a], right_origin[b], vec[a], vec[b],
++                      angles="xy", scale_units="xy", scale=1.0,
++                      color=c, width=0.007, headwidth=3.5, headlength=4.0, zorder=10)
++
++    if not is_commit:
++        f_vec = h["f_nodes"] * arrow_scale
++        mags = np.hypot(f_vec[:, a], f_vec[:, b])
++        mask = mags > 2e-3
++        if np.any(mask):
++            ax.quiver(pos[mask, a], pos[mask, b], f_vec[mask, a], f_vec[mask, b],
++                      angles="xy", scale_units="xy", scale=1.0,
++                      color="#ea580c", width=0.007, headwidth=3.8, headlength=4.5,
++                      alpha=0.90, zorder=10)
++
++    ax.set_xlim(lo[a], hi[a])
++    ax.set_ylim(lo[b], hi[b])
++    ax.set_aspect("equal", adjustable="datalim")
++    ax.xaxis.set_major_locator(MaxNLocator(4))
++    ax.yaxis.set_major_locator(MaxNLocator(3))
++    ax.tick_params(labelsize=7.5, colors="#4b5563", length=2.5, pad=2)
++    ax.set_xlabel(xlabel, fontsize=8.0, color="#374151", labelpad=1.5)
++    ax.set_ylabel(ylabel, fontsize=8.0, color="#374151", labelpad=1.5)
++    ax.grid(True, alpha=0.18, lw=0.6)
++    for spine in ax.spines.values():
++        spine.set_color("#d1d5db")
++        spine.set_linewidth(0.8)
++
++    ax.text(0.025, 0.94, tag, transform=ax.transAxes, ha="left", va="top",
++            fontsize=8.5, fontweight="bold", color="#111827",
++            bbox=dict(boxstyle="round,pad=0.22", fc="white", ec="#e5e7eb", alpha=0.88))
++
++
++def draw_telemetry_panel(ax, h, is_commit, first_contact_it):
++    """Draw a compact, non-overlapping academic legend and live contact telemetry box."""
++    ax.clear()
++    ax.set_facecolor("#f8fafc")
++    ax.set_xlim(0, 1)
++    ax.set_ylim(0, 1)
++    ax.set_xticks([])
++    ax.set_yticks([])
++    for spine in ax.spines.values():
++        spine.set_color("#e2e8f0")
++        spine.set_linewidth(0.9)
++
++    clr_mm = h["min_clearance"] * 1e3 if np.isfinite(h["min_clearance"]) else np.nan
++    fc_val = h["contact_force"]
++    if is_commit:
++        status, st_color = "COMMITTED  (sym(J) ≻ 0)", "#15803d"
++    elif h["contact_active"]:
++        status, st_color = "CONTACT ACTIVE", "#ea580c"
++    else:
++        status, st_color = "FREE  (NO CONTACT)", "#13658b"
++
++    ax.text(0.06, 0.93, status, ha="left", va="top",
++            fontsize=8.5, fontweight="bold", color=st_color)
++    ax.text(0.06, 0.78, f"Clearance d_min:  {clr_mm:+6.2f} mm",
++            ha="left", va="top", fontsize=7.9, color="#1f2937")
++    ax.text(0.06, 0.65, f"Contact Force F_c: {fc_val:6.3f} N",
++            ha="left", va="top", fontsize=7.9, color="#1f2937")
++    hit_txt = (f"First contact at m = {first_contact_it}"
++               if first_contact_it is not None else "No peg contact reached")
++    ax.text(0.06, 0.52, hit_txt, ha="left", va="top", fontsize=7.5, color="#64748b")
++
++    ax.plot([0.05, 0.95], [0.43, 0.43], color="#e2e8f0", lw=0.9)
++
++    handles = [
++        Line2D([0], [0], color="#13658b", lw=2.0, marker="o", ms=3.8, label="DER nodes & edges"),
++        Line2D([0], [0], color="#9ca3af", lw=1.4, ls="--", label="Initial guess (m = 0)"),
++        Line2D([0], [0], color="#dc2626", lw=1.8, label="Material director m₁"),
++        Line2D([0], [0], color="#ea580c", lw=1.8, marker="o", ms=3.8, label="Residual −G / Contact"),
++    ]
++    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0.01, 0.0),
++              frameon=False, fontsize=7.2, handlelength=1.5, labelspacing=0.22,
++              borderpad=0.3, ncol=1)
++
++
++def compute_tight_limits(history, peg):
++    """Compute tight 3D and 2D bounds anchored to the rod + peg XZ cross-section only."""
++    pts = []
++    for h in history:
++        pos = h["pos"]
++        mids = (pos[:-1] + pos[1:]) / 2.0
++        pts.extend([pos, mids + 0.030 * h["m1"]])
++    rod_pts = np.vstack(pts)
++
++    r_env = peg.radius + peg.r_rod
++    x_min = min(float(rod_pts[:, 0].min()), peg.cx - r_env)
++    x_max = max(float(rod_pts[:, 0].max()), peg.cx + r_env)
++    z_min = min(float(rod_pts[:, 2].min()), peg.cz - r_env)
++    z_max = max(float(rod_pts[:, 2].max()), peg.cz + r_env)
++
++    y_mid = 0.5 * (float(rod_pts[:, 1].min()) + float(rod_pts[:, 1].max()))
++    y_half_rod = 0.5 * (float(rod_pts[:, 1].max()) - float(rod_pts[:, 1].min()))
++
++    y_half_3d = max(y_half_rod + 0.030, 0.075)
++    lo_3d = np.array([x_min - 0.012, y_mid - y_half_3d, z_min - 0.012])
++    hi_3d = np.array([x_max + 0.020, y_mid + y_half_3d, z_max + 0.016])
++
++    y_half_2d = max(y_half_rod + 0.022, 0.055)
++    lo_2d = np.array([x_min - 0.016, y_mid - y_half_2d, z_min - 0.016])
++    hi_2d = np.array([x_max + 0.026, y_mid + y_half_2d, z_max + 0.020])
++
++    return (lo_3d, hi_3d), (lo_2d, hi_2d)
++
++
++def save_newton_gif(path, history, peg, target_ctrl, converged, stable, tol,
++                    dpi=140, zoom=1.28):
++    (lo_3d, hi_3d), (lo_2d, hi_2d) = compute_tight_limits(history, peg)
++    z_floor = lo_3d[2] - 0.004
++    peg_y3d = (lo_3d[1] + 0.004, hi_3d[1] - 0.004)
++
++    f0_max = max(float(np.linalg.norm(history[0]["f_nodes"], axis=1).max()), 1e-12)
++    arrow_scale = 0.078 / f0_max
++
++    its = [h["it"] for h in history]
++    res = [max(h["residual"], 1e-16) for h in history]
++    contact_its = [h["it"] for h in history if h["contact_active"]]
++    first_contact_it = contact_its[0] if contact_its else None
++
++    right_ctrl = target_ctrl[6:]
++    R_right = gripper_rotation(*right_ctrl[3:])
++    pos0 = history[0]["pos"]
++
++    fig_w, fig_h = 13.2, 6.9
++    fig = plt.figure(figsize=(fig_w, fig_h), facecolor="white")
++    gs_outer = GridSpec(2, 2, width_ratios=[1.38, 1.0], height_ratios=[2.35, 1.0],
++                        wspace=0.14, hspace=0.18,
++                        left=0.01, right=0.985, top=0.915, bottom=0.075)
++
++    # Bottom-left residual plot (higher zorder so transparent 3D padding never occludes it)
++    ax_res = fig.add_subplot(gs_outer[1, 0], zorder=5)
++    pr = ax_res.get_position()
++    ax_res.set_position([0.068, pr.y0, pr.width - 0.058, pr.height])
++
++    # Top-left 3D overview: centered square canvas sized to fill the full left-column width
++    p3 = gs_outer[0, 0].get_position(fig)
++    xc = 0.5 * (p3.x0 + p3.x1)
++    yc = 0.5 * (p3.y0 + p3.y1) + 0.01
++    box_in = 6.6
++    w_fig = box_in / fig_w
++    h_fig = box_in / fig_h
++    ax3d = fig.add_axes([xc - 0.5 * w_fig, yc - 0.5 * h_fig, w_fig, h_fig],
++                        projection="3d", zorder=1)
++    ax3d.set_anchor("C")
++
++    gs_right_top = gs_outer[0, 1].subgridspec(2, 1, hspace=0.26)
++    ax_xz = fig.add_subplot(gs_right_top[0, 0], zorder=5)
++    ax_xy = fig.add_subplot(gs_right_top[1, 0], zorder=5)
++
++    gs_right_bot = gs_outer[1, 1].subgridspec(1, 2, width_ratios=[1.12, 1.0], wspace=0.20)
++    ax_yz = fig.add_subplot(gs_right_bot[0, 0], zorder=5)
++    ax_tel = fig.add_subplot(gs_right_bot[0, 1], zorder=5)
++
++    writer = PillowWriter(fps=10)
++    with writer.saving(fig, str(path), dpi=dpi):
++        total_stages = len(history) + (1 if (converged and stable) else 0)
++        for stage in range(total_stages):
++            is_commit = (stage == len(history))
++            idx = len(history) - 1 if is_commit else stage
++            h = history[idx]
++            pos = h["pos"]
++
++            # --- Global Banner ---
++            if is_commit:
++                banner = "Quasi-Static Equilibrium Accepted   →   Commit Frame State (a₁, τ_ref, φ̃)"
++                banner_color = "#15803d"
+             else:
+-                ax.set_xlabel("x [m]")
+-            if col == 0:
+-                ax.set_ylabel(f"{CASES[case]}\nz [m]")
+-            if step < len(rows):
+-                pos = rows[step]["positions"]
+-                ax.plot(pos[:, 0], pos[:, 2], lw=2.3, color=COLORS[case], zorder=3)
+-                ax.scatter(pos[[0, -1], 0], pos[[0, -1], 2], s=16, color="#232935", zorder=4)
++                tag = "  ·  Contact Engaged" if h["contact_active"] else "  ·  No Contact"
++                banner = f"Newton Iterate  m = {h['it']}   ·   ||G(y, z)|| = {h['residual']:.2e}{tag}"
++                banner_color = "#ea580c" if h["contact_active"] else "#111827"
++            fig.suptitle(banner, fontsize=13.0, fontweight="bold", color=banner_color, y=0.97)
++
++            # --- Top-Left: Centered Hero 3D Overview ---
++            ax3d.clear()
++            ax3d.set_facecolor("none")
++            ax3d.set_axis_off()
++            ax3d.set_box_aspect(hi_3d - lo_3d, zoom=zoom)
++            ax3d.view_init(elev=22, azim=-74)
++            ax3d.set_proj_type("ortho")
++            ax3d.set(xlim=(lo_3d[0], hi_3d[0]),
++                     ylim=(lo_3d[1], hi_3d[1]),
++                     zlim=(lo_3d[2], hi_3d[2]))
++
++            draw_clipped_peg_3d(ax3d, peg, peg_y3d[0], peg_y3d[1], alpha=0.46, color="#94a3b8")
++            ax3d.plot([peg.cx, peg.cx], [peg_y3d[0], peg_y3d[1]], [z_floor, z_floor],
++                      lw=5.0, color="#cbd5e1", alpha=0.35, solid_capstyle="round")
++            ax3d.plot(pos[:, 0], pos[:, 1], np.full(len(pos), z_floor),
++                      lw=2.0, color="#cbd5e1", alpha=0.40)
++
++            if idx > 0:
++                ax3d.plot(*pos0.T, lw=1.7, ls="--", color="#9ca3af", alpha=0.65)
++
++            rod_color = "#15803d" if is_commit else "#13658b"
++            ax3d.plot(*pos.T, lw=2.6, color=rod_color, alpha=0.92, zorder=4)
++            interior = np.arange(1, len(pos) - 1)
++            cmask = h["contact_mask"]
++            if cmask is not None and np.any(cmask[interior]):
++                norm_i = interior[~cmask[interior]]
++                touch_i = interior[cmask[interior]]
++                if len(norm_i):
++                    ax3d.scatter(*pos[norm_i].T, s=30, color=rod_color,
++                                 edgecolors="white", linewidths=0.45, depthshade=False, zorder=6)
++                ax3d.scatter(*pos[touch_i].T, s=42, color="#ea580c",
++                             edgecolors="white", linewidths=0.5, depthshade=False, zorder=7)
+             else:
+-                ax.text(0.5, 0.5, "Unavailable", transform=ax.transAxes, ha="center")
+-            ax.label_outer()
+-    fig.savefig(args.out / "comparison_peg_axis.png", dpi=140)
+-    plt.close(fig)
+-
+-
+-def save_energy(rollouts, args):
+-    fig, axs = plt.subplots(2, 3, figsize=(11, 5.4), sharex=True, layout="constrained")
+-    for ax, name in zip(axs.flat, ENERGY_NAMES):
+-        for case, rows in enumerate(rollouts):
+-            ax.plot([r["step"] for r in rows], [r[f"energy_{name}"] for r in rows],
+-                    color=COLORS[case], label=CASES[case], ls=("-", "--")[case])
+-            for r in rows:
+-                if r["snap"]:
+-                    ax.axvline(r["step"], color=COLORS[case], ls=":", alpha=0.8)
+-        ax.set(title=name.capitalize(), ylabel="Energy [J]")
+-        ax.grid(alpha=0.25)
+-    for ax in axs[-1]:
+-        ax.set_xlabel("Step")
+-    axs[0, 0].legend(fontsize=8)
+-    fig.savefig(args.out / "energy.png", dpi=130)
++                ax3d.scatter(*pos[interior].T, s=30, color=rod_color,
++                             edgecolors="white", linewidths=0.45, depthshade=False, zorder=6)
++
++            ax3d.scatter(*pos[[0, -1]].T, s=54, marker="s", color="#111827",
++                         edgecolors="white", linewidths=0.5, depthshade=False, zorder=8)
++
++            mids = (pos[:-1] + pos[1:]) / 2.0
++            take = slice(0, None, 2)
++            ax3d.quiver(*mids[take].T, *h["m1"][take].T, length=0.032,
++                        color="#dc2626", arrow_length_ratio=0.30, linewidth=1.55,
++                        alpha=0.92, zorder=9)
++
++            draw_gripper_triad_3d(ax3d, right_ctrl[:3], R_right, length=0.064)
++
++            if not is_commit:
++                f_vec = h["f_nodes"] * arrow_scale
++                mags = np.linalg.norm(f_vec, axis=1)
++                mask = mags > 2e-3
++                if np.any(mask):
++                    ax3d.quiver(*pos[mask].T, *f_vec[mask].T, color="#ea580c",
++                                linewidth=2.0, arrow_length_ratio=0.30, alpha=0.92, zorder=10)
++
++            # --- Right Column: Synced Tight Orthographic 3-Views ---
++            for ax_v, plane in ((ax_xz, "XZ"), (ax_xy, "XY"), (ax_yz, "YZ")):
++                draw_ortho_view(ax_v, plane, h, pos0, peg, (lo_2d, hi_2d),
++                                arrow_scale, is_commit, right_ctrl[:3], R_right)
++
++            # --- Bottom-Right: Live Telemetry & Legend ---
++            draw_telemetry_panel(ax_tel, h, is_commit, first_contact_it)
++
++            # --- Bottom-Left: Residual Convergence Curve ---
++            ax_res.clear()
++            ax_res.set_facecolor("white")
++            if first_contact_it is not None and h["it"] >= first_contact_it:
++                ax_res.axvspan(first_contact_it - 0.35, max(its) + 0.5,
++                               color="#fed7aa", alpha=0.35, zorder=1)
++                ax_res.axvline(first_contact_it, color="#ea580c", ls=":", lw=1.2, zorder=2)
++                ax_res.text(first_contact_it + 0.15, max(res) * 1.9,
++                            f"Contact (m={first_contact_it})",
++                            ha="left", va="top", fontsize=8.0, fontweight="bold", color="#c2410c")
++
++            ax_res.semilogy(its, res, color="#cbd5e1", lw=1.6, ls="--", zorder=3)
++            ax_res.semilogy(its[:idx + 1], res[:idx + 1], color="#13658b",
++                            lw=2.2, marker="o", ms=4.2, zorder=4)
++            ax_res.scatter([its[idx]], [res[idx]],
++                           color="#15803d" if is_commit else "#ea580c", s=62, zorder=6)
++            ax_res.axhline(tol, color="#15803d", ls=":", lw=1.4, zorder=2)
++            ax_res.text(max(its) + 0.3, tol * 1.45, f"tol = {tol:.0e}",
++                        ha="right", va="bottom", fontsize=8.0, color="#15803d")
++
++            ax_res.set_xlim(-0.4, max(its) + 0.5)
++            ax_res.set_ylim(min(min(res), tol) * 0.25, max(res) * 4.5)
++            ax_res.xaxis.set_major_locator(MaxNLocator(integer=True, nbins=8))
++            ax_res.set_xlabel("Newton Iteration m", fontsize=9.0, color="#374151")
++            ax_res.set_ylabel("||G(y, z)||", fontsize=9.0, color="#374151")
++            ax_res.tick_params(labelsize=8.0, colors="#4b5563")
++            ax_res.grid(True, which="major", alpha=0.22)
++            ax_res.spines["top"].set_visible(False)
++            ax_res.spines["right"].set_visible(False)
++
++            if is_commit:
++                ax_res.text(0.52, 0.25, "sym(J) ≻ 0  ·  Commit Frame State",
++                            transform=ax_res.transAxes, ha="center", va="center",
++                            fontsize=8.8, fontweight="bold", color="#15803d",
++                            bbox=dict(boxstyle="round,pad=0.35", fc="#dcfce7",
++                                      ec="#15803d", lw=1.1))
++
++            if is_commit:
++                repeats = 26
++            elif idx == 0:
++                repeats = 14
++            elif first_contact_it is not None and h["it"] == first_contact_it:
++                repeats = 12
++            else:
++                repeats = 8
++            for _ in range(repeats):
++                writer.grab_frame()
+     plt.close(fig)
+ 
+ 
+ def main():
+     args = parse_args()
+-    started = perf_counter()
+-    np.random.seed(args.seed)
+     cfg = load_config(ROOT / "configs/task_shape_pegs_3d.yaml")
+     cfg.peg.enabled = False
+     cfg.rod.material = "soft_strip"
+-    cfg.rod.total_time = args.steps * cfg.rod.dt
+     env = build_env(cfg)
+-    tilt = np.deg2rad(args.tilt_deg)
+-    span = args.span_ratio * env.rod_length
+-    left = np.array([0, 0, 0, 0, -tilt, 0])
+-    pose = rotation_path([span, 0, 0], tilt, args.direction, float(cfg.env.ph_eps))
+-    peg = make_peg(env, cfg.peg, span, args.peg_height)
+-
+-    info0, init_iterations, init_failure = initialize(env, np.r_[left, pose(0)])
+-    print(f"Initialization: {init_iterations} iterations, {perf_counter()-started:.2f} s",
+-          flush=True)
+-    checkpoint = env.get_state()
+-    rollouts = []
+-    for name, obstacle in zip(CASES, (peg, None)):
+-        out = args.out / name
+-        out.mkdir(parents=True, exist_ok=True)
+-        if init_failure is None:
+-            rows, status = rollout(env, name, checkpoint, info0, obstacle, left, pose, args)
+-        else:
+-            reason = f"initialization increment {init_failure}/20: {fail_message(info0)}"
+-            print(f"{name}: {reason}", flush=True)
+-            rows, status = [], dict(failed_step=0, failure_reason=reason,
+-                                    failed_converged=info0["converged"],
+-                                    failed_newton_iterations=info0["newton_iterations"])
+-        rollouts.append(rows)
+-        arrays = {key: np.asarray([r[key] for r in rows]) for key in rows[0]} if rows else {}
+-        np.savez_compressed(out / "traj.npz", **arrays, **status, steps_requested=args.steps,
+-                            tilt_deg=args.tilt_deg, span_ratio=args.span_ratio,
+-                            direction=args.direction, seed=args.seed,
+-                            peg_height=args.peg_height if obstacle else np.nan,
+-                            initialization_iterations=init_iterations)
+-        snaps = [r["step"] for r in rows if r["snap"]]
+-        print(f"{name}: {max(0, len(rows)-1)}/{args.steps} rotation steps, "
+-              f"snaps {snaps}, {sum(r['newton_iterations'] for r in rows[1:])} iterations",
+-              flush=True)
+-        if obstacle and rows:
+-            first_touch = next((r["step"] for r in rows
+-                                if r["min_clearance"] < 3 * peg.eps), None)
+-            gap = min(r["min_clearance"] for r in rows)
+-            print(f"  First contact: {first_touch}; minimum clearance: {1e3*gap:.3f} mm",
+-                  flush=True)
+-
+-    cone_poses = [pose(s) for s in np.linspace(0, 1, 121)]
+-    cone = np.array([p[:3] - ARROW_LENGTH * gripper_rotation(*p[3:])[:, 0]
+-                     for p in cone_poses])
+-    save_figures(rollouts, cone, peg, args)
+-    save_energy(rollouts, args)
+-    print(f"Saved to {args.out} in {perf_counter()-started:.1f} s", flush=True)
+-    return int(any(len(rows) != args.steps + 1 for rows in rollouts))
++
++    span = 0.93 * env.rod_length
++    tilt = np.deg2rad(12.0)
++    left = np.array([0.0, 0.0, 0.0, 0.0, -tilt, 0.0])
++    pose = rotation_path([span, 0.0, 0.0], tilt, +1, float(cfg.env.ph_eps))
++    peg = PegObstacle(span / 2, 0.0, -0.044, cfg.peg.radius, cfg.peg.half_length_y,
++                      env.R_outer, env.nv, env.deltaL, k_contact=cfg.peg.k_contact,
++                      smoothing=cfg.peg.smoothing, samples_per_edge=cfg.peg.samples_per_edge)
++
++    # 1. Settle initial rod without peg, then add peg
++    env.reset()
++    rest = env.u_prev.copy()
++    init_ctrl = np.r_[left, pose(0.0)]
++    for s in np.linspace(0, 1, 21):
++        env.settle(rest + s * (init_ctrl - rest))
++    env.add_obstacle(peg)
++
++    # 2. Smoothly rotate up to s_start while strictly keeping a visible pre-contact gap
++    actual_s_start = 0.0
++    for s in np.linspace(0.0, args.s_start, 25)[1:]:
++        prev_state = env.get_state()
++        env.step(np.r_[left, pose(s)])
++        clr = peg.report(env.q, dense_samples=64)["min_clearance"]
++        if clr < args.min_init_gap:
++            env.set_state(prev_state)
++            break
++        actual_s_start = float(s)
++
++    clr0 = peg.report(env.q, dense_samples=64)["min_clearance"]
++    print(f"Pre-jump state: s={actual_s_start:.2f}, min_clearance={clr0 * 1e3:.2f} mm (no contact)")
++
++    # 3. Single large perturbation jump into peg contact
++    right_target = pose(args.s_target).copy()
++    right_target[2] += args.dz
++    target_ctrl = np.r_[left, right_target]
++
++    history, converged, stable, tol = trace_newton_solve(
++        env, target_ctrl, peg, max_iter=args.max_iter
++    )
++    contact_its = [h["it"] for h in history if h["contact_active"]]
++    print(
++        f"Newton trace: {len(history) - 1} iters, converged={converged}, stable={stable}, "
++        f"m0_clr={history[0]['min_clearance'] * 1e3:.2f} mm, "
++        f"first_contact={contact_its[0] if contact_its else None}, "
++        f"final_Fc={history[-1]['contact_force']:.3f} N"
++    )
++
++    args.out.parent.mkdir(parents=True, exist_ok=True)
++    save_newton_gif(args.out, history, peg, target_ctrl, converged, stable, tol,
++                    dpi=args.dpi, zoom=args.zoom)
++    print(f"Saved to {args.out}")
+ 
+ 
+ if __name__ == "__main__":
+-    sys.exit(main())
++    sys.exit(main())
+\ No newline at end of file

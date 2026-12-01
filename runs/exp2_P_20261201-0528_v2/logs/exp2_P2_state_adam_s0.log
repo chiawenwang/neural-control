@@ -1,0 +1,35 @@
+Task: 3D path tracking, target P2 -- P2: thread between both pegs from below; clamped cubic B-spline gripper path (parent 3, lam=0.3 via removed), yaw bump +1.05 sin(pi lam), 55 steps before the first contact (w 0.9) and 145 after (w 0.5)
+Trajectory: net (P = 4678), init designed (fit rms 2.88e-03)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: state   Optimizer: adam {'lr': 3e-05}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 7.10 mm, max 14.47 mm, contact 72 % of the steps, snaps 0
+[P2_net_state_adam_s0 it 010] rms=   2.571 mm  rollouts=11  snaps=0  pen=0.073 mm  t=   26.0s  L_bnd=0 keepout=+33.16 mm (edge +33.16 mm)  
+[P2_net_state_adam_s0 it 020] rms=   1.553 mm  rollouts=21  snaps=0  pen=0.083 mm  t=   49.2s  L_bnd=0 keepout=+34.38 mm (edge +34.38 mm)  
+[P2_net_state_adam_s0 it 030] rms=   1.176 mm  rollouts=31  snaps=0  pen=0.088 mm  t=   71.4s  L_bnd=0 keepout=+33.10 mm (edge +33.10 mm)  
+[P2_net_state_adam_s0 it 040] rms=   0.827 mm  rollouts=41  snaps=0  pen=0.074 mm  t=   93.5s  L_bnd=0 keepout=+35.64 mm (edge +35.64 mm)  
+[P2_net_state_adam_s0 it 050] rms=   0.633 mm  rollouts=51  snaps=0  pen=0.079 mm  t=  115.7s  L_bnd=0 keepout=+34.93 mm (edge +34.93 mm)  
+[P2_net_state_adam_s0 it 060] rms=   0.574 mm  rollouts=61  snaps=0  pen=0.079 mm  t=  137.8s  L_bnd=0 keepout=+35.19 mm (edge +35.19 mm)  
+[P2_net_state_adam_s0 it 070] rms=   0.530 mm  rollouts=71  snaps=0  pen=0.080 mm  t=  160.1s  L_bnd=0 keepout=+35.33 mm (edge +35.33 mm)  
+[P2_net_state_adam_s0 it 080] rms=   0.507 mm  rollouts=81  snaps=0  pen=0.078 mm  t=  182.3s  L_bnd=0 keepout=+35.58 mm (edge +35.58 mm)  
+[P2_net_state_adam_s0 it 090] rms=   0.495 mm  rollouts=91  snaps=0  pen=0.078 mm  t=  205.1s  L_bnd=0 keepout=+35.69 mm (edge +35.69 mm)  
+[P2_net_state_adam_s0 it 100] rms=   0.486 mm  rollouts=101  snaps=0  pen=0.079 mm  t=  228.2s  L_bnd=0 keepout=+35.69 mm (edge +35.69 mm)  
+[P2_net_state_adam_s0 it 110] rms=   0.482 mm  rollouts=111  snaps=0  pen=0.079 mm  t=  251.1s  L_bnd=0 keepout=+35.76 mm (edge +35.76 mm)  
+[P2_net_state_adam_s0 it 120] rms=   0.478 mm  rollouts=121  snaps=0  pen=0.079 mm  t=  274.2s  L_bnd=0 keepout=+35.78 mm (edge +35.78 mm)  
+[P2_net_state_adam_s0 it 130] rms=   0.475 mm  rollouts=131  snaps=0  pen=0.079 mm  t=  297.1s  L_bnd=0 keepout=+35.84 mm (edge +35.84 mm)  
+[P2_net_state_adam_s0 it 140] rms=   0.472 mm  rollouts=141  snaps=0  pen=0.079 mm  t=  320.2s  L_bnd=0 keepout=+35.86 mm (edge +35.86 mm)  
+[P2_net_state_adam_s0 it 150] rms=   0.469 mm  rollouts=151  snaps=0  pen=0.079 mm  t=  342.9s  L_bnd=0 keepout=+35.88 mm (edge +35.88 mm)  
+[P2_net_state_adam_s0 it 160] rms=   0.467 mm  rollouts=161  snaps=0  pen=0.078 mm  t=  365.8s  L_bnd=0 keepout=+35.90 mm (edge +35.90 mm)  
+[P2_net_state_adam_s0 it 170] rms=   0.465 mm  rollouts=171  snaps=0  pen=0.078 mm  t=  388.8s  L_bnd=0 keepout=+35.92 mm (edge +35.92 mm)  
+[P2_net_state_adam_s0 it 180] rms=   0.462 mm  rollouts=181  snaps=0  pen=0.078 mm  t=  411.5s  L_bnd=0 keepout=+35.94 mm (edge +35.94 mm)  
+[P2_net_state_adam_s0 it 190] rms=   0.460 mm  rollouts=191  snaps=0  pen=0.078 mm  t=  433.6s  L_bnd=0 keepout=+35.96 mm (edge +35.96 mm)  
+[P2_net_state_adam_s0 it 200] rms=   0.458 mm  rollouts=201  snaps=0  pen=0.078 mm  t=  455.7s  L_bnd=0 keepout=+35.98 mm (edge +35.98 mm)  
+[P2_net_state_adam_s0 it 210] rms=   0.456 mm  rollouts=211  snaps=0  pen=0.078 mm  t=  477.9s  L_bnd=0 keepout=+36.00 mm (edge +36.00 mm)  
+[P2_net_state_adam_s0 it 220] rms=   0.454 mm  rollouts=221  snaps=0  pen=0.078 mm  t=  499.9s  L_bnd=0 keepout=+36.02 mm (edge +36.02 mm)  
+[P2_net_state_adam_s0 it 230] rms=   0.452 mm  rollouts=231  snaps=0  pen=0.078 mm  t=  522.2s  L_bnd=0 keepout=+36.04 mm (edge +36.04 mm)  
+[P2_net_state_adam_s0 it 240] rms=   0.450 mm  rollouts=241  snaps=0  pen=0.078 mm  t=  545.1s  L_bnd=0 keepout=+36.07 mm (edge +36.07 mm)  
+[P2_net_state_adam_s0] stopped: rollout budget (250) used
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2/P2_net_state_adam_s0_path.{pdf,svg}  3.50 x 2.80 in (88.9 x 71.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2/P2_net_state_adam_s0_error.{pdf,svg}  3.50 x 1.51 in (88.9 x 38.3 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2/P2_net_state_adam_s0_rms.{pdf,svg}  3.50 x 1.84 in (88.9 x 46.7 mm), font: Times New Roman
+[P2_net_state_adam_s0] final rms 0.448 mm (best 0.448 mm), solved True, 249 updates, 250 rollouts, 0 failed (0 by the snap rule), 565s -> /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2

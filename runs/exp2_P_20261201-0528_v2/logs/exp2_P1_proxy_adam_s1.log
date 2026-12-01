@@ -1,0 +1,35 @@
+Task: 3D path tracking, target P1 -- P1: both pegs touched throughout (left peg below, right peg above the rod); straight end-pose move with a +8 mm z waypoint (smooth candidate 13)
+Trajectory: net (P = 4678), init designed (fit rms 1.59e-16)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: proxy   Optimizer: adam {'lr': 3e-05}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 8.61 mm, max 12.31 mm, contact 100 % of the steps, snaps 0
+[P1_net_proxy_adam_s1 it 010] rms=   4.947 mm  rollouts=11  snaps=0  pen=0.077 mm  t=   17.3s  L_bnd=0 keepout=+71.92 mm (edge +71.92 mm)  
+[P1_net_proxy_adam_s1 it 020] rms=   3.097 mm  rollouts=21  snaps=0  pen=0.089 mm  t=   32.9s  L_bnd=0 keepout=+68.01 mm (edge +68.01 mm)  
+[P1_net_proxy_adam_s1 it 030] rms=   1.461 mm  rollouts=31  snaps=0  pen=0.090 mm  t=   48.4s  L_bnd=0 keepout=+67.84 mm (edge +67.84 mm)  
+[P1_net_proxy_adam_s1 it 040] rms=   0.683 mm  rollouts=41  snaps=0  pen=0.089 mm  t=   64.2s  L_bnd=0 keepout=+66.13 mm (edge +66.13 mm)  
+[P1_net_proxy_adam_s1 it 050] rms=   0.454 mm  rollouts=51  snaps=0  pen=0.089 mm  t=   79.7s  L_bnd=0 keepout=+66.20 mm (edge +66.20 mm)  
+[P1_net_proxy_adam_s1 it 060] rms=   0.413 mm  rollouts=61  snaps=0  pen=0.089 mm  t=   95.2s  L_bnd=0 keepout=+65.88 mm (edge +65.88 mm)  
+[P1_net_proxy_adam_s1 it 070] rms=   0.339 mm  rollouts=71  snaps=0  pen=0.089 mm  t=  110.7s  L_bnd=0 keepout=+66.13 mm (edge +66.13 mm)  
+[P1_net_proxy_adam_s1 it 080] rms=   0.244 mm  rollouts=81  snaps=0  pen=0.089 mm  t=  126.3s  L_bnd=0 keepout=+66.21 mm (edge +66.21 mm)  
+[P1_net_proxy_adam_s1 it 090] rms=   0.214 mm  rollouts=91  snaps=0  pen=0.089 mm  t=  141.9s  L_bnd=0 keepout=+66.26 mm (edge +66.26 mm)  
+[P1_net_proxy_adam_s1 it 100] rms=   0.205 mm  rollouts=101  snaps=0  pen=0.089 mm  t=  157.5s  L_bnd=0 keepout=+66.29 mm (edge +66.29 mm)  
+[P1_net_proxy_adam_s1 it 110] rms=   0.196 mm  rollouts=111  snaps=0  pen=0.089 mm  t=  173.1s  L_bnd=0 keepout=+66.24 mm (edge +66.24 mm)  
+[P1_net_proxy_adam_s1 it 120] rms=   0.188 mm  rollouts=121  snaps=0  pen=0.089 mm  t=  188.7s  L_bnd=0 keepout=+66.21 mm (edge +66.21 mm)  
+[P1_net_proxy_adam_s1 it 130] rms=   0.181 mm  rollouts=131  snaps=0  pen=0.089 mm  t=  204.2s  L_bnd=0 keepout=+66.20 mm (edge +66.20 mm)  
+[P1_net_proxy_adam_s1 it 140] rms=   0.173 mm  rollouts=141  snaps=0  pen=0.089 mm  t=  219.8s  L_bnd=0 keepout=+66.19 mm (edge +66.19 mm)  
+[P1_net_proxy_adam_s1 it 150] rms=   0.165 mm  rollouts=151  snaps=0  pen=0.089 mm  t=  235.3s  L_bnd=0 keepout=+66.18 mm (edge +66.18 mm)  
+[P1_net_proxy_adam_s1 it 160] rms=   0.158 mm  rollouts=161  snaps=0  pen=0.089 mm  t=  250.9s  L_bnd=0 keepout=+66.17 mm (edge +66.17 mm)  
+[P1_net_proxy_adam_s1 it 170] rms=   0.151 mm  rollouts=171  snaps=0  pen=0.089 mm  t=  266.4s  L_bnd=0 keepout=+66.16 mm (edge +66.16 mm)  
+[P1_net_proxy_adam_s1 it 180] rms=   0.144 mm  rollouts=181  snaps=0  pen=0.089 mm  t=  281.9s  L_bnd=0 keepout=+66.15 mm (edge +66.15 mm)  
+[P1_net_proxy_adam_s1 it 190] rms=   0.138 mm  rollouts=191  snaps=0  pen=0.089 mm  t=  297.4s  L_bnd=0 keepout=+66.14 mm (edge +66.14 mm)  
+[P1_net_proxy_adam_s1 it 200] rms=   0.132 mm  rollouts=201  snaps=0  pen=0.089 mm  t=  312.9s  L_bnd=0 keepout=+66.14 mm (edge +66.14 mm)  
+[P1_net_proxy_adam_s1 it 210] rms=   0.126 mm  rollouts=211  snaps=0  pen=0.089 mm  t=  328.4s  L_bnd=0 keepout=+66.13 mm (edge +66.13 mm)  
+[P1_net_proxy_adam_s1 it 220] rms=   0.121 mm  rollouts=221  snaps=0  pen=0.089 mm  t=  343.8s  L_bnd=0 keepout=+66.12 mm (edge +66.12 mm)  
+[P1_net_proxy_adam_s1 it 230] rms=   0.115 mm  rollouts=231  snaps=0  pen=0.089 mm  t=  359.4s  L_bnd=0 keepout=+66.11 mm (edge +66.11 mm)  
+[P1_net_proxy_adam_s1 it 240] rms=   0.111 mm  rollouts=241  snaps=0  pen=0.089 mm  t=  374.9s  L_bnd=0 keepout=+66.11 mm (edge +66.11 mm)  
+[P1_net_proxy_adam_s1] stopped: rollout budget (250) used
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1/P1_net_proxy_adam_s1_path.{pdf,svg}  3.50 x 2.41 in (88.9 x 61.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1/P1_net_proxy_adam_s1_error.{pdf,svg}  3.50 x 1.46 in (89.0 x 37.1 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1/P1_net_proxy_adam_s1_rms.{pdf,svg}  3.50 x 1.78 in (88.9 x 45.3 mm), font: Times New Roman
+[P1_net_proxy_adam_s1] final rms 0.107 mm (best 0.107 mm), solved True, 249 updates, 250 rollouts, 0 failed (0 by the snap rule), 389s -> /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1

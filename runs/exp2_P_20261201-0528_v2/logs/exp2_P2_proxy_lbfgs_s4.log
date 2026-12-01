@@ -1,0 +1,15 @@
+Task: 3D path tracking, target P2 -- P2: thread between both pegs from below; clamped cubic B-spline gripper path (parent 3, lam=0.3 via removed), yaw bump +1.05 sin(pi lam), 55 steps before the first contact (w 0.9) and 145 after (w 0.5)
+Trajectory: net (P = 4678), init designed (fit rms 2.54e-03)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 7.52 mm, max 14.97 mm, contact 71 % of the steps, snaps 0
+[P2_net_proxy_lbfgs_s4 it 001] rms=   3.155 mm  rollouts=5  snaps=0  pen=0.073 mm  t=   13.1s  L_bnd=4.12e-31 keepout=+29.15 mm (edge +29.15 mm)  alpha=0.0396 ls=4
+[P2_net_proxy_lbfgs_s4 it 002] rms=   2.985 mm  rollouts=7  snaps=0  pen=0.073 mm  t=   17.3s  L_bnd=5.57e-32 keepout=+29.85 mm (edge +29.85 mm)  alpha=2 ls=2
+[P2_net_proxy_lbfgs_s4 it 003] rms=   1.750 mm  rollouts=8  snaps=0  pen=0.080 mm  t=   19.5s  L_bnd=0 keepout=+37.47 mm (edge +37.47 mm)  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s4 it 004] rms=   1.577 mm  rollouts=9  snaps=0  pen=0.074 mm  t=   21.6s  L_bnd=0 keepout=+37.39 mm (edge +37.39 mm)  alpha=1 ls=1
+[P2_net_proxy_lbfgs_s4] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2/P2_net_proxy_lbfgs_s4_path.{pdf,svg}  3.50 x 2.81 in (88.9 x 71.4 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2/P2_net_proxy_lbfgs_s4_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2/P2_net_proxy_lbfgs_s4_rms.{pdf,svg}  3.50 x 1.81 in (88.9 x 46.0 mm), font: Times New Roman
+[P2_net_proxy_lbfgs_s4] final rms 1.577 mm (best 1.577 mm), solved True, 4 updates, 42 rollouts, 0 failed (0 by the snap rule), 90s -> /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P2

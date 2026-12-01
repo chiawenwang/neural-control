@@ -1,0 +1,103 @@
+scene,method,seed,final_sides,target_branch,first_gap_step,final_rms_mm,max_penetration_mm,solved,rollouts,stop,evaluation_reason,infeasible_by_reason
+S2,state_lbfgs,0,"[""below"", ""above""]",True,56,0.0438834044089107,0.07988936430197713,True,152,rms 0.0439 mm <= stop_rms 0.05 mm,,"{""other"": 4}"
+S2,state_lbfgs,4,"[""below"", ""above""]",True,47,1.1903621769933888,0.0899819620273426,False,82,line search found no admissible decrease,,{}
+S2,proxy_lbfgs,0,"[""below"", ""above""]",True,55,1.8181308537252414,0.14931828826761362,True,236,line search found no admissible decrease,,"{""other"": 5}"
+S2,state_adam,0,"[""below"", ""above""]",True,55,1.340234599986883,0.1472642094947768,True,250,rollout budget (250) used,,{}
+S2,proxy_adam,0,"[""below"", ""above""]",True,55,1.642826843954028,0.14030739082906626,True,250,rollout budget (250) used,,{}
+S2,rates,0,"[""below"", ""above""]",True,48,0.04813837293521587,0.07614259103379956,True,108,rms 0.0481 mm <= stop_rms 0.05 mm,,"{""other"": 4, ""penetration_over_limit"": 1}"
+S2,nopegs,0,"[""below"", ""below""]",False,,50.810138355862684,0.352790348561987,False,250,rollout budget (250) used,,{}
+S2,tuned20,0,"[""below"", ""above""]",True,52,0.033195249813852516,0.07763905956567618,True,77,rms 0.0332 mm <= stop_rms 0.05 mm,,{}
+S2,tuned60,0,"[""below"", ""above""]",True,54,0.03967395155977311,0.129822973880811,True,65,rms 0.0397 mm <= stop_rms 0.05 mm,,{}
+S2,proxy_lbfgs,4,"[""below"", ""above""]",True,49,1.7327143756730399,0.10030441037554155,True,77,line search found no admissible decrease,,"{""other"": 2}"
+S2,state_adam,4,"[""below"", ""above""]",True,47,2.071063915982059,0.08480914553876326,True,250,rollout budget (250) used,,{}
+S2,proxy_adam,4,"[""below"", ""above""]",True,54,3.230176714291052,0.16305473444519838,False,250,rollout budget (250) used,,{}
+S2,rates,4,"[""below"", ""above""]",True,48,0.9036378333219126,0.08795674760685157,False,250,rollout budget (250) used,,{}
+S2,nopegs,4,[],,,,0.0,False,250,rollout budget (250) used,gripper_collision,{}
+S2,tuned20,4,"[""below"", ""above""]",True,47,0.045649089426967535,0.07966867931387053,True,66,rms 0.0456 mm <= stop_rms 0.05 mm,,{}
+S2,tuned60,4,"[""below"", ""above""]",True,47,0.675076677567703,0.08684405322171435,False,229,line search found no admissible decrease,,{}
+S2,state_lbfgs,1,"[""below"", ""above""]",True,55,0.04981940241282981,0.08024445363784619,False,97,rms 0.0498 mm <= stop_rms 0.05 mm,,"{""other"": 1}"
+S2,state_lbfgs,2,"[""below"", ""above""]",True,38,0.03657239532031016,0.08782477561703958,True,162,rms 0.0366 mm <= stop_rms 0.05 mm,,"{""other"": 7}"
+S2,state_lbfgs,3,"[""below"", ""above""]",True,51,0.04979034925625829,0.07548070109403282,True,32,rms 0.0498 mm <= stop_rms 0.05 mm,,"{""other"": 3, ""penetration_over_limit"": 2}"
+S2,proxy_lbfgs,1,"[""below"", ""above""]",True,54,1.3040531747411952,0.08362897756631835,False,246,line search found no admissible decrease,,{}
+S2,state_adam,1,"[""below"", ""above""]",True,55,0.9402922058288911,0.0809446098580073,False,250,rollout budget (250) used,,{}
+S2,proxy_adam,1,"[""below"", ""above""]",True,55,1.236904241506484,0.08341166325027613,False,250,rollout budget (250) used,,{}
+S2,rates,1,"[""below"", ""above""]",True,55,0.4168855263168275,0.0782873446955358,False,250,rollout budget (250) used,,{}
+S2,nopegs,1,"[""below"", ""above""]",True,55,4.279659292125083,0.06090305172657892,False,183,line search found no admissible decrease,,{}
+S2,tuned20,1,"[""below"", ""above""]",True,53,0.04828096481658287,0.08022691721173286,True,44,rms 0.0483 mm <= stop_rms 0.05 mm,,{}
+S2,tuned60,1,"[""below"", ""above""]",True,54,0.048287066302975794,0.07966474343359259,True,44,rms 0.0483 mm <= stop_rms 0.05 mm,,{}
+S2,proxy_lbfgs,2,"[""below"", ""above""]",True,55,3.898701060206668,0.08110875215128904,False,250,rollout budget (250) used,,"{""other"": 3, ""penetration_over_limit"": 1}"
+S2,state_adam,2,"[""below"", ""above""]",True,55,2.172455351617074,0.08439007633496975,True,250,rollout budget (250) used,,{}
+S2,proxy_adam,2,"[""below"", ""above""]",True,53,2.1871411640325316,0.08463641854286261,True,250,rollout budget (250) used,,{}
+S2,rates,2,"[""below"", ""above""]",True,58,0.1781311108046059,0.07849248872214207,False,250,rollout budget (250) used,,"{""other"": 9}"
+S2,nopegs,2,[],,,,0.0,False,250,rollout budget (250) used,gripper_collision,{}
+S2,tuned20,2,"[""below"", ""above""]",True,58,0.045455429500348594,0.08095847661473976,True,75,rms 0.0455 mm <= stop_rms 0.05 mm,,{}
+S2,tuned60,2,"[""below"", ""above""]",True,58,7.984819193326786,0.14872953672392594,False,186,line search found no admissible decrease,,"{""other"": 1}"
+S2,proxy_lbfgs,3,"[""below"", ""above""]",True,51,0.8120298326716184,0.08021772547176995,True,250,rollout budget (250) used,,"{""other"": 2, ""penetration_over_limit"": 1}"
+S2,state_adam,3,"[""below"", ""above""]",True,49,0.5698291904365345,0.08011400370363381,True,250,rollout budget (250) used,,{}
+S2,proxy_adam,3,"[""below"", ""above""]",True,54,2.318395970730555,0.11355777108636514,True,250,rollout budget (250) used,,{}
+S2,rates,3,"[""below"", ""above""]",True,65,0.04666355634614709,0.07790014658639113,True,29,rms 0.0467 mm <= stop_rms 0.05 mm,,{}
+S2,nopegs,3,[],,,,0.0,False,250,rollout budget (250) used,gripper_collision,{}
+S2,tuned20,3,"[""below"", ""above""]",True,49,0.048508194168090664,0.07951484376892554,True,39,rms 0.0485 mm <= stop_rms 0.05 mm,,{}
+S2,tuned60,3,"[""below"", ""above""]",True,49,0.04846663052429946,0.07910248846749318,True,40,rms 0.0485 mm <= stop_rms 0.05 mm,,{}
+S1,state_lbfgs,0,"[""below"", ""above""]",,,0.04384200602591586,0.09628630331245946,True,42,rms 0.0438 mm <= stop_rms 0.05 mm,,"{""penetration_over_limit"": 1}"
+S1,state_lbfgs,1,"[""below"", ""above""]",,,0.04042822248632141,0.08927939718849157,True,50,rms 0.0404 mm <= stop_rms 0.05 mm,,{}
+S1,state_lbfgs,2,"[""below"", ""above""]",,,0.04323253690119576,0.08943599204610381,True,58,rms 0.0432 mm <= stop_rms 0.05 mm,,{}
+S1,state_lbfgs,3,"[""below"", ""above""]",,,0.047242437700795656,0.08970682595427909,True,61,rms 0.0472 mm <= stop_rms 0.05 mm,,{}
+S1,state_lbfgs,4,"[""below"", ""above""]",,,0.035919865957848976,0.08999493598780758,True,63,rms 0.0359 mm <= stop_rms 0.05 mm,,"{""other"": 2}"
+S1,proxy_lbfgs,0,"[""below"", ""above""]",,,1.3123697262662715,0.09345127508214937,True,250,rollout budget (250) used,,"{""other"": 2}"
+S1,state_adam,0,"[""below"", ""above""]",,,0.7079362572810124,0.09835618533710067,True,250,rollout budget (250) used,,{}
+S1,proxy_adam,0,"[""below"", ""above""]",,,1.3133523847869928,0.09625284806837053,True,250,rollout budget (250) used,,{}
+S1,rates,0,"[""below"", ""above""]",,,0.03081889794491445,0.09502086146730496,True,62,rms 0.0308 mm <= stop_rms 0.05 mm,,{}
+S1,nopegs,0,"[""below"", ""above""]",,,4.279657023931543,0.174913932550598,False,250,rollout budget (250) used,,{}
+S1,tuned20,0,"[""below"", ""above""]",,,0.03715393608340557,0.08791080103932869,True,62,rms 0.0372 mm <= stop_rms 0.05 mm,,{}
+S1,tuned60,0,"[""below"", ""above""]",,,0.036570188023366666,0.0902151949415779,True,60,rms 0.0366 mm <= stop_rms 0.05 mm,,{}
+S1,proxy_lbfgs,1,"[""below"", ""above""]",,,0.5313063780422685,0.08850742720506108,True,250,rollout budget (250) used,,{}
+S1,state_adam,1,"[""below"", ""above""]",,,0.41975594179018383,0.08891073130873339,True,250,rollout budget (250) used,,{}
+S1,proxy_adam,1,"[""below"", ""above""]",,,0.41869976676702714,0.08893349963998848,True,250,rollout budget (250) used,,{}
+S1,rates,1,"[""below"", ""above""]",,,0.027627197460106487,0.08937821179658828,True,46,rms 0.0276 mm <= stop_rms 0.05 mm,,{}
+S1,nopegs,1,"[""below"", ""above""]",,,4.279659384025308,0.05022842617082024,False,149,line search found no admissible decrease,,{}
+S1,tuned20,1,"[""below"", ""above""]",,,0.04518553373964902,0.08993272685825157,True,43,rms 0.0452 mm <= stop_rms 0.05 mm,,{}
+S1,tuned60,1,"[""below"", ""above""]",,,0.03469905648501715,0.08957099684252928,True,44,rms 0.0347 mm <= stop_rms 0.05 mm,,{}
+S1,proxy_lbfgs,2,"[""below"", ""above""]",,,0.46634227816525065,0.08884436741042959,True,78,line search found no admissible decrease,,"{""penetration_over_limit"": 1}"
+S1,state_adam,2,"[""below"", ""above""]",,,0.25366247778170925,0.0892036682106287,True,250,rollout budget (250) used,,{}
+S1,proxy_adam,2,"[""below"", ""above""]",,,0.7716497124310797,0.08843723339510556,True,250,rollout budget (250) used,,{}
+S1,rates,2,"[""below"", ""above""]",,,0.04894014164986614,0.08923130844477531,True,67,rms 0.0489 mm <= stop_rms 0.05 mm,,{}
+S1,nopegs,2,"[""below"", ""above""]",,,4.279645589399593,0.0347307297787966,False,233,line search found no admissible decrease,,{}
+S1,tuned20,2,"[""below"", ""above""]",,,0.03521252220405188,0.08735018615404697,True,74,rms 0.0352 mm <= stop_rms 0.05 mm,,{}
+S1,tuned60,2,"[""below"", ""above""]",,,0.03698208590416036,0.08891892010014918,True,72,rms 0.0370 mm <= stop_rms 0.05 mm,,{}
+S1,proxy_lbfgs,3,"[""below"", ""above""]",,,0.252978310753324,0.09018862039860201,True,50,line search found no admissible decrease,,{}
+S1,state_adam,3,"[""below"", ""above""]",,,0.09009872443922022,0.08950350789316622,True,250,rollout budget (250) used,,{}
+S1,proxy_adam,3,"[""below"", ""above""]",,,0.2645855658197622,0.09007307565307016,True,250,rollout budget (250) used,,{}
+S1,rates,3,"[""below"", ""above""]",,,0.04670821819144012,0.08958172718671886,True,69,rms 0.0467 mm <= stop_rms 0.05 mm,,{}
+S1,nopegs,3,"[""below"", ""above""]",,,4.279655444826046,0.03473132031908341,False,250,rollout budget (250) used,,{}
+S1,tuned20,3,"[""below"", ""above""]",,,0.04990136055151143,0.09299923497995896,True,74,rms 0.0499 mm <= stop_rms 0.05 mm,,{}
+S1,tuned60,3,"[""below"", ""above""]",,,0.04796962230208679,0.08981910394945808,True,71,rms 0.0480 mm <= stop_rms 0.05 mm,,{}
+S1,proxy_lbfgs,4,"[""below"", ""above""]",,,0.49118295858098365,0.08949176377788873,True,80,line search found no admissible decrease,,{}
+S1,state_adam,4,"[""below"", ""above""]",,,0.3579241410187754,0.08925782964414389,True,250,rollout budget (250) used,,{}
+S1,proxy_adam,4,"[""below"", ""above""]",,,1.5427754288489017,0.0880885762204707,True,250,rollout budget (250) used,,{}
+S1,rates,4,"[""below"", ""above""]",,,0.0482047151771994,0.0899767699896227,True,59,rms 0.0482 mm <= stop_rms 0.05 mm,,{}
+S1,nopegs,4,"[""below"", ""above""]",,,4.279658209881758,0.034731456688325696,False,203,line search found no admissible decrease,,{}
+S1,tuned20,4,"[""below"", ""above""]",,,0.04347891536628359,0.08991163490099444,True,64,rms 0.0435 mm <= stop_rms 0.05 mm,,{}
+S1,tuned60,4,"[""below"", ""above""]",,,0.04084252181479561,0.08980158998787152,True,64,rms 0.0408 mm <= stop_rms 0.05 mm,,{}
+S1,aimed20,0,"[""below"", ""above""]",,,6.242065721991821e-06,0.08782220365874394,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed60,0,"[""below"", ""above""]",,,6.25687666081166e-06,0.08978213260132234,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed20,1,"[""below"", ""above""]",,,6.545105929980487e-06,0.08996220364217503,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed60,1,"[""below"", ""above""]",,,6.244662037691026e-06,0.08959512828578264,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed20,2,"[""below"", ""above""]",,,6.243911515371336e-06,0.08744648643507422,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed60,2,"[""below"", ""above""]",,,6.405819511322917e-06,0.08903876104785283,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed20,3,"[""below"", ""above""]",,,6.244248868300719e-06,0.09299923497995896,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed60,3,"[""below"", ""above""]",,,8.202443123587676e-06,0.08986720699272546,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed20,4,"[""below"", ""above""]",,,6.172377828082915e-06,0.0898660088475417,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,aimed60,4,"[""below"", ""above""]",,,6.2414386040913406e-06,0.08980312028309886,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S1,greedy,0,"[""below"", ""above""]",,,2.131094464278841,0.08314706118153076,True,2.31,trust radius below step_min,,"{""newton"": 0, ""no_decrease"": 5, ""other"": 0}"
+S2,aimed20,0,"[""below"", ""above""]",True,52,6.396342794360772e-06,0.07767918786838468,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed60,0,"[""below"", ""above""]",True,54,6.9908986302764815e-06,0.12998746399462205,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed20,1,"[""below"", ""above""]",True,53,6.28904003571586e-06,0.08042375089232362,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed60,1,"[""below"", ""above""]",True,54,6.0792609821491325e-06,0.07999598154722135,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed20,2,"[""below"", ""above""]",True,58,6.940396721636043e-06,0.08095252589566948,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed60,2,[],,,,0.0,False,0,failed: gripper_collision,gripper_collision,"{""other"": 1}"
+S2,aimed20,3,"[""below"", ""above""]",True,49,6.774593148498454e-06,0.0795591183495939,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed60,3,"[""below"", ""above""]",True,49,6.305348444987863e-06,0.07936360427578809,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed20,4,"[""below"", ""above""]",True,47,6.556344871151824e-06,0.07974201503214637,True,1,rms 0.0000 mm <= stop_rms 0.05 mm,,{}
+S2,aimed60,4,"[""below"", ""above""]",True,47,67.55227843056127,0.10730002548488618,False,1,no optimization (evaluation only),,{}
+S2,greedy,0,"[""below"", ""below""]",False,,30.98849498872029,0.03741728431427144,False,10.02,objective dropped < 0.001 (relative) over 50 steps,,"{""newton"": 0, ""no_decrease"": 180, ""other"": 0}"

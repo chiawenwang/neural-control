@@ -1,0 +1,25 @@
+Task: 3D path tracking, target P1 -- P1: both pegs touched throughout (left peg below, right peg above the rod); straight end-pose move with a +8 mm z waypoint (smooth candidate 13)
+Trajectory: rates (P = 1200), init designed (fit rms 0.00e+00)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: record
+Initial trajectory: rms 7.30 mm, max 9.99 mm, contact 100 % of the steps, snaps 0
+[P1_rates_state_lbfgs_s0 it 001] rms=   6.452 mm  rollouts=4  snaps=0  pen=0.090 mm  t=    6.8s  L_bnd=0 keepout=+66.09 mm (edge +66.09 mm)  alpha=4 ls=3
+[P1_rates_state_lbfgs_s0 it 002] rms=   1.406 mm  rollouts=5  snaps=0  pen=0.089 mm  t=    8.4s  L_bnd=0 keepout=+63.64 mm (edge +63.64 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 003] rms=   0.978 mm  rollouts=6  snaps=0  pen=0.089 mm  t=   10.1s  L_bnd=0 keepout=+63.36 mm (edge +63.36 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 004] rms=   0.835 mm  rollouts=7  snaps=0  pen=0.089 mm  t=   11.8s  L_bnd=0 keepout=+63.37 mm (edge +63.37 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 005] rms=   0.562 mm  rollouts=8  snaps=0  pen=0.089 mm  t=   13.5s  L_bnd=0 keepout=+63.60 mm (edge +63.60 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 006] rms=   0.331 mm  rollouts=9  snaps=0  pen=0.089 mm  t=   15.5s  L_bnd=0 keepout=+63.97 mm (edge +63.97 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 007] rms=   0.280 mm  rollouts=10  snaps=0  pen=0.089 mm  t=   17.2s  L_bnd=0 keepout=+64.11 mm (edge +64.11 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 008] rms=   0.235 mm  rollouts=11  snaps=0  pen=0.089 mm  t=   18.9s  L_bnd=0 keepout=+64.23 mm (edge +64.23 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 009] rms=   0.179 mm  rollouts=12  snaps=0  pen=0.089 mm  t=   20.7s  L_bnd=0 keepout=+64.34 mm (edge +64.34 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 010] rms=   0.105 mm  rollouts=13  snaps=0  pen=0.089 mm  t=   22.4s  L_bnd=0 keepout=+64.42 mm (edge +64.42 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 011] rms=   0.089 mm  rollouts=14  snaps=0  pen=0.089 mm  t=   24.2s  L_bnd=0 keepout=+64.43 mm (edge +64.43 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 012] rms=   0.083 mm  rollouts=15  snaps=0  pen=0.089 mm  t=   26.0s  L_bnd=0 keepout=+64.43 mm (edge +64.43 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 013] rms=   0.071 mm  rollouts=16  snaps=0  pen=0.089 mm  t=   27.6s  L_bnd=0 keepout=+64.44 mm (edge +64.44 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0 it 014] rms=   0.054 mm  rollouts=17  snaps=0  pen=0.089 mm  t=   29.3s  L_bnd=0 keepout=+64.48 mm (edge +64.48 mm)  alpha=1 ls=1
+[P1_rates_state_lbfgs_s0] stopped: rms 0.0468 mm <= stop_rms 0.05 mm
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1/P1_rates_state_lbfgs_s0_path.{pdf,svg}  3.50 x 2.41 in (88.9 x 61.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1/P1_rates_state_lbfgs_s0_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1/P1_rates_state_lbfgs_s0_rms.{pdf,svg}  3.50 x 1.76 in (88.9 x 44.8 mm), font: Times New Roman
+[P1_rates_state_lbfgs_s0] final rms 0.047 mm (best 0.047 mm), solved True, 14 updates, 18 rollouts, 0 failed (0 by the snap rule), 31s -> /home/sciarm20/neural-control/runs/exp2_P_20261201-0528_v2/P1

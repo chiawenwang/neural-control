@@ -1,0 +1,185 @@
+diff --git a/outputs/neural_control_animation.gif b/outputs/neural_control_animation.gif
+deleted file mode 100644
+index 0c6376c..0000000
+Binary files a/outputs/neural_control_animation.gif and /dev/null differ
+diff --git a/outputs/pipe_task_animation.gif b/outputs/pipe_task_animation.gif
+deleted file mode 100644
+index 4705f6d..0000000
+Binary files a/outputs/pipe_task_animation.gif and /dev/null differ
+diff --git a/scripts/demo_der_rotation.py b/scripts/demo_der_rotation.py
+index 56e7e1d..eb68697 100644
+--- a/scripts/demo_der_rotation.py
++++ b/scripts/demo_der_rotation.py
+@@ -16,6 +16,7 @@ import matplotlib
+ matplotlib.use("Agg")
+ 
+ import matplotlib.pyplot as plt
++from matplotlib.gridspec import GridSpec
+ from matplotlib.animation import PillowWriter
+ from matplotlib.patches import Circle
+ import numpy as np
+@@ -224,6 +225,154 @@ def save_gif(path, panels, draw, indices, fps):
+             writer.grab_frame()
+     plt.close(fig)
+ 
++def _style_3d_axes(ax, limits):
++    """Remove default Matplotlib gray 3D panes for a clean slide look."""
++    lo, hi = limits
++    ax.set_facecolor("white")
++    for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
++        axis.pane.fill = False
++        axis.pane.set_edgecolor("#e5e7eb")
++        axis._axinfo["grid"]["color"] = "#eef0f2"
++        axis._axinfo["grid"]["linewidth"] = 0.6
++    ax.set_box_aspect(hi - lo, zoom=1.02)
++    ax.view_init(elev=22, azim=-76)
++    ax.set_proj_type("ortho")
++    ax.set_xticks([0, 0.25, 0.5])
++    ax.set_yticks([-0.1, 0.1])
++    ax.set_zticks([z for z in (-0.05, 0, 0.05) if lo[2] <= z <= hi[2]])
++    ax.set(xlim=(lo[0], hi[0]), ylim=(lo[1], hi[1]), zlim=(lo[2], hi[2]))
++    ax.set_xlabel("x [m]", fontsize=8, labelpad=2, color="#4b5563")
++    ax.set_ylabel("y", fontsize=8, labelpad=-4, color="#4b5563")
++    ax.set_zlabel("z [m]", fontsize=8, labelpad=-2, color="#4b5563")
++    ax.tick_params(labelsize=7, pad=0, colors="#6b7280")
++
++
++def draw_frame_slide(ax, row, title, color, cone, peg, limits):
++    ax.clear()
++    _style_3d_axes(ax, limits)
++    lo, hi = limits
++    z_floor = lo[2]
++
++    # Gripper rotation cone trajectory
++    ax.plot(*cone.T, ls="--", lw=1.2, color="#b45309", alpha=0.65)
++
++    # Peg surface + subtle floor projection
++    if peg:
++        peg.draw_surface(ax, alpha=0.42, color="#94a3b8")
++        ax.plot([peg.cx, peg.cx], [lo[1] + 0.01, hi[1] - 0.01], [z_floor, z_floor],
++                lw=4.5, color="#cbd5e1", alpha=0.45, solid_capstyle="round")
++
++    if row is None:
++        ax.set_title(f"{title} (unavailable)", fontsize=10.5, fontweight="bold", pad=4)
++        return
++
++    pos = row["positions"]
++
++    # Ground shadow for strong 3D depth perception
++    ax.plot(pos[:, 0], pos[:, 1], np.full(len(pos), z_floor),
++            lw=2.2, color="#9ca3af", alpha=0.35)
++
++    # Main rod centerline
++    ax.plot(*pos.T, lw=3.2, color=color, solid_capstyle="round", zorder=5)
++
++    # Highlight contact nodes when touching the peg
++    contact_active = False
++    if peg and np.isfinite(row["min_clearance"]) and row["min_clearance"] < 3 * peg.eps:
++        contact_active = True
++        dist_to_axis = np.hypot(pos[:, 0] - peg.cx, pos[:, 2] - peg.cz) - (peg.radius + peg.r_rod)
++        near = dist_to_axis < 4 * peg.eps
++        if np.any(near):
++            ax.scatter(*pos[near].T, s=26, color="#ea580c", depthshade=False, zorder=7)
++
++    # Clamps (dark blocks) + inward tangent arrows
++    ax.scatter(*pos[[0, -1]].T, s=36, marker="s", color="#1f2937", depthshade=False, zorder=8)
++    for sign, end in zip((1, -1), row["control"].reshape(2, 6)):
++        tangent = sign * gripper_rotation(*end[3:])[:, 0]
++        ax.quiver(*end[:3], *tangent, length=ARROW_LENGTH * 0.9, color="#1f2937",
++                  linewidth=1.5, arrow_length_ratio=0.25)
++
++    # Material directors m1 in PPT red (#c0392b)
++    midpoints = (pos[:-1] + pos[1:]) / 2
++    directors = row["material_director"]
++    take = slice(1, None, 3)
++    ax.quiver(*midpoints[take].T, *directors[take].T, length=0.025,
++              color="#c0392b", arrow_length_ratio=0.28, linewidth=1.15, alpha=0.9)
++
++    # Status subtitle (Contact force / Snap indicator)
++    status = ""
++    if contact_active and np.isfinite(row["contact_force"]):
++        status = f"  |  Contact: {row['contact_force']:.2f} N"
++    if row["snap"]:
++        status += "  |  SNAP!"
++    ax.set_title(f"{title}{status}", fontsize=10.5, fontweight="bold",
++                 color="#ea580c" if contact_active else "#111827", pad=2)
++
++
++def save_slide_gif(path, rollouts, cone, peg, limits, args, dpi=150):
++    """Generate a widescreen slide-ready GIF with synced 3D views and energy plot."""
++    longest = max(map(len, rollouts))
++    if not longest:
++        return
++    n_frames = min(91, longest)
++    indices = np.linspace(0, longest - 1, n_frames, dtype=int)
++
++    fig = plt.figure(figsize=(10.6, 5.2), facecolor="white")
++    gs = GridSpec(2, 2, height_ratios=[3.3, 1.15], hspace=0.14, wspace=0.03,
++                  left=0.04, right=0.97, top=0.90, bottom=0.10)
++    ax_peg = fig.add_subplot(gs[0, 0], projection="3d")
++    ax_free = fig.add_subplot(gs[0, 1], projection="3d")
++    ax_eng = fig.add_subplot(gs[1, :])
++
++    # Pre-compute energy curves for the bottom panel
++    angles_all = [args.direction * 180 * np.arange(len(r)) / args.steps for r in rollouts]
++    e_total = [[row["energy_total"] for row in r] for r in rollouts]
++    labels = ("With Peg (Smooth Contact)", "Without Peg (Free Rotation)")
++    styles = ("-", "--")
++
++    # Shade contact interval on the energy plot
++    peg_rows = rollouts[0]
++    touch_angles = [args.direction * 180 * r["step"] / args.steps for r in peg_rows
++                    if np.isfinite(r["min_clearance"]) and r["min_clearance"] < 3 * peg.eps]
++
++    writer = PillowWriter(fps=max(args.fps, 20))
++    with writer.saving(fig, str(path), dpi=dpi):
++        for i in indices:
++            row_peg = rollouts[0][i] if i < len(rollouts[0]) else None
++            row_free = rollouts[1][i] if i < len(rollouts[1]) else None
++            cur_angle = args.direction * 180 * i / args.steps
++
++            fig.suptitle(f"3D Discrete Elastic Rod: Half-Turn Rotation  (φ = {cur_angle:5.1f}°)",
++                         fontsize=12.5, fontweight="bold", color="#111827", y=0.97)
++
++            draw_frame_slide(ax_peg, row_peg, labels[0], COLORS[0], cone, peg, limits)
++            draw_frame_slide(ax_free, row_free, labels[1], COLORS[1], cone, None, limits)
++
++            # Bottom synchronized energy plot
++            ax_eng.clear()
++            ax_eng.set_facecolor("white")
++            if touch_angles:
++                ax_eng.axvspan(min(touch_angles), max(touch_angles),
++                               color="#fed7aa", alpha=0.35, label="Contact active")
++            for c in range(2):
++                if len(angles_all[c]):
++                    ax_eng.plot(angles_all[c], e_total[c], color=COLORS[c],
++                                ls=styles[c], lw=1.8, label=labels[c])
++                    if i < len(e_total[c]):
++                        ax_eng.scatter([cur_angle], [e_total[c][i]], color=COLORS[c],
++                                       s=32, zorder=6)
++            ax_eng.axvline(cur_angle, color="#374151", ls=":", lw=1.1)
++            ax_eng.set_xlim(0, args.direction * 180)
++            ax_eng.set_xlabel("Gripper Rotation φ [deg]", fontsize=8.5, color="#374151")
++            ax_eng.set_ylabel("Total Energy [J]", fontsize=8.5, color="#374151")
++            ax_eng.tick_params(labelsize=7.5, colors="#4b5563")
++            ax_eng.grid(alpha=0.25)
++            ax_eng.spines["top"].set_visible(False)
++            ax_eng.spines["right"].set_visible(False)
++            ax_eng.legend(loc="upper left", fontsize=7.5, frameon=False, ncol=3)
++
++            writer.grab_frame()
++    plt.close(fig)
++
+ 
+ def save_figures(rollouts, cone, peg, args):
+     limits = scene_limits(rollouts, cone, peg)
+@@ -258,7 +407,8 @@ def save_figures(rollouts, cone, peg, args):
+     if longest and not args.no_gif:
+         indices = np.linspace(0, longest - 1, min(61, longest), dtype=int)
+         save_gif(args.out / "comparison.gif", [0, 1], draw, indices, args.fps)
+-
++    if longest and not args.no_gif:
++        save_slide_gif(args.out / "slide_comparison.gif", rollouts, cone, peg, limits, args)
+     save_peg_axis_view(rollouts, peg, limits, args)
+ 
+ 
