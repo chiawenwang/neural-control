@@ -111,6 +111,8 @@ N_DIRS = 4
 TOL_FACTOR = 1e-3
 REPRO_H = 1e-6
 REPRO_TOL = 1e-6
+#: summary.md flags a run whose online and reverse state gradients differ by more than this
+ONLINE_VS_REVERSE_FLAG = 1e-10
 #: implementation -> (grad_method, grad_impl) of traj_opt.Evaluator
 IMPLS = {"online": ("state", "online"), "reverse_state": ("state", "reverse"),
          "reverse_frozen": ("proxy", "reverse")}
@@ -917,8 +919,9 @@ def summary_md(out, C, sum_rows, D_rows, E_rows):
         vs = sorted({k for r in ok for k in r if k.startswith("vs_M") and k.endswith("_bias_rel")})
         L += ["| scene | M | seeds | rms [mm] | snaps | ‖∇̂L−∇L‖/‖∇L‖ | angle [deg] | e_rate median | "
               "bound/actual | max ‖D_j−D_k‖ | state rel err (best h) | frozen rel err (1e-6) | "
-              "bias vs finest M | final max node diff vs finest [mm] | off-branch |",
-              "|" + "---|" * 15]
+              "bias vs finest M | final max node diff vs finest [mm] | off-branch | "
+              "max ‖g_online−g_reverse‖/‖g_reverse‖ |",
+              "|" + "---|" * 16]
         for scene in sorted({r["scene"] for r in ok}):
             for M in sorted({r["M"] for r in ok if r["scene"] == scene}):
                 g = [r for r in ok if r["scene"] == scene and r["M"] == M]
@@ -933,9 +936,14 @@ def summary_md(out, C, sum_rows, D_rows, E_rows):
                          f"{_median_range([r.get('frozen_relerr_med_h1e-06') for r in g])} | "
                          f"{_median_range([r.get(vk) for r in g]) if vk else ''} | "
                          f"{_median_range([1e3 * r[nk] for r in g if r.get(nk) is not None]) if nk else ''} | "
-                         f"{sum(r['n_off_branch'] for r in g)} |")
+                         f"{sum(r['n_off_branch'] for r in g)} | "
+                         f"{max(r['online_vs_reverse_rel'] for r in g):.1e} |")
         L += ["", "Bound holds in every run: " + str(all(r["bound_holds"] for r in ok))
               + "; same inputs across M (fingerprints): " + str(all(r["same_inputs_all_M"] for r in ok)), ""]
+        big = [r for r in ok if r["online_vs_reverse_rel"] > ONLINE_VS_REVERSE_FLAG]
+        L += [f"Online vs reverse state gradient, ‖g_online−g_reverse‖/‖g_reverse‖ > {ONLINE_VS_REVERSE_FLAG:g}: "
+              + ("; ".join(f"**{r['scene']} s{r['seed']} M{r['M']}: {r['online_vs_reverse_rel']:.2e}**" for r in big)
+                 if big else "none"), ""]
         L += ["State-gradient relative error vs central differences, median over directions and seeds, per h:", "",
               "| scene | M | " + " | ".join(f"h={h:.0e}" for h in hs) + " |", "|---|---|" + "---|" * len(hs)]
         for scene in sorted({r["scene"] for r in ok}):
@@ -950,15 +958,16 @@ def summary_md(out, C, sum_rows, D_rows, E_rows):
               f"{o['reason_p'] or ''} {o['reason_m'] or ''}".rstrip() for s, sd, M, o in off]
     else:
         L.append("none")
-    L += ["", "## D -- peak memory (seed 0, MiB; tracemalloc after setup, ru_maxrss growth)", ""]
+    L += ["", "## D -- peak memory (seed 0, MiB; tracemalloc, started after the setup)", "",
+          "ru_maxrss is kept only as raw values in D_memory.csv and is not used for conclusions "
+          "(a process high-water mark, usually already set by the setup's initial approach).", ""]
     if D_rows:
         L += ["| scene | M | impl | peak (rollout+grad) | above mech | retained after rollout | grad pass above retained | "
-              "maxrss growth | theory |", "|" + "---|" * 9]
+              "theory |", "|" + "---|" * 8]
         mib = lambda b: _fmt(None if b is None else b / 2 ** 20, "{:.2f}")
         for r in D_rows:
             L.append(f"| {r['scene']} | {r['M']} | {r['impl']} | {mib(r['tm_peak_total'])} | {mib(r['tm_peak_above_mech'])} | "
                      f"{mib(r['tm_retained_after_rollout'])} | {mib(r['tm_peak_gradient_pass_above_retained'])} | "
-                     f"{mib(None if r['maxrss_kb_delta'] is None else r['maxrss_kb_delta'] * 1024)} | "
                      f"{mib(r['theory_total'])} |")
     else:
         L.append("(not run yet)")
@@ -983,7 +992,21 @@ def cmd_report(args):
 
 # ---------------------------------------------------------------- main
 
+def check_versions():
+    """Exit unless Python and NumPy are those the v2 batches recorded (the checks C reproduces bit
+    for bit; e.g. the base conda env is not)."""
+    now = {"python": sys.version.split()[0], "numpy": np.__version__}
+    for name, spec in SCENES.items():
+        f = spec["batch"] / "checks" / name / f"check_{name}_net_s0.json"
+        v2 = json.load(open(f))["repro"]["versions"]
+        if any(v2[k] != now[k] for k in now):
+            raise SystemExit(f"Python {now['python']} / NumPy {now['numpy']}, but the v2 batch "
+                             f"{spec['batch'].name} ran Python {v2['python']} / NumPy {v2['numpy']} ({f}); "
+                             f"use the neural-control env (or PYTHON=...)")
+
+
 def main():
+    check_versions()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("C", "D", "E", "report"):
