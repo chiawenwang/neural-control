@@ -23,24 +23,13 @@ env/
 # Experiment outputs (large files, regenerated)
 experiments/
 
-# # Run outputs (npz, json, jsonl, diff, figures, gifs, logs): not tracked. Only
-# # the targets and common initializations of the n31 scenes may be committed
-# # (runs/n31/<scene>/targets/, runs/n31/<scene>/inits/).
-# runs/*
-# !runs/n31/
-# runs/n31/*/*
-# !runs/n31/*/targets/
-# !runs/n31/*/inits/
+# Run data under runs/ is tracked (index: runs/README.md). The global-planner
+# baseline's supervisor lock is not.
+runs/exp1_S/global_planner_baseline_20261129-1321/logs/*.lock
 
-# Global-planner baseline run (tracked on the global-planner branch)
-!runs/exp1_S_20261129-1321_global_planner_baseline/
-runs/exp1_S_20261129-1321_global_planner_baseline/logs/*.lock
-outputs/*.png
-outputs/*.pdf
-outputs/demo_der/
-
-# Keep outputs directory tracked
-!outputs/.gitkeep
+# Default output of the DER demos (media/scripts/make_demo_*.py); the README
+# images are copies in img/demo_der/
+media/demo_der/
 
 # IDE
 .vscode/

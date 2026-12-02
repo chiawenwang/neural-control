@@ -54,7 +54,7 @@ import numpy as np                                              # noqa: E402
 import yaml                                                     # noqa: E402
 from matplotlib.patches import Rectangle                        # noqa: E402
 
-from paper_figures import style                                 # noqa: E402
+from paper_figures.common import style                                # noqa: E402
 from paper_figures.common import draw                           # noqa: E402
 from paper_figures.common.export import Exporter, data_to_inches  # noqa: E402
 from paper_figures.common.paths import CACHE_DIR, rel           # noqa: E402

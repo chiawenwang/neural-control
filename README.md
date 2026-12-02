@@ -37,9 +37,9 @@ tip, and the short purple arrows show the rod's material directors.
 ```bash
 conda env create -f requirement.yml
 conda activate neural-control
-python scripts/demo_der_rotation.py
-python scripts/demo_der_rotation.py --direction -1 --steps 90 --span-ratio 0.95 \
-    --no-gif --out outputs/demo_der/reverse
+python media/scripts/make_demo_der_rotation.py
+python media/scripts/make_demo_der_rotation.py --direction -1 --steps 90 --span-ratio 0.95 \
+    --no-gif --out media/demo_der/reverse
 ```
 
 The default run takes 180 steps and about 35 seconds on a CPU. Use
@@ -48,7 +48,7 @@ as a fraction of rod length and `--peg-height` to set the peg axis height in
 metres relative to the clamp plane. `--frames` selects the exported progress
 fractions and `--fps` sets GIF playback speed.
 
-- `outputs/demo_der/{with_peg,no_peg}/` contains each case's `rollout.gif`,
+- `media/demo_der/{with_peg,no_peg}/` (not tracked by git) contains each case's `rollout.gif`,
   `frame_*.png`, and `traj.npz`. The archive stores equilibrated node
   positions, edge angles, material directors, energy terms, signed surface
   clearance, contact force, and solver diagnostics. If a step fails, the
@@ -86,17 +86,26 @@ implementation reuses the solver's Cholesky factors.
 
 ```bash
 # correctness checks (run after any change)
-python scripts/check_twist.py
-python scripts/check_continuation.py
-python scripts/check_adjoint.py
+python scripts/checks/check_twist.py
+python scripts/checks/check_continuation.py
+python scripts/checks/check_adjoint.py
 
 # one training run (proposed method)
 python scripts/train_shape.py train --config configs/task_shape_pegs_3d.yaml \
-    --out runs/n31/S1 --target S1 --seed 0 \
+    --out runs/archive/n31/S1 --target S1 --seed 0 \
     --param net --grad-method state --optimizer lbfgs
 ```
 
 Use `--grad-method proxy --grad-impl reverse` for the frozen-tangent baseline.
+
+The paper experiments run as batches with one launcher each (see
+`runs/README.md` for the batches the paper uses):
+
+```bash
+bash scripts/exp1_S/run_exp1_v2.sh --plan    # experiment 1, task S (S1, S2): list the jobs
+bash scripts/exp2_P/run_exp2_v2.sh --plan    # experiment 2, task P (P1, P2): list the jobs
+bash scripts/exp3_M/run_exp3_v1.sh all       # experiment 3, homotopy step count M: starts the batch in tmux
+```
 
 ## Repository layout
 
@@ -123,17 +132,23 @@ src/
   env_factory.py, config.py  config loading, env and peg construction
   utils.py, runlog.py        plotting, run logging
 scripts/
-  demo_der_rotation.py       standalone DER rotation and peg comparison
   train_shape.py             S tasks: targets, train, greedy, jobs, verify, report
   train_path.py              P tasks: targets, inits, train, greedy, jobs, verify, report
-  load_run.py                load a saved run, diagnostic figure
-  run_shape_batch.sh, run_path_batch.sh   batch runs (6 in parallel)
-  check_twist.py             rod model and boundary map vs MAE 263F and finite differences
-  check_continuation.py      stepping, stability, snap-through
-  check_adjoint.py           gradients vs finite differences; online vs reverse
-  fixtures/                  frozen scene configs the checks use
-paper_figures/               figure scripts for the paper
-runs/                        run outputs (only runs/n31/*/targets and inits are tracked)
+  plot_shape_initialization.py, load_run.py   modules the other scripts import
+  exp1_S/                    experiment 1 (S1, S2): launchers, batch supervisor, report, inputs
+  exp2_P/                    experiment 2 (P1, P2): launchers, batch supervisor, report, inputs
+  exp3_M/                    experiment 3: homotopy step count M (refinement, memory, timing)
+  checks/
+    check_twist.py           rod model and boundary map vs MAE 263F and finite differences
+    check_continuation.py    stepping, stability, snap-through
+    check_adjoint.py         gradients vs finite differences; online vs reverse
+    check_peg_contact.py, check_targets.py   contact derivatives; target reachability
+    fixtures/                frozen scene configs the checks use
+paper_figures/               paper figures: one folder per figure (script + exports), common/
+media/                       slide animations: scripts/ and one folder per topic
+img/                         README images
+runs/                        experiment data by experiment and version (index: runs/README.md)
+docs/                        reorganization plan and report, the 2026-11-30 cleanup inventory
 ```
 
 ## References

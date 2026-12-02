@@ -1,0 +1,41 @@
+# runs/ — experiment data
+
+One folder per experiment, one subfolder per input set or batch:
+`runs/<experiment>/<version>_<YYYYMMDD-HHMM>/` (the stamp is the batch start, as
+in the logs and the paper notes). Paths inside configs, frozen targets, targets
+JSON and `scenes.json` are relative to the repository root; logs, run records
+(`*.json`, `*.jsonl`, `*.diff`), checks and `raw/` keep the absolute paths of
+the time they were written (old → new names: `docs/reorg_path_map.csv`).
+
+The paper (TRO, Sec. VII) uses the **v2** batches of experiments 1 and 2, the
+two **v1** batches (keepout-rule ablation: v1 rejects keepout violations, v2
+adds a boundary loss) and experiment 3 **v1**.
+
+| Directory | Experiment | Content | Paper | Code commit of the runs | Data committed |
+|---|---|---|---|---|---|
+| `exp1_S/prepared/` | 1, task S (S1, S2) | frozen inputs: configs, frozen target, S1/S2 targets and 5 shared initializations | input of v1, v2 | — | 1fe054d |
+| `exp1_S/v1_20261130-1119/` | 1 | batch v1: gripper keepout as a rejection rule (`train.keepout: reject`) | keepout ablation | 3196e1f (dirty; per-run diff saved) | 563de5b |
+| `exp1_S/v2_20261201-0434/` | 1 | batch v2: keepout as a boundary loss (`train.keepout: penalty`), robust evaluation | **main results** (Fig. 8, 9) | df2f40f (dirty; per-run diff saved) | 4218be2, fe1c22d |
+| `exp1_S/global_planner_baseline_20261129-1321/` | 1 | S1/S2 from a 70 % straight-line approach (wrong-side initialization); data of the RSS global-planner draft | no (RSS draft) | 3cfb0cf | 3196e1f, 69f2d6e |
+| `exp2_P/design/` | 2, task P (P1, P2) | scene design history (B-spline and smooth candidates, yaw follow-up) | source of `prepared` | — | 213b45c |
+| `exp2_P/prepared/` | 2 | frozen inputs: configs, `P?_frozen.json`, P1/P2 reference paths and 5 shared initializations | input of v1, v2 | — | 213b45c, 563de5b |
+| `exp2_P/v1_20261130-1744/` | 2 | batch v1, keepout as a rejection rule | keepout ablation | 1fe054d (dirty) | 563de5b |
+| `exp2_P/v2_20261201-0528/` | 2 | batch v2, keepout as a boundary loss | **main results** (Fig. 8, 9) | df2f40f (dirty) | 4218be2, fe1c22d |
+| `exp3_M/v1_20261202-0124/` | 3, homotopy step count M on S1, P1 | C refinement, D peak memory, E timing; reads the v2 configs/inits of exp1/exp2 | Fig. 10 | df2f40f (dirty; `config/git.diff`) | ce05a8b |
+| `archive/n31/` | early n31 S1/S2/P1/P2 | targets and initializations of the first nv = 31 scenes | no | — | 57a4811 |
+
+Each batch has `summary.md` (or `README.md` + `summary.md` for exp3), `config/`
+(the configs the runs read), `logs/` and one folder per scene.
+
+New batches (launchers print the directory):
+
+| Launcher | New batch |
+|---|---|
+| `bash scripts/exp1_S/run_exp1.sh` / `run_exp1_v2.sh` | `runs/exp1_S/v1_<stamp>` / `runs/exp1_S/v2_<stamp>` |
+| `bash scripts/exp2_P/run_exp2.sh` / `run_exp2_v2.sh` | `runs/exp2_P/v1_<stamp>` / `runs/exp2_P/v2_<stamp>` |
+| `bash scripts/exp3_M/run_exp3_v1.sh all` | `runs/exp3_M/v1_<stamp>` |
+
+Removed on 2026-12-02 (still in the git history, tag `pre-reorg-2026-12`):
+`exp0_original_2008` (2008 reduced model, 1 m rod), `exp2_P_smoke`,
+`pilot_keepout_S2`, `pilot_reject_S2`. The 2026-11-30 cleanup is recorded in
+`docs/runs_inventory_20261130/` (`ARCHIVE_INDEX.md`).

@@ -40,8 +40,7 @@ No "no obstacles" or "aimed" baseline for P.
 
 Usage
 -----
-    CONFIG=configs/task_path_peg_3d.yaml   bash scripts/run_path_batch.sh P1 runs/n31/P1 6   # the whole batch
-    CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/n31/P2 6
+    bash scripts/exp2_P/run_exp2_v2.sh [--plan]                       # the paper batch of P1 and P2
 
     C=configs/task_path_peg_3d.yaml
     python scripts/train_path.py targets --config $C --out DIR [--targets P1]

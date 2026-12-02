@@ -23,7 +23,7 @@ Grid of 2 rows x 4 columns, columns alternating S1 (terminal) | P1 (trajectory):
   triangle 1.0 pt. On P1 the two reverse implementations coincide: the open
   circle (no fill) is drawn over the triangle, the data are not offset.
 
-Data (read only): runs/exp3_M_20261202-0124_v1/{C_summary,D_memory,E_timing}.csv.
+Data (read only): runs/exp3_M/v1_20261202-0124/{C_summary,D_memory,E_timing}.csv.
 The values quoted in README.md are checked against the CSVs at every run
 (``check_values``); the run fails if one of them is off.
 
@@ -63,7 +63,7 @@ from matplotlib.ticker import FixedFormatter, FixedLocator, NullFormatter, NullL
 import tro_style as ts                                     # noqa: E402
 
 # ------------------------------------------------------------------ inputs
-RUN = REPO / "runs" / "exp3_M_20261202-0124_v1"
+RUN = REPO / "runs" / "exp3_M" / "v1_20261202-0124"
 SCENES = ("S1", "P1")
 M_REF = 400                                   # reference of e_Delta
 

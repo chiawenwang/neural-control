@@ -150,7 +150,7 @@ rod:
   # The rod always carries torsion: one material angle per edge, DOFs
   # 3*nv + (nv-1); each gripper has 6 control DOFs (x, y, z, theta, phi, yaw).
   # GJ comes from the material preset's poisson; see src/energy.py
-  # (der3d_twist) and scripts/check_twist.py.
+  # (der3d_twist) and scripts/checks/check_twist.py.
 
 # Elastic energy model of the rod.
 #
@@ -194,16 +194,15 @@ start:
 # Both run on the trajectory optimizer (src/traj_opt.py):
 #   scripts/train_shape.py   shape formation, terminal objective (task S)
 #   scripts/train_path.py    path tracking, trajectory objective (task P)
-# (scripts/train_point_to_point.py waits to be ported to traj_opt.)
 # Keys that only one task reads are nested under it, so it is clear at a
 # glance what applies.
 task:
-  target_xyz: [0.35, 0.1, 0.1]   # point target for the mid node (scripts/check_targets.py --mode p2p)
+  target_xyz: [0.35, 0.1, 0.1]   # point target for the mid node (scripts/checks/check_targets.py --mode p2p)
   # Read only by scripts/train_shape.py: the shape targets of this scene, each
   # the end shape of the straight gripper move u0 -> u0 + du (right end only,
   # (x, y, z, theta, phi[, yaw]) increments), rolled out with the full physics:
   #   P1: {du: [-0.1, 0.05, 0.0, 0.2, -0.1, 0.0], description: "..."}
-  # Empty -> the script's built-in S1-S3. scripts/check_targets.py --mode shape
+  # Empty -> the script's built-in S1-S3. scripts/checks/check_targets.py --mode shape
   # finds them (see configs/task_shape_pegs_3d.yaml).
   shape_targets: {}
   # Read only by scripts/train_shape.py (train.init: designed): the common

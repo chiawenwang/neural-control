@@ -22,7 +22,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.text import Text
 
-from paper_figures import style
+from paper_figures.common import style
 from paper_figures.common import checks
 from paper_figures.common.paths import REPO_ROOT, fig_dirs, rel
 

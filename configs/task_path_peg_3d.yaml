@@ -6,7 +6,7 @@
 # reachable step by step, and the one-step tracker (greedy) is expected to
 # be the most accurate method.
 #
-#   CONFIG=configs/task_path_peg_3d.yaml bash scripts/run_path_batch.sh P1 runs/n31/P1 6
+#   python scripts/train_path.py targets --config configs/task_path_peg_3d.yaml --out DIR   (then train, report)
 #
 # Rod (since 2026-11-28): L = 0.5 m TPU cord, 8 mm, nv = 31; the earlier 1 m
 # scene scaled by 0.5. Designed motion: the reference tracker follows the

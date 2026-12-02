@@ -35,7 +35,7 @@ import yaml                                                      # noqa: E402
 from matplotlib.collections import LineCollection               # noqa: E402
 from mpl_toolkits.mplot3d.art3d import Line3DCollection          # noqa: E402
 
-from paper_figures import style                                  # noqa: E402
+from paper_figures.common import style                                 # noqa: E402
 from paper_figures.common import draw, rollout_io                # noqa: E402
 from paper_figures.common.export import Exporter, data_to_inches  # noqa: E402
 from paper_figures.common.paths import ROLLOUTS_DIR, rel         # noqa: E402

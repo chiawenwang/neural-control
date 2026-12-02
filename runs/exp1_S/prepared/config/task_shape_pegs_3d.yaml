@@ -41,7 +41,7 @@ task:
     S1:
       description: Straight compression on the target side; exempt from first 30 contact-free
         steps
-      frozen_target: /home/sciarm20/neural-control/runs/exp1_S_exact_prepared/config/task_shape_pegs_3d_frozen.json
+      frozen_target: runs/exp1_S/prepared/config/task_shape_pegs_3d_frozen.json
       allow_snap: false
       contact_fraction: 0.5
       touch:
@@ -55,7 +55,7 @@ task:
       - -0.2963119520021101
       - 0.24202362500168262
       - 0.27841367896138647
-      initial_approach: /home/sciarm20/neural-control/runs/exp1_S_exact_prepared/config/S1_initial_approach.npz
+      initial_approach: runs/exp1_S/prepared/config/S1_initial_approach.npz
       early_contact_exempt: true
       gripper_keepout: 0.01
   target_criteria:

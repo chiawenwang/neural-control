@@ -6,7 +6,7 @@
 # up and back) and keeps the rod clear of peg B, which the one-step tracker
 # (greedy, all six components, minimum norm) sweeps into.
 #
-#   CONFIG=configs/task_path_pegs2_3d.yaml bash scripts/run_path_batch.sh P2 runs/n31/P2 6
+#   python scripts/train_path.py targets --config configs/task_path_pegs2_3d.yaml --out DIR   (then train, report)
 #
 # Rod (since 2026-11-28): L = 0.5 m TPU cord, 8 mm, nv = 31; the earlier 1 m
 # scene scaled by 0.5. Designed motion: the tracker follows the nominal arc

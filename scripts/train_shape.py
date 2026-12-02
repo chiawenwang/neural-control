@@ -27,11 +27,9 @@ fitted; every method starts from the same one per (target, seed).
 
 Usage
 -----
-The whole batch of one target, in order (targets, gradient check, Adam-rate
-sweep, main runs and baselines in parallel, greedy, figures, verify, report):
+The paper batch of S1 and S2 (prepared inputs, all methods and seeds, summary):
 
-    CONFIG=configs/task_shape_pegs_3d.yaml  bash scripts/run_shape_batch.sh S1 runs/n31/S1 <nproc>
-    CONFIG=configs/task_shape_weave_3d.yaml bash scripts/run_shape_batch.sh S2 runs/n31/S2 <nproc>
+    bash scripts/exp1_S/run_exp1_v2.sh [--plan]
 
 Baselines (paper Sec. VII-A, Table methods): ``--param rates`` (direct
 rates), ``--train-without-pegs`` (no obstacles), ``--param endpose --window W``

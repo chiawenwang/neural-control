@@ -11,7 +11,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.patches import Circle, FancyArrowPatch, PathPatch, Polygon
 from matplotlib.path import Path as MPath
 
-from paper_figures import style
+from paper_figures.common import style
 
 
 # ------------------------------------------------------------------- lines

@@ -23,7 +23,7 @@ The figure is built from these files alone: the scene (pegs) from the resolved
 config in ``repro``, the rod from ``q``, the gripper axes from ``u`` and the
 material frames from ``a1_ref`` and the edge angles in ``q``.
 
-    python scripts/load_run.py --out runs/n31_smoke/S1 --name P1_net_state_lbfgs_s0 --plot
+    python scripts/load_run.py --out runs/exp1_S/v2_20261201-0434/S1 --name S1_net_state_lbfgs_s0 --plot
 """
 import sys
 from pathlib import Path

@@ -22,7 +22,7 @@ from matplotlib.lines import Line2D
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # this figure's own tro_style.py (it has the palette dict C), ahead of
-# paper_figures/tro_style.py and src/tro_style.py, however the script is run
+# src/tro_style.py, however the script is run
 sys.path.insert(0, HERE)
 sys.modules.pop("tro_style", None)
 import tro_style as ts  # noqa: E402

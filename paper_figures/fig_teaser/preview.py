@@ -30,7 +30,7 @@ import numpy as np                                    # noqa: E402
 import yaml                                           # noqa: E402
 from PIL import Image                                 # noqa: E402
 
-from paper_figures import style                       # noqa: E402
+from paper_figures.common import style                      # noqa: E402
 from paper_figures.common.export import Exporter      # noqa: E402
 from paper_figures.common.paths import REPO_ROOT      # noqa: E402
 

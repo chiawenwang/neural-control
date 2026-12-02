@@ -20,7 +20,26 @@ computation in `cache/`, `tiles.py --provisional` renders the stand-ins already
 in `data/rollouts/*_provisional/`. The sections below that describe the
 computation and the provisional builders refer to that tag.
 
-## Commands
+## Layout
+
+One folder per figure, holding its script and its exports (`.pdf`, `.svg`,
+`.png`, `_gray.png`); `common/` holds the code the Fig. 1 package shares
+(`style.py`, export, QA, paths). The single-figure scripts use
+`src/tro_style.py` (the one style module of the repository; Fig. 7 keeps its
+own `fig_energy_curve/tro_style.py`) and write next to themselves:
+
+```bash
+python paper_figures/fig02_method_overview/fig02_method_overview.py
+python paper_figures/fig08_accuracy/fig08_accuracy.py [out_dir]       # runs/exp1_S/v2_*, runs/exp2_P/v2_* checks
+python paper_figures/fig09_sim_results/fig09_sim_results.py [out_dir] # runs/exp1_S/v2_*, runs/exp2_P/v2_* runs
+python paper_figures/fig10_refinement/fig10_refinement.py [out_dir]   # runs/exp3_M/v1_20261202-0124
+python paper_figures/fig_der_model_new/fig_rod_model.py
+python paper_figures/fig_energy_curve/fig7_contact_energy.py
+python paper_figures/fig_contact/fig_contact_energy.py
+python paper_figures/fig_credit_assignment/fig2_credit_assignment.py
+```
+
+## Commands (Fig. 1)
 
 Run from the repository root (`neural-control/`):
 
@@ -176,7 +195,7 @@ size}.
 
 ## Style
 
-`style.py` holds the shared settings: Times-like serif (Times New Roman,
+`common/style.py` holds the shared settings: Times-like serif (Times New Roman,
 Times, STIXGeneral) with STIX math, 7-8 pt text, data strokes 0.8-1.2 pt,
 auxiliary 0.5 pt, `LAMBDA_CMAP` (viridis truncated to [0.05, 0.92]) and
 `lambda_color(lam)` for homotopy progress everywhere, light gray obstacles

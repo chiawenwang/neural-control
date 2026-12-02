@@ -1,0 +1,149 @@
+# =============================================================================
+# Shape formation in 3D with gravity and two pegs: every free node of the rod
+# reaches a target shape that rests on both pegs; the start touches neither.
+#
+#   python scripts/train_shape.py targets --config configs/task_shape_pegs_3d.yaml --out DIR
+#   python scripts/train_shape.py --config configs/task_shape_pegs_3d.yaml --target P1 --out DIR
+#
+# Start pose (that of the old tracking scene, removed): the left end is clamped
+# at the origin pointing straight UP (phi = pi/2), the right gripper is
+# horizontal (tangent +x) at (0.62, 0, 0.62): a quarter arc, convex towards
+# upper-left. train_shape.py starts from the equilibrium at u0
+# (newton.initial_equilibrium), no ready motion.
+#
+# 2026-11-24: the pegs switched to the paper's smooth contact model (peg.model:
+# smooth) and the fixed clamp to an untwisted start (see start:). P1-P3 were
+# rebuilt and re-checked with both (train_shape.py targets): every design
+# criterion holds -- start rod surface >= 27 mm from both pegs (27.2 / 34.4),
+# no peg touched before 48 % of the motion, both touched at the end, max
+# penetration <= 0.14 mm, no snap. Without the pegs the designed motions end
+# 35 / 51 / 45 mm (P1 / P2 / P3) from their targets. The descriptions below
+# are those of the earlier (node, twisted) build.
+#
+# Pegs and targets were FOUND and CHECKED by
+#   python scripts/checks/check_targets.py --config configs/task_shape_pegs_3d.yaml --mode shape
+# (2026-11-20, experiments/target_check/shape_pegs_3d): 6323 sampled stable
+# shapes of the free rod; the peg pair 259 of them touch (one peg on the
+# clamp-side half, one on the gripper-side half, start rod >= 3 cm from both);
+# 12 straight moves rolled out by train_shape.build_target, free and with the
+# pegs; 5 passed, P1-P3 are the 3 farthest apart. Each target: every step
+# converged and stable, no snap, neither peg touched in the first 30 % of the
+# path, both touched at the end (contact forces 1.5-3.1 N; the free move
+# would end 5-20 mm inside each peg). Both pegs sit on the convex side of the
+# arc: moving the gripper in and down bulges the rod onto them, the lower one
+# at node 8 (s = 0.27 m), the upper one at node 18-19 (s = 0.6 m).
+#   P1  y -> -0.18 m, rms change from the start 141 mm (pegs: 9 mm of it)
+#   P2  y -> +0.13 m, tangent tilted down (phi +0.39), 122 mm (pegs: 16 mm)
+#   P3  nearly in-plane, 57 mm (pegs: 30 mm)
+# The pegs cannot sit where the build-time straight rod (x-axis) would cut
+# them: build_env checks them against it, before the start pose exists.
+# =============================================================================
+rod:
+  material: soft_strip          # EI = 0.127 N*m^2, sags visibly under gravity
+  nv: 31                        # node spacing 3.3 cm (< peg radius); a 100-step rollout ~15 s
+  dt: 0.01
+  total_time: 1.0               # -> 100 control steps, as the S1-S3 experiment
+  rod_length: 1.0
+  max_newton_iter: 200
+  gravity: [0.0, 0.0, -9.81]
+start:
+  # The fixed clamp points up. Its elevation is 1.5707, just BELOW pi/2: the
+  # yaw reference of a clamp (rodframes.gripper_director) is singular at a
+  # vertical tangent, and the earlier 1.5708 (pi/2 + 3.7e-6) lay just past it,
+  # which flipped the reference by pi and left the start rod with half a turn
+  # of twist (Phi = pi, 0.46 J against 0.17 J of bending) -- an accident of
+  # rounding. At 1.5707 (0.006 deg from vertical) the rod starts untwisted
+  # (Phi = 0) and |Psi| stays below 0.5 rad on P1-P3. Changed 2026-11-24.
+  u_left:  [0.0, 0.0, 0.0, 0.0, 1.5707, 0.0]    # (x, y, z, theta, phi, yaw)
+  u_right: [0.62, 0.0, 0.62, 0.0, 0.0, 0.0]
+task:
+  # Common initialization (train.init: designed): the designed motion of the
+  # target plus lambda * e + sin(pi lambda) * b on the gripper, e and b drawn
+  # per seed from N(0, scale^2); the trajectory is fitted to it. One per
+  # (target, seed), shared by every method. Scales: position [m], tangent
+  # angles [rad], yaw [rad] -- they set the direction's proportions; the
+  # amplitude is calibrated so that the initial RMS is in rms_band, the rod
+  # passes every peg on the target's side, and the motion is admissible
+  # without a snap (train_shape.calibrated_init, cached in OUT/inits/).
+  shape_init:
+    seed_base: 1000
+    rms_band: [0.03, 0.05]     # [m] initial shape RMS the perturbation is scaled into (RSS: 32-52 mm)
+    require_contact: true      # the initial trajectory must end touching every peg (RSS)
+    end_pos: 0.02
+    end_ang: 0.05
+    end_yaw: 0.05
+    bump_pos: 0.02
+    bump_ang: 0.05
+    bump_yaw: 0.05
+  shape_targets:                # straight moves u0 -> u0 + du of the right gripper (x, y, z, theta, phi, yaw)
+    P1:
+      du: [-0.0821, -0.1843, -0.0367, -0.0124, 0.1182, 0.0000]
+      description: "straight move du = [-0.082, -0.184, -0.037, -0.012, 0.118, 0.0] onto both pegs (smooth contact, untwisted start: touching from steps [49, 48], nodes [8-9] and [18-20], 3.4 / 2.8 N, max penetration 0.14 mm; without pegs it ends 35 mm from the target)"
+    P2:
+      du: [-0.0851, 0.1299, 0.0326, -0.0160, 0.3858, 0.0000]
+      description: "straight move du = [-0.085, 0.13, 0.033, -0.016, 0.386, 0.0] onto both pegs (touching from steps [64, 63], nodes [8, 19])"
+    P3:
+      du: [-0.0496, -0.0173, -0.0412, -0.0342, 0.0464, 0.0000]
+      description: "straight move du = [-0.05, -0.017, -0.041, -0.034, 0.046, 0.0] onto both pegs (touching from steps [80, 82], nodes [8, 18])"
+peg:
+  enabled: true
+  center_xz: [-0.030, 0.280]    # clamp side: left of the rising part, 30 mm from the start rod
+  center_y: 0.0
+  half_length_y: 0.25           # a 0.5 m bar across the x-z plane of the start
+  radius: 0.04                  # > node spacing 0.033 m
+  k_contact: 1.0e+7             # [N/m^2] per unit rod length (smooth model)
+  # Contact model (paper Sec. VI-B, since 2026-11-24): edge quadrature with
+  # samples_per_edge points, squared-softplus penalty of smoothing length
+  # `smoothing`, clearance of the rod SURFACE (rod radius included).
+  # model: node is the legacy node-based quadratic penalty (old runs only).
+  model: smooth
+  smoothing: 1.0e-4             # delta [m]
+  samples_per_edge: 4
+  extra:
+    - {center_xz: [0.160, 0.560], center_y: 0.0}   # gripper side: above the arc, 37 mm from the start rod
+workspace:
+  enabled: true                 # check_targets.py samples in it; train_shape.py reads train.workspace
+  position_min_3d: [0.20, -0.40, 0.20]   # the gripper starts at (0.62, 0, 0.62)
+  position_max_3d: [1.00, 0.40, 0.95]
+  orientation_limits_3d: [[-1.0, 1.0], [-1.0, 1.0]]   # theta, phi [rad]
+newton:
+  continuation: true
+  max_substeps: 64
+  stability_check: true
+  snap_rule: true
+  predictor: tangent            # first-order predictor of each step's Newton start
+  max_node_step: 0.02           # [m] half a peg radius: no jump of the rod across a peg
+train:
+  grad_method: state            # state (ours) | proxy (frozen tangent baseline)
+  optimizer: adam               # adam | lbfgs (RSS protocol; --optimizer overrides)
+  param: net                    # net (1-64-64-6 tanh, float64, NumPy) | rates (direct rates)
+  init: designed                # designed: perturbed designed motion, fitted (task.shape_init) | random
+  jac_reg: 0.0                  # exact adjoint (no shift of the Hessian)
+  # Stop at whichever comes first:
+  stop_rms: 1.0e-4              # [m] shape RMS of an admissible rollout (0.1 mm; keep it well below
+                                #     solve_rms, or the final errors are censored at the threshold)
+  epochs: 500                   # update cap (Adam: 1 rollout per update; L-BFGS: >= 1)
+  max_rollouts: 500             # rollout cap, every rollout counted (RSS: 500)
+  max_failures: 20              # failed rollouts (RSS: a run stops after 20)
+  # Evaluation (fixed before the runs, paper Sec. VII-A):
+  solve_rms: 5.0e-3             # [m] solved threshold
+  max_penetration: 5.0e-4       # [m] admissible penetration of the rod surface
+  workspace: reject             # reject: a command outside the box is a failed trial | record: only logged
+  adam:
+    lr: 3.0e-4                  # from `train_shape.py sweep` on P1, seed 0, frozen tangent (run
+                                # 2026-11-24 before the untwisted-start fix; kept by decision, not
+                                # re-swept): 1e-4 -> 3.91 mm, 3e-4 -> 1.20 mm (both solved), 1e-3 ->
+                                # 32.4, 3e-3 -> 56.3, 1e-2 -> 36.5 mm. `jobs` would use OUT/adam_lr.json
+                                # instead if a new sweep wrote one.
+  lbfgs:
+    history: 10
+    c1: 1.0e-4                  # Armijo
+    c2: 0.9                     # curvature (strong Wolfe)
+    max_ls: 20                  # rollouts per line search
+    first_step: 0.1             # norm of the first trial step in xi (empty memory)
+output:
+  experiment_name: shape_pegs_3d
+  save_gif: true
+output:
+  experiment_name: shape_pegs_3d
+  save_gif: true
