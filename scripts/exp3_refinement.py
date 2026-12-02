@@ -315,6 +315,14 @@ def run_jobs(commands, workers, logs):
         return dict(pool.map(one, commands))
 
 
+def crashed(returncodes):
+    """Exit non-zero when a job crashed (its log in logs/<key>.log); a failed rollout is a result, not a crash."""
+    bad = {k: rc for k, rc in returncodes.items() if rc != 0}
+    if bad:
+        raise SystemExit(f"{len(bad)} job(s) crashed: " + ", ".join(f"{k} (exit {rc}, logs/{k}.log)"
+                                                                   for k, rc in sorted(bad.items())))
+
+
 # ---------------------------------------------------------------- C: refinement
 
 def sensitivities(env, U, J_list, k_end):
@@ -562,8 +570,9 @@ def cmd_C(args):
     if bad and not args.force:
         raise SystemExit(f"v2 checks not reproduced at the native M: {bad}; C stops (see raw/C/*/M*/s*.json, "
                          f"'repro'); --force runs the other M anyway")
-    run_jobs([(f"C_{j[0]}_s{j[1]}_M{j[2]}", argv(j)) for j in todo(rest)], args.workers, out / "logs")
+    rc = run_jobs([(f"C_{j[0]}_s{j[1]}_M{j[2]}", argv(j)) for j in todo(rest)], args.workers, out / "logs")
     report(out)
+    crashed(rc)
 
 
 # ---------------------------------------------------------------- D: memory
@@ -646,9 +655,10 @@ def cmd_D(args):
     jobs = [(s, M, i) for s in args.scenes for M in Ms for i in D_IMPLS
             if not (out / "raw" / "D" / f"{s}_M{M}_{i}.json").exists()]
     print(f"D: {len(jobs)} jobs, {args.workers} at a time -> {out}", flush=True)
-    run_jobs([(f"D_{s}_M{M}_{i}", [sys.executable, str(Path(__file__).resolve()), "D", "--dir", str(out),
-                                    "--job", s, str(M), i]) for s, M, i in jobs], args.workers, out / "logs")
+    rc = run_jobs([(f"D_{s}_M{M}_{i}", [sys.executable, str(Path(__file__).resolve()), "D", "--dir", str(out),
+                                         "--job", s, str(M), i]) for s, M, i in jobs], args.workers, out / "logs")
     report(out)
+    crashed(rc)
 
 
 # ---------------------------------------------------------------- E: timing
