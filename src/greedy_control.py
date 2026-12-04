@@ -196,6 +196,10 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
             if gripper_keepout(env, un[None, :]) is not None:
                 rejected["gripper_keepout"] = rejected.get("gripper_keepout", 0) + 1
                 continue
+            if o.get("bounds") is not None and (np.any(un[cols] < o["bounds"][0])
+                                                or np.any(un[cols] > o["bounds"][1])):
+                rejected["workspace"] = rejected.get("workspace", 0) + 1     # opts["bounds"]: (lo, hi)
+                continue
             trials += 1
             try:
                 _, _, info = env.step(un)

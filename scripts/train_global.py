@@ -75,7 +75,8 @@ def cmd_build(a):
     keepout = None
     if getattr(env_f, "gripper_keepout", None) is not None:      # the fine rod's clamp edge
         keepout = (env_f.gripper_keepout[0], env_f.gripper_keepout[1], env_f.deltaL)
-    params = BR.RoadmapParams(seed=a.seed, max_extends=a.max_extends, max_steps=a.max_steps)
+    params = BR.RoadmapParams(seed=a.seed, max_extends=a.max_extends, max_steps=a.max_steps,
+                              select_desc=a.select_desc)
     t0 = time.time()
     rm = BR.BranchRoadmap(env_c, u0, cp_c, a.rule, params, box=box, ang_lim=ang, keepout=keepout,
                           target_desc=target_descriptor(cfg, env_f))
@@ -83,7 +84,8 @@ def cmd_build(a):
     wall = time.time() - t0
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    stem = out / f"roadmap_{a.start}_{a.rule}_s{a.seed}"
+    variant = "_sides" if a.select_desc == "sides" else ""
+    stem = out / f"roadmap_{a.start}_{a.rule}{variant}_s{a.seed}"
     rm.save(stem.with_suffix(".pkl"))
     descs = rm.descriptors()
     rec = {"rule": a.rule, "seed": a.seed, "start": a.start, "config": str(a.config), "nv": int(env_c.nv),
@@ -101,8 +103,17 @@ def cmd_build(a):
           f"{rm.first_found}, snap arcs {rec['snap_arcs']}, failures {rm.failures}", flush=True)
 
 
+def last_change(labels):
+    """Index of the last step whose label differs from the previous one (labels[0] is the start
+    state, labels[k + 1] the state after step k), or None when the label never changes."""
+    ch = [k for k in range(1, len(labels)) if labels[k] != labels[k - 1]]
+    return ch[-1] - 1 if ch else None
+
+
 def replay(env, cp, U, target_shape, nodes):
-    """One fine rollout of a candidate: RMS, descriptor sequence, snaps, smallest margin."""
+    """One fine rollout of a candidate: RMS, descriptor sequence, snaps, smallest margin, and the
+    last step at which the descriptor (``last_change``) and the peg sides (``last_change_sides``)
+    change."""
     env.kappa_track = True
     try:
         t = time.time()
@@ -113,9 +124,11 @@ def replay(env, cp, U, target_shape, nodes):
            "time": time.time() - t}
     if r["ok"]:
         L = S.T.terminal_loss(env, r["q_list"][-1], target_shape, nodes)[0]
+        labels = [BD.label(BD.descriptor(env, q)) for q in [cp["q"], *r["q_list"]]]
         out.update(rms=float(np.sqrt(L)), kappa_min=float(r["min_kappa"]),
-                   desc_seq=[BD.label(d) for d in BD.motion_sequence(env, r["q_list"], cp["q"])],
-                   final_desc=BD.label(BD.descriptor(env, r["q_list"][-1])))
+                   desc_seq=[x for i, x in enumerate(labels) if i == 0 or x != labels[i - 1]],
+                   final_desc=labels[-1], last_change=last_change(labels),
+                   last_change_sides=last_change([x.lower() for x in labels]))
     return out
 
 
@@ -137,7 +150,8 @@ def cmd_refine(a):
     t0 = time.time()
     q_t = np.array(env.q, float)
     q_t[:env.n_pos] = target_shape.ravel()
-    tsides = BD.sides(BD.descriptor(env, q_t))
+    tdesc = BD.descriptor(env, q_t)
+    tsides = BD.sides(tdesc)
     cands = BR.query(rm, target_shape, nodes, n_c=a.n_candidates, M=M,
                      target_sides=None if a.loss_only else tsides)
     t_query = time.time() - t0
@@ -154,7 +168,9 @@ def cmd_refine(a):
     ok = [i for i, r in enumerate(rows) if r["replay"]["ok"]]
     rec = {"task": "global", "status": "done", "scene": a.scene, "target": a.target, "rule": a.rule,
            "refiner": a.refiner, "seed": a.seed, "tag": a.tag, "roadmap": str(a.roadmap),
-           "target_sides": list(tsides), "query": "loss only" if a.loss_only else "target sides first",
+           "target_sides": list(tsides), "target_label": BD.label(tdesc),
+           "query": "loss only" if a.loss_only else "target sides first", "freeze_rule": a.freeze_rule,
+           "greedy_workspace": bool(a.enforce_workspace),
            "build": {k: build.get(k) for k in ("nodes", "extends", "coarse_steps", "wall", "descriptors",
                                                "first_found", "first_found_sides", "snap_arcs", "nv")},
            "query_time": t_query, "replay_time": t_global - t_query, "fine_replays": n_replays,
@@ -176,10 +192,20 @@ def cmd_refine(a):
     np.savez_compressed(cand_npz, U_init=U, waypoints=cands[best]["waypoints"])
     fine_snaps = ch["replay"]["snap_steps"]
     last_snap = max(fine_snaps) if fine_snaps else (ch["coarse_snap_step"] if ch["coarse_snap_step"] >= 0 else None)
-    freeze = None if last_snap is None or a.no_freeze else int(last_snap) + 1
+    # snap: freeze the increments up to the last snap (the default); last_change: up to the last
+    # step at which the replay's descriptor changes
+    anchor = last_snap if a.freeze_rule == "snap" else ch["replay"]["last_change"]
+    freeze = None if anchor is None or a.no_freeze else int(anchor) + 1
     if freeze is not None and freeze >= M:
         freeze = M - 1
-    rec["chosen"] = {"index": best, "on_target_sides": best in on_t, "freeze_before": freeze, "last_snap_step": last_snap, "cand_npz": str(cand_npz)}
+    rec["chosen"] = {"index": best, "on_target_sides": best in on_t, "freeze_before": freeze,
+                     "last_snap_step": last_snap, "last_change": ch["replay"]["last_change"],
+                     "last_change_sides": ch["replay"]["last_change_sides"],
+                     "replay_rms": ch["replay"]["rms"], "replay_final": ch["replay"]["final_desc"],
+                     "coarse_final": ch["coarse_desc_seq"][-1],
+                     "has_target_desc": ch["replay"]["final_desc"] == BD.label(tdesc),
+                     "has_target_desc_coarse": ch["coarse_desc_seq"][-1] == BD.label(tdesc),
+                     "cand_npz": str(cand_npz)}
     budget = BUDGET - n_replays
     tag = f"_{a.rule}{a.tag}"
     common = ["--config", str(a.config), "--out", str(gdir), "--target", a.target, "--init-U", str(cand_npz)]
@@ -196,6 +222,8 @@ def cmd_refine(a):
         name = f"{a.target}_rates_state_lbfgs{tag}_s{a.seed}"
     else:
         cmd = S_cmd("greedy") + [*common, "--seed", str(a.seed), "--cap", str(a.greedy_cap), "--tag", tag]
+        if a.enforce_workspace:
+            cmd += ["--enforce-workspace"]
         name = f"{a.target}_greedy_state_greedy{tag}_s{a.seed}"
     rec["local"] = {"command": cmd, "name": name, "budget": budget}
     print(f"[{stem}] {n_replays} candidates, best replay {ch['replay']['rms'] * 1e3:.2f} mm "
@@ -229,6 +257,8 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     if cmd == "build":
         ap.add_argument("--start", required=True, help="name of the start (roadmap file name)")
+        ap.add_argument("--select-desc", dest="select_desc", choices=("full", "sides"), default="full",
+                        help="aware rules: select by the full descriptor or the peg sides (file suffix _sides)")
         ap.add_argument("--nv", type=int, default=COARSE_NV)
         ap.add_argument("--max-extends", dest="max_extends", type=int, default=BR.RoadmapParams.max_extends)
         ap.add_argument("--max-steps", dest="max_steps", type=int, default=BR.RoadmapParams.max_steps)
@@ -242,6 +272,11 @@ def main():
         ap.add_argument("--kappa-min", dest="kappa_min", default=None,
                         help="'auto' (half the candidate's smallest margin) or a value; default off")
         ap.add_argument("--no-freeze", dest="no_freeze", action="store_true")
+        ap.add_argument("--freeze-rule", dest="freeze_rule", choices=("snap", "last_change"), default="snap",
+                        help="freeze the increments up to the last snap of the replay (default) or up to "
+                             "the last change of its descriptor")
+        ap.add_argument("--enforce-workspace", dest="enforce_workspace", action="store_true",
+                        help="greedy: reject trials outside the workspace box (widened to the start pose)")
         ap.add_argument("--loss-only", dest="loss_only", action="store_true",
                         help="rank candidates by loss alone (no preference for the target's peg sides)")
         ap.add_argument("--greedy-cap", dest="greedy_cap", type=float, default=0.005)

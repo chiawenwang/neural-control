@@ -12,7 +12,10 @@ A2  finite-difference gradient check of the rates (train_shape.py check, 4 direc
 A3  global: rrt_blind and kpiece_aware roadmaps, refined by rates/state/L-BFGS, on Other and Snap
 A4  no-free-lunch histogram: 200 random-network initializations per start, rollout only
 B5  global: all four rules x {greedy, state_lbfgs} x {Other, Snap, Same}
-B7  Snap margin ablation (--kappa-min)
+B7  Snap margin ablation (--kappa-min; invalid: the margin is set by the start's twist mode)
+A3b query ablation on Other: --loss-only, both refiners, all four rules
+F4  refinement fixes (--freeze-rule last_change, greedy --enforce-workspace) on the existing roadmaps
+F5  rrt_aware / kpiece_aware rebuilt selecting by peg sides (--select-desc sides), refined with the fixes
 
 A job is skipped when its result is complete, so ``run`` resumes a stopped batch.  Several
 supervisors may run at once on disjoint phases.  Every job's log is in D/logs/<key>.log.
@@ -94,20 +97,21 @@ def plan(base):
                 str(base / "nfl" / f"nfl_{start}_{a:03d}-{a + NFL_CHUNK - 1:03d}.json"), kind="file",
                 priority=20 if start == "weave" else 5))
 
-    def roadmap(start, scene, rule, s, phase, prio):
-        key = f"build_{start}_{rule}_s{s}"
+    def roadmap(start, scene, rule, s, phase, prio, variant=""):
+        key = f"build_{start}_{rule}{variant}_s{s}"
+        extra = ["--select-desc", "sides"] if variant == "_sides" else []
         return Job(key, phase, tuple(GLOBAL + ["build", "--config", config(base, scene), "--out", str(out_rm),
-                                               "--rule", rule, "--seed", str(s), "--start", start]),
-                   str(out_rm / f"roadmap_{start}_{rule}_s{s}.json"), kind="file", priority=prio)
+                                               "--rule", rule, "--seed", str(s), "--start", start, *extra]),
+                   str(out_rm / f"roadmap_{start}_{rule}{variant}_s{s}.json"), kind="file", priority=prio)
 
-    def refine(scene, rule, refiner, s, phase, prio, extra=(), tag=""):
+    def refine(scene, rule, refiner, s, phase, prio, extra=(), tag="", variant=""):
         T, start = SCENES[scene]
         return Job(f"{phase}_{scene}_{rule}_{refiner}{tag}_s{s}", phase, tuple(
             GLOBAL + ["refine", "--config", config(base, scene), "--out", str(base / scene), "--target", T,
-                      "--scene", scene, "--roadmap", str(out_rm / f"roadmap_{start}_{rule}_s{s}.pkl"),
+                      "--scene", scene, "--roadmap", str(out_rm / f"roadmap_{start}_{rule}{variant}_s{s}.pkl"),
                       "--rule", rule, "--refiner", refiner, "--seed", str(s), *extra] + (["--tag", tag] if tag else [])),
             str(base / scene / "global" / f"{T}_{rule}_{refiner}{tag}_s{s}.json"), kind="file",
-            deps=(f"build_{start}_{rule}_s{s}",), priority=prio)
+            deps=(f"build_{start}_{rule}{variant}_s{s}",), priority=prio)
 
     out_rm = base / "roadmaps"
     built = set()
@@ -127,6 +131,29 @@ def plan(base):
     for s in SEEDS:
         jobs.append(refine("Snap", "kpiece_aware", "state_lbfgs", s, "B7", 8,
                            extra=("--kappa-min", "auto"), tag="_kmin"))
+    # A3b: query ablation on Other, the refinement as in A3/B5 (whose Other runs are the
+    # target-sides-first arm): candidates ranked by loss alone
+    for rule in RULES:
+        for refiner in ("state_lbfgs", "greedy"):
+            for s in SEEDS:
+                jobs.append(refine("Other", rule, refiner, s, "A3b", 26, extra=("--loss-only",), tag="_loss"))
+    # F4: refinement fixes (freeze at the replay's last descriptor change; greedy inside the
+    # workspace) on the existing roadmaps; F5: the aware rules rebuilt selecting by peg sides
+    fix = ("--freeze-rule", "last_change", "--enforce-workspace")
+    for rule, variant, phase in (("rrt_blind", "", "F4"), ("kpiece_blind", "", "F4"), ("kpiece_aware", "", "F4"),
+                                 ("rrt_aware", "_sides", "F5"), ("kpiece_aware", "_sides", "F5")):
+        prio = 24 if phase == "F4" else 23
+        if variant:
+            for s in SEEDS:
+                jobs.append(roadmap("weave", "Other", rule, s, phase, 25, variant=variant))
+        for s in SEEDS:
+            for refiner in ("state_lbfgs", "greedy"):
+                jobs.append(refine("Other", rule, refiner, s, phase, prio, extra=fix, tag=f"{variant}_fix",
+                                   variant=variant))
+                jobs.append(refine("Other", rule, refiner, s, phase, prio, extra=fix + ("--loss-only",),
+                                   tag=f"{variant}_loss_fix", variant=variant))
+            jobs.append(refine("Snap", rule, "state_lbfgs", s, phase, prio, extra=fix, tag=f"{variant}_fix",
+                               variant=variant))
     return sorted(jobs, key=lambda j: -j.priority)
 
 

@@ -1274,6 +1274,12 @@ def cmd_greedy(args):
         if not pre["ok"]:
             raise SystemExit(f"[{name}] --init-U motion failed: {pre['reason']}")
         u_start, J_start = U_pre[-1], pre["J_list"][-1]
+    if getattr(args, "enforce_workspace", False):
+        # --enforce-workspace: trials outside the workspace box (widened to contain the start pose) are
+        # rejected (greedy_control opts["bounds"])
+        lo, hi = workspace_bounds(cfg, len(cols))
+        start = np.asarray(u_start, float)[cols]
+        o["bounds"] = (np.minimum(lo, start), np.maximum(hi, start))
     res = greedy_shape_control(env, u_start, J_start, lambda lam: target_shape, cols,
                                angle_cols=cols[3:], opts=o, nodes=nodes,
                                log=lambda m: print(m, flush=True), log_every=args.log_every)
@@ -1963,6 +1969,8 @@ def main():
         ap.add_argument("--init-U", dest="init_U", type=Path, default=None,
                         help="npz with U_init: execute it first and continue greedily from its end state")
         ap.add_argument("--seed", type=int, default=0, help="run name suffix (with --init-U: its seed)")
+        ap.add_argument("--enforce-workspace", dest="enforce_workspace", action="store_true",
+                        help="reject trials outside the workspace box (widened to contain the start pose)")
     if cmd == "check":
         ap.add_argument("--checks-out", type=Path)
         ap.add_argument("--dirs", type=int, default=4)

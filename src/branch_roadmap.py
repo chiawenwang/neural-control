@@ -31,6 +31,9 @@ Selection rules (one planner, the same budget of ``extend`` calls and coarse ste
                   ``1 / (1 + expansions)``, or with probability ``p_floor`` uniformly;
                   a node uniform in the cell; a pose in the ball ``r_s`` around it;
 ``kpiece_aware``  the same with cells = (descriptor, position cell).
+
+With ``select_desc: sides`` the aware rules use the peg sides alone as the selection label
+(the full descriptor is still recorded and reported).
 """
 from __future__ import annotations
 
@@ -66,6 +69,7 @@ class RoadmapParams:
     max_extends: int = 1500         # budget: extend calls
     max_steps: int = 12000          # budget: coarse quasi-static steps
     seed: int = 0
+    select_desc: str = "full"       # aware rules select by the full descriptor or the peg sides alone
 
 
 @dataclass
@@ -178,7 +182,12 @@ class BranchRoadmap:
 
     def cell_of(self, node):
         c = tuple(np.floor(self._right(node.u)[:3] / self.p.cell).astype(int).tolist())
-        return (node.desc, c) if self.rule == "kpiece_aware" else c
+        return (self.select_key(node.desc), c) if self.rule == "kpiece_aware" else c
+
+    def select_key(self, desc):
+        """The label the aware rules select by: the descriptor, or (``select_desc: sides``) the
+        peg sides alone -- the contact flag flickers under light contact."""
+        return BD.sides(desc) if self.p.select_desc == "sides" else desc
 
     def _add(self, node):
         i = len(self.nodes)
@@ -290,9 +299,9 @@ class BranchRoadmap:
             u = self.sample_pose()
             if self.rule == "rrt_blind":
                 return self._nearest(u), u, None
-            ds = self.descriptors()
+            ds = sorted({self.select_key(n.desc) for n in self.nodes})
             d = ds[int(self.rng.integers(len(ds)))]
-            return self._nearest(u, [j for j, n in enumerate(self.nodes) if n.desc == d]), u, None
+            return self._nearest(u, [j for j, n in enumerate(self.nodes) if self.select_key(n.desc) == d]), u, None
         keys = list(self.cells)
         if self.rng.random() < self.p.p_floor:
             c = keys[int(self.rng.integers(len(keys)))]
