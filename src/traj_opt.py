@@ -488,6 +488,13 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
                        skipped=True, step_reason=f"active clamp edge at control step {hit + 1}")
             return out
     keepout_reporting = getattr(env, "gripper_keepout", None) is not None
+    # optional stability margin per step (branch_descriptor.stiffness_margin): recorded with
+    # env.kappa_track, and a step below env.kappa_min fails the rollout; off when unset
+    kappa_min = getattr(env, "kappa_min", None)
+    kappa_track = bool(getattr(env, "kappa_track", False)) or kappa_min is not None
+    if kappa_track:
+        from branch_descriptor import stiffness_margin
+        out.update(kappa=[], min_kappa=np.inf)
     penetration_limit = getattr(env, "penetration_limit", None)
     penetration_pegs = getattr(env, "penetration_pegs", pegs)
     for k in range(M):
@@ -538,6 +545,13 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
             out["snap_steps"].append(k)
             if reject_snap:
                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
+                break
+        if kappa_track:
+            kap = stiffness_margin(env, info["J"])
+            out["kappa"].append(kap)
+            out["min_kappa"] = min(out["min_kappa"], kap)
+            if kappa_min is not None and kap < kappa_min:
+                out.update(ok=False, reason=f"kappa_min at step {k} ({kap:.3g} < {kappa_min:g})")
                 break
         if keep_q == "all" or not out["q_list"]:
             out["q_list"].append(q)
