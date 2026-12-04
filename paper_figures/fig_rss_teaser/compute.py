@@ -541,10 +541,11 @@ def compute(cfg, workers=None, rollout_only=False):
 
 
 def place_obstacle(spec, depth, k_contact, arch_free, q_upper_free):
-    """One circle ``spec = (side, x / clamp distance, radius / L)`` in meters: it
+    """One circle ``spec = (side, x / clamp distance, radius / L[, depth])`` in meters: it
     reaches ``depth`` x the height of the free theta = 0 arch at its x (above:
     its lowest point; below: its highest point, at minus that height)."""
-    side, xf, rad = spec
+    side, xf, rad, *rest = spec
+    depth = rest[0] if rest else depth
     x = xf * arch_free.ell
     nd = arch_free.nodes(q_upper_free)
     y_arch = float(np.interp(x, nd[:, 0], nd[:, 1]))
@@ -732,9 +733,15 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=None, help="processes (at most 4)")
     ap.add_argument("--rollout-only", action="store_true",
                     help="folds, loop and snaps only (no landscapes, nothing cached)")
+    ap.add_argument("--v2", action="store_true",
+                    help="the v2 obstacle scenario (obstacle_v2, landscape_v2) instead")
     ap.add_argument("--config", default=str(CONFIG_PATH))
     args = ap.parse_args(argv)
     cfg = load_cfg(args.config)
+    if args.v2:
+        sc = load_or_compute_v2(cfg, args.force, args.workers)
+        print_report({"obstacle": summarize(sc), "free": summarize(load_or_compute(cfg)["free"])})
+        return
     if args.rollout_only:
         res = compute(cfg, args.workers, rollout_only=True)
     else:

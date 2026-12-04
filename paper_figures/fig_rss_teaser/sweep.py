@@ -56,6 +56,7 @@ def candidate_job(job):
     cfg, sw, i, spec, ob = job["cfg"], job["sw"], job["i"], job["spec"], job["obstacle"]
     h = cfg["homotopy"]
     rec = {"i": i, "side": spec[0], "x_frac": spec[1], "radius_L": spec[2],
+           "depth": spec[3] if len(spec) > 3 else sw["depth"],
            "center_x_m": ob["center"][0], "center_y_m": ob["center"][1], "radius_m": ob["radius"]}
     t0 = time.time()
     try:
@@ -107,7 +108,7 @@ def candidate_job(job):
     return rec
 
 
-COLUMNS = ["i", "side", "x_frac", "radius_L", "center_x_m", "center_y_m", "radius_m",
+COLUMNS = ["i", "side", "x_frac", "radius_L", "depth", "center_x_m", "center_y_m", "radius_m",
            "contact_A0", "contact_B0", "n_snaps", "snap_steps", "snaps_ok",
            "theta_c_fwd", "shift_fwd", "contact_folding_branch_fwd", "contact_other_branch_fwd",
            "contact_at_fold_fwd", "theta_c_rev", "shift_rev", "contact_folding_branch_rev",
@@ -159,7 +160,7 @@ def main(argv=None):
             print(f"  {r['i']} {r['side']:5s} {r['x_frac']:.2f} {r['radius_L']:.2f}  "
                   f"{r.get('n_snaps', '-')}  ERROR {r['error'][:80]}")
             continue
-        print(f"  {r['i']} {r['side']:5s} {r['x_frac']:.2f} {r['radius_L']:.2f}  {r['n_snaps']:>3}  "
+        print(f"  {r['i']} {r['side']:5s} {r['x_frac']:.2f} {r['radius_L']:.2f} d{r['depth']:.2f} {r['n_snaps']:>3}  "
               f"{r.get('theta_c_fwd', np.nan):+.4f} ({r.get('shift_fwd', np.nan):+.4f})  "
               f"{r.get('theta_c_rev', np.nan):+.4f} ({r.get('shift_rev', np.nan):+.4f})  "
               f"{str(r.get('contact_folding_branch_fwd', '-')):5s}/{str(r.get('contact_folding_branch_rev', '-')):5s}  "
