@@ -201,8 +201,9 @@ draw_v2:
   theta_star_factor: 0.5        # theta* = this x theta_c (forward), on the step grid
   forward_point_factor: 0.25    # state 2: on the forward leg at this x theta_c
   before_fold_steps: 12         # states 4 and 8: this many steps before each snap
-  s_pad: [0.012, 0.02]          # [L] contour window: the wells of every theta, padded [low, high]
-  clip_percentile: 90           # E clipped at this percentile of E inside the window (extend=max)
+  s_pad: [0.035, 0.04]          # [L] contour window: the wells of every theta, padded [low, high]
+  clip: [saddle_margin, 0.1]    # contour clip (extend=max): highest validated saddle + 0.1 x
+                                # (saddle - lowest well) [or: [percentile, p] of E in the window]
   n_levels: 20
   time_cmap: plasma             # lambda colors (both panels), truncated to time_cmap_range
   time_cmap_range: [0.0, 0.85]
@@ -215,40 +216,48 @@ draw_v2:
     snap_dashes: [2.5, 1.6]     # [pt]
     snap_stop: 0.014            # [L] snap arrows end this far before the landing state
     arrow_pt: 5.0               # arrowheads (snaps and direction of travel)
-    direction_arrows: [0.09, 0.45, 0.88]   # fractions of the loop (k / M), at most 4
+    direction_arrows: [0.03, 0.45, 0.88]   # fractions of the loop (k / M), at most 4
     fold_ms: 4.5
     state_ms: 5.0
     number_offset_pt: [0, 7]    # state numbers, from their circle
-    number_offsets_pt: {}       # per state name, overrides
+    number_offsets_pt:          # per state name, overrides [pt]
+      after_snap_fwd: [0, -7]
+      theta_max: [-8, -6]
+      theta*_back: [0, -7]
+      before_fold_rev: [6, -6]
+      -theta_max: [8, 6]
+    energy_nbins: 6             # colorbar ticks (integers)
     theta_ticks: [-0.6, -0.3, 0.0, 0.3, 0.6]
+    s_ticks: [-0.2, -0.1, 0.0, 0.1, 0.2]
     labels:                     # data coordinates [theta, s(, ha)]
       fold_fwd: [0.03, 0.0, left]
       fold_rev: [-0.03, 0.0, right]
-      same_theta: [0.02, 0.0, left]
-      branch_A: [-0.40, 0.205]
-      branch_B: [0.40, -0.215]
+      same_theta: [-0.02, -0.05, right]
+      branch_A: [-0.33, 0.145]
+      branch_B: [0.05, -0.155]
   panel_b:
-    clamp_m: [0.035, 0.07]      # clamp rectangle [length, width] in m
+    clamp_m: [0.03, 0.05]       # clamp rectangle [length, width] in m
     rod_lw_pt: 1.0
-    number_dx_m: 0.05           # numbers this far right of the rod midpoint ...
-    number_gap_m: 0.028         # ... spread at least this far apart vertically
+    number_dx_m: 0.045          # numbers this far right of the rod midpoint ...
+    number_gap_m: 0.045         # ... spread at least this far apart vertically
     xlim_m: [-0.06, 0.96]
-    ylim_m: [-0.25, 0.30]
+    ylim_m: [-0.23, 0.30]
     xticks_m: [0.0, 0.3, 0.6, 0.9]
     yticks_m: [-0.2, 0.0, 0.2]
-    row_titles: [outbound, return]
+    row_titles: [outbound, return]   # two rows: the superposed 10 shapes hid each other
+    row_title_xy_m: [0.95, 0.29]   # top right (ha right): the obstacle is top left
   layouts:                      # rectangles [left, bottom, width, height] in inches
     double:
       size_in: [7.16, 2.5]
-      a_rect_in: [0.42, 0.36, 3.6, 1.86]
-      energy_cbar_rect_in: [4.10, 0.36, 0.07, 1.86]
-      b_rects_in: [[5.02, 0.36, 2.05, 1.5]]
-      time_cbar_rect_in: [5.4, 2.12, 1.3, 0.07]
-      panel_labels_in: {"(a)": [0.02, 2.48], "(b)": [4.72, 2.48]}
+      a_rect_in: [0.42, 0.36, 3.45, 1.86]
+      energy_cbar_rect_in: [3.94, 0.36, 0.07, 1.86]
+      time_cbar_rect_in: [4.50, 0.36, 0.07, 1.86]
+      b_rects_in: [[5.30, 1.40, 1.80, 0.92], [5.30, 0.36, 1.80, 0.92]]
+      panel_labels_in: {"(a)": [0.02, 2.48], "(b)": [4.92, 2.48]}
     single:
-      size_in: [3.5, 4.1]
-      a_rect_in: [0.42, 2.2, 2.6, 1.62]
-      energy_cbar_rect_in: [3.08, 2.2, 0.06, 1.62]
-      b_rects_in: [[0.42, 0.36, 2.9, 1.3]]
-      time_cbar_rect_in: [1.0, 1.9, 1.4, 0.06]
-      panel_labels_in: {"(a)": [0.02, 4.08], "(b)": [0.02, 1.95]}
+      size_in: [3.5, 4.75]
+      a_rect_in: [0.42, 2.72, 2.4, 1.62]
+      energy_cbar_rect_in: [2.88, 2.72, 0.06, 1.62]
+      time_cbar_rect_in: [3.0, 0.36, 0.06, 1.95]
+      b_rects_in: [[0.42, 1.40, 2.45, 0.92], [0.42, 0.36, 2.45, 0.92]]
+      panel_labels_in: {"(a)": [0.02, 4.73], "(b)": [0.02, 2.42]}
