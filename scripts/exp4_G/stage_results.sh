@@ -45,7 +45,9 @@ fi
 git add -- "$B" "${ex[@]}"
 # GitHub refuses files over 100 MB (a run that starts while results are staged records them in its
 # git diff, see Snap/S2_greedy_state_greedy_wsr_s3.diff)
-big=$(git diff --cached --name-only -z -- "$B" | xargs -0 -r find 2>/dev/null -maxdepth 0 -size +95M)
+big=$(git diff --cached --name-only -z -- "$B" | while IFS= read -r -d '' f; do
+  if [[ -f $f && $(stat -c %s "$f") -gt $((95 * 1024 * 1024)) ]]; then echo "$f"; fi
+done)
 if [[ -n $big ]]; then
   printf 'staged files over 95 MB, not committable:\n%s\n' "$big" >&2
   exit 1
