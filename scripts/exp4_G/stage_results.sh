@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Stage the finished exp4 results for a commit (git add only; the commit is separate).
+#
+#   bash scripts/exp4_G/stage_results.sh runs/exp4_G/v1_<stamp> [--with-W]
+#
+# Included: phases A1-A4, A3, A3b (with the B5 runs on Other as its target-sides-first arm), F4,
+# F5, and with --with-W phase W; summary.md, design.md, paper_data/, margin/, the roadmap JSONs
+# and a sha256 manifest of the roadmap pickles (the pickles are ~115 MB each: not committed).
+# Excluded: B7 (invalid margin), B5 on Snap and Same, the Same-start (pegs) roadmaps, and phase W
+# unless --with-W.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+B=${1:?batch directory}
+with_w=${2:-}
+( cd "$B/roadmaps" && sha256sum roadmap_weave_*.pkl > ../roadmaps_pkl.sha256 )
+ex=(
+  ":(exclude,glob)$B/**/*.pkl"
+  ":(exclude,glob)$B/Same/global/**"
+  ":(exclude,glob)$B/roadmaps/roadmap_pegs_*"
+  ":(exclude,glob)$B/logs/build_pegs_*" ":(exclude,glob)$B/logs/jobs/build_pegs_*"
+  ":(exclude,glob)$B/logs/B7_*" ":(exclude,glob)$B/logs/jobs/B7_*"
+  ":(exclude,glob)$B/logs/B5_Snap_*" ":(exclude,glob)$B/logs/jobs/B5_Snap_*"
+  ":(exclude,glob)$B/logs/B5_Same_*" ":(exclude,glob)$B/logs/jobs/B5_Same_*"
+  ":(exclude,glob)$B/Snap/global/*_kmin*"
+)
+# B5 on Snap: target-sides-first runs (no tag) other than A3's rrt_blind / kpiece_aware L-BFGS
+for stem in S2_rrt_aware_state_lbfgs_s S2_rrt_aware_greedy_s S2_kpiece_blind_state_lbfgs_s S2_kpiece_blind_greedy_s \
+            S2_rrt_blind_greedy_s S2_kpiece_aware_greedy_s \
+            S2_rates_state_lbfgs_rrt_aware_s S2_rates_state_lbfgs_kpiece_blind_s \
+            S2_greedy_state_greedy_rrt_aware_s S2_greedy_state_greedy_kpiece_blind_s \
+            S2_greedy_state_greedy_rrt_blind_s S2_greedy_state_greedy_kpiece_aware_s; do
+  ex+=(":(exclude,glob)$B/Snap/global/${stem}[0-9]*")
+done
+if [[ $with_w != --with-W ]]; then
+  ex+=(":(exclude,glob)$B/**/*_wsr*" ":(exclude,glob)$B/logs/W_*" ":(exclude,glob)$B/logs/jobs/W_*"
+       ":(exclude,glob)$B/logs/supervisor_W.out")
+fi
+git add -- "$B" "${ex[@]}"
+git diff --cached --stat -- "$B" | tail -n 1
