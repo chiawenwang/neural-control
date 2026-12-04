@@ -809,7 +809,15 @@ def setup(args, cfg):
     seed = getattr(args, "seed", 0)
     nodes = T.free_nodes(env_eval)
     calib = None
-    if cfg.train.init == "designed" or cfg.train.param == "endpose":
+    init_U = getattr(args, "init_U", None)
+    if init_U is not None:
+        # a given initial motion (e.g. a global planner's candidate) instead of the cached one
+        with np.load(init_U) as z:
+            calib = (z["U_init"], {"attempt": None, "scale": None, "rms": None, "rms_band": None})
+        if calib[0].shape != U_ref.shape:
+            raise SystemExit(f"--init-U {init_U}: U_init has shape {calib[0].shape}, expected {U_ref.shape}")
+        cfg["train"]["init"] = "designed"
+    elif cfg.train.init == "designed" or cfg.train.param == "endpose":
         calib = calibrated_init(cfg, args.out, args.target, seed, env_eval, cp_eval, U_ref,
                                 target_shape, nodes, u0)
     if cfg.train.param == "endpose":
@@ -830,6 +838,17 @@ def setup(args, cfg):
         xi0, init_info = initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, cfg.train.init, calib,
                                             piecewise=bool(target_rec.get("frozen_target")))
         label = cfg.train.param
+        k0 = getattr(args, "freeze_before", None)
+        if k0:
+            # refine only the increments from step k0 on; the earlier ones stay at the start's
+            if cfg.train.param != "rates":
+                raise SystemExit("--freeze-before needs --param rates")
+            R0 = param.rates(xi0)
+            param = T.FrozenRates(M, k, R0, int(k0))
+            xi0, _ = param.from_rates(R0)
+            init_info["frozen_steps"] = int(k0)
+    if init_U is not None:
+        init_info["init_U"] = str(init_U)
     return dict(env=env, checkpoint=checkpoint, env_eval=env_eval, cp_eval=cp_eval,
                 target_shape=target_shape, U_ref=U_ref, target_rec=target_rec, u0=u0, k_end=k_end,
                 k=k, M=M, param=param, xi0=xi0, init_info=init_info, nodes=nodes,
@@ -975,19 +994,33 @@ def cmd_train(args):
     print(f"Scene: {material_summary(cfg)}; {S['M']} steps, nv = {env.nv}, "
           f"{len(T.pegs_of(env))} peg(s) in training{' (trained WITHOUT pegs, evaluated with)' if variant else ''}")
 
+    # --track-branch / --kappa-min: descriptor sequence and stability margin of every
+    # evaluation (branch_descriptor.TrackingEvaluator); --kappa-min also rejects a trial
+    # whose margin drops below it (training only, not the evaluations)
+    track = bool(getattr(args, "track_branch", False)) or getattr(args, "kappa_min", None) is not None
+    if track:
+        import branch_descriptor as BD
+        for e in {id(env): env, id(S["env_eval"]): S["env_eval"]}.values():
+            e.kappa_track = True
     init_eval = evaluation(S, S["xi0"])
     print(f"Initial trajectory: {'rms %.2f mm' % (init_eval['rms'] * 1e3) if init_eval['ok'] else 'FAILED: ' + init_eval['res']['reason']}"
           + (f", pegs touched at the end {init_eval['res'].get('final_touching')}, onset {init_eval['res']['onset']}"
              if init_eval['ok'] else ""), flush=True)
 
-    ev_fn = T.Evaluator(env, S["checkpoint"], S["param"], S["u0"], S["k_end"], S["target_shape"],
-                        S["nodes"], grad_method=gm, jac_reg=float(tr.get("jac_reg", 0.0)),
-                        ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
-                        max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
-                        grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
-                        boundary=getattr(env, "keepout_penalty", None))
+    ev_cls = BD.TrackingEvaluator if track else T.Evaluator
+    ev_fn = ev_cls(env, S["checkpoint"], S["param"], S["u0"], S["k_end"], S["target_shape"],
+                   S["nodes"], grad_method=gm, jac_reg=float(tr.get("jac_reg", 0.0)),
+                   ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
+                   max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
+                   grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
+                   boundary=getattr(env, "keepout_penalty", None))
     t0 = time.time()
-    iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
+    if getattr(args, "kappa_min", None) is not None:
+        env.kappa_min = float(args.kappa_min)
+    try:
+        iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
+    finally:
+        env.kappa_min = None
     t_train = time.time() - t0
     print(f"[{name}] stopped: {ev_fn.stop}", flush=True)
 
@@ -1049,6 +1082,8 @@ def cmd_train(args):
     }
     if variant:
         summary["training_final_rms"] = None if final_ev is None else float(final_ev["rms"])
+    if track:
+        summary["branch"] = branch_record(S, ev_fn, iters, init_eval, fin, best, getattr(args, "kappa_min", None))
     arrays = {"target_shape": S["target_shape"], "U_ref": S["U_ref"],
               "xi_init": S["xi0"], "xi_final": xi_final, "xi_best": xi_best,
               "U_init": init_eval["U"], "U_final": fin["U"], "U_best": best["U"],
@@ -1069,6 +1104,8 @@ def cmd_train(args):
         if ev["ok"]:
             arrays[f"{tag}_shape"] = ev["shape"]
             arrays[f"{tag}_node_err"] = ev["node_err"]
+        if track and ev["res"].get("kappa") is not None:
+            arrays[f"{tag}_kappa"] = np.asarray(ev["res"]["kappa"], float)
     if fin["ok"]:
         arrays["final_shape"] = fin["shape"]
     arrays["frame_convention"] = np.array(FRAME_CONVENTION)
@@ -1143,6 +1180,30 @@ def end_record(start, ev_fn=None):
     return rec
 
 
+def branch_record(S, ev_fn, iters, init_eval, fin, best, kappa_min=None):
+    """``--track-branch``: the descriptor sequences (branch_descriptor.label) and stability
+    margins of the initial, final and best motions and of every accepted iterate, and the
+    lost snaps -- iterates whose descriptor sequence differs from the previous iterate's."""
+    import branch_descriptor as BD
+    env, q0 = S["env_eval"], S["cp_eval"]["q"]
+
+    def seq(ev):
+        if not ev["ok"]:
+            return None
+        return [BD.label(d) for d in BD.motion_sequence(env, ev["res"]["q_list"], q0)]
+
+    it_seq = [ev_fn.log["desc_seq"][it["eval"]] for it in iters]
+    it_kap = [ev_fn.log["kappa_min"][it["eval"]] for it in iters]
+    changes = [i for i in range(1, len(it_seq)) if it_seq[i] != it_seq[i - 1]]
+    return {"kappa_min_rule": kappa_min,
+            "init_desc_seq": seq(init_eval), "final_desc_seq": seq(fin), "best_desc_seq": seq(best),
+            "init_kappa_min": init_eval["res"].get("min_kappa"), "final_kappa_min": fin["res"].get("min_kappa"),
+            "iter_rms": [it["rms"] for it in iters], "iter_rollouts": [ev_fn.log["rollouts"][it["eval"]] for it in iters],
+            "iter_desc_seq": it_seq, "iter_kappa_min": it_kap,
+            "lost_snaps": len(changes), "lost_snap_iters": changes,
+            "kappa_rejections": int(sum(1 for r in ev_fn.log["reason"] if str(r).startswith("kappa_min")))}
+
+
 def rollout_diagnostics(res):
     """The O(1) per-rollout diagnostics of one :func:`traj_opt.rollout` result."""
     return {k: res.get(k) for k in ("max_dalpha_ref", "max_drefTwist", "descents", "descent_failed",
@@ -1199,15 +1260,28 @@ def cmd_greedy(args):
     cols = np.arange(k_end, len(u0))
     print(f"Greedy on {args.target}: step cap {cap:.4g} (from {cap_src}), max steps {o['max_steps']}, "
           f"alphas {o['alphas']}")
-    name = f"{args.target}_greedy_state_greedy{args.tag}_s0"
-    start = start_record(cfg, 0, args.out, name)
+    seed = int(getattr(args, "seed", 0) or 0)
+    name = f"{args.target}_greedy_state_greedy{args.tag}_s{seed}"
+    start = start_record(cfg, seed, args.out, name)
     t0 = time.time()
-    res = greedy_shape_control(env, u0, env._last_J, lambda lam: target_shape, cols,
+    # --init-U: execute that motion first, then continue greedily from its end state; the
+    # motion of the run is that motion followed by the greedy steps
+    U_pre, u_start, J_start = None, u0, env._last_J
+    if getattr(args, "init_U", None) is not None:
+        with np.load(args.init_U) as z:
+            U_pre = np.asarray(z["U_init"], float)
+        pre = T.rollout(env, cp, U_pre, keep_J="last")
+        if not pre["ok"]:
+            raise SystemExit(f"[{name}] --init-U motion failed: {pre['reason']}")
+        u_start, J_start = U_pre[-1], pre["J_list"][-1]
+    res = greedy_shape_control(env, u_start, J_start, lambda lam: target_shape, cols,
                                angle_cols=cols[3:], opts=o, nodes=nodes,
                                log=lambda m: print(m, flush=True), log_every=args.log_every)
     t_run = time.time() - t0
     counters_greedy = counters_diff(newton.COUNTERS, start["counters0"])
     U = np.asarray(res["u"])[1:]
+    if U_pre is not None:
+        U = np.vstack([U_pre, U])
     out = Path(args.out)
     if len(U) == 0:
         raise SystemExit(f"[{name}] no step accepted ({res['stop']})")
@@ -1257,10 +1331,40 @@ def cmd_greedy(args):
         "rollout_time_mean": t_run / max(float(np.sum(trials) / env.Nsteps), 1e-12),
         **end_record(start),
     }
+    pre_rollouts = 0.0
+    if U_pre is not None:
+        # the motion executed first counts as one rollout; robustness as for the rates
+        # (4 replays of the whole motion with its increments perturbed, robustness())
+        import branch_descriptor as BD
+        pre_rollouts = 1.0
+        n_u = len(U)
+        rates = rates_of(U, u0, k_end, n_u)
+
+        def replay(xi):
+            Ux = T.commands(u0, xi.reshape(n_u, -1), k_end, 1.0 / n_u)
+            r = T.rollout(env, cp, Ux, keep_J="none")
+            ev = {"ok": r["ok"], "res": r}
+            if r["ok"]:
+                ev["rms"] = float(np.sqrt(T.terminal_loss(env, r["q_list"][-1], target_shape, nodes)[0]))
+            return ev
+
+        rob = robustness(rates.reshape(-1), fin, replay)
+        env.kappa_track = True
+        try:
+            km = T.rollout(env, cp, U, keep_J="none")
+        finally:
+            env.kappa_track = False
+        summary.update(seed=seed, init={"init": "--init-U then greedy", "init_U": str(args.init_U),
+                                        "pre_steps": int(len(U_pre))},
+                       rollouts=summary["rollouts"] + pre_rollouts, **rob,
+                       solved=bool(solved and rob["robust"]),
+                       branch={"final_desc_seq": [BD.label(d) for d in BD.motion_sequence(env, rep["q_list"], cp["q"])]
+                               if rep["ok"] else None,
+                               "final_kappa_min": km.get("min_kappa") if km["ok"] else None})
     arrays = {"target_shape": target_shape, "U_ref": U_ref, "U_final": U, "q_init": np.asarray(cp["q"]),
               "q_traj": np.array(rep["q_list"]), "iter_rms": rms_steps,
               "eval_rms": rms_steps, "eval_loss": rms_steps ** 2, "eval_ok": np.ones(len(rms_steps), bool),
-              "eval_rollouts": np.concatenate([[0.0], np.cumsum(trials[1:])]) / env.Nsteps,
+              "eval_rollouts": pre_rollouts + np.concatenate([[0.0], np.cumsum(trials[1:])]) / env.Nsteps,
               "eval_time": np.linspace(0.0, t_run, len(rms_steps)),
               "greedy_alpha": np.asarray(res["alpha"], float), "greedy_cap": np.asarray(res["cap"], float),
               "greedy_snap": np.asarray(res["snap"], bool), "greedy_twist": np.asarray(res["twist"], float)}
@@ -1816,6 +1920,8 @@ def main():
                         help="also direct rates, no obstacles, end pose (tuned, aimed) and greedy")
     if cmd in ("train", "check"):
         ap.add_argument("--target", required=True)
+        ap.add_argument("--init-U", dest="init_U", type=Path, default=None,
+                        help="npz with U_init (M, 12): start from these commands instead of the cached init")
         ap.add_argument("--seed", type=int, default=0, help="initialization seed")
         ap.add_argument("--param", choices=T.PARAMETERIZATIONS, default=None)
         ap.add_argument("--init", choices=("designed", "random"), default=None)
@@ -1839,6 +1945,13 @@ def main():
                         help="--param endpose: steps over which the final pose is moved")
         ap.add_argument("--aim", action="store_true",
                         help="--param endpose: aim the end pose at the designed one (use --optimizer none)")
+        ap.add_argument("--freeze-before", dest="freeze_before", type=int, default=None,
+                        help="--param rates: optimize only the increments of steps >= this (default: all)")
+        ap.add_argument("--kappa-min", dest="kappa_min", type=float, default=None,
+                        help="reject a trial whose stability margin along the motion drops below this "
+                             "(branch_descriptor.stiffness_margin; default off); implies --track-branch")
+        ap.add_argument("--track-branch", dest="track_branch", action="store_true",
+                        help="record the descriptor sequence and stability margin of every evaluation")
     if cmd == "greedy":
         ap.add_argument("--target", required=True)
         ap.add_argument("--cap", type=float, default=None,
@@ -1847,6 +1960,9 @@ def main():
                         help="cap on greedy steps (greedy.max_steps); --epochs is an alias")
         ap.add_argument("--log-every", dest="log_every", type=int, default=10)
         ap.add_argument("--tag", default="")
+        ap.add_argument("--init-U", dest="init_U", type=Path, default=None,
+                        help="npz with U_init: execute it first and continue greedily from its end state")
+        ap.add_argument("--seed", type=int, default=0, help="run name suffix (with --init-U: its seed)")
     if cmd == "check":
         ap.add_argument("--checks-out", type=Path)
         ap.add_argument("--dirs", type=int, default=4)

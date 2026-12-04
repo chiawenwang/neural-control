@@ -88,6 +88,46 @@ class DirectRates:
         return np.asarray(R, dtype=float).reshape(-1).copy(), {"fit_rms_pose": 0.0}
 
 
+class FrozenRates:
+    """Direct rates with the first ``k0`` steps frozen at ``R_fixed[:k0]``: ``xi`` = the rates
+    of steps ``k0 .. M-1``, ``((M - k0), k)`` flattened.  Not a prefix parameterization
+    (``kind`` is not ``rates``), so the online gradient goes through ``rate_jacobian``."""
+
+    kind = "frozen_rates"
+
+    def __init__(self, M, k, R_fixed, k0):
+        self.M, self.k, self.k0 = int(M), int(k), int(k0)
+        if not 0 <= self.k0 < self.M:
+            raise ValueError(f"freeze-before must be in [0, {self.M}), got {k0}")
+        self.R_fixed = np.asarray(R_fixed, dtype=float).reshape(self.M, self.k).copy()
+        self.P = (self.M - self.k0) * self.k
+
+    def rates(self, xi):
+        R = self.R_fixed.copy()
+        R[self.k0:] = np.asarray(xi, dtype=float).reshape(self.M - self.k0, self.k)
+        return R
+
+    def vjp(self, xi, G):
+        return np.asarray(G, dtype=float)[self.k0:].reshape(-1).copy()
+
+    def rate_at(self, xi, k):
+        if k < self.k0:
+            return self.R_fixed[k].copy()
+        j = k - self.k0
+        return np.asarray(xi, dtype=float)[j * self.k:(j + 1) * self.k]
+
+    def rate_jacobian(self, xi, k):
+        Jk = np.zeros((self.k, self.P))
+        if k >= self.k0:
+            j = k - self.k0
+            Jk[:, j * self.k:(j + 1) * self.k] = np.eye(self.k)
+        return Jk
+
+    def from_rates(self, R):
+        return np.asarray(R, dtype=float).reshape(self.M, self.k)[self.k0:].reshape(-1).copy(), \
+            {"fit_rms_pose": 0.0, "frozen_steps": self.k0}
+
+
 class NetRates:
     """The network of the paper, ``lambda -> rate``: 1-hidden-hidden-k, tanh, float64.
 
