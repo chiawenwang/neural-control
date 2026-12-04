@@ -239,7 +239,7 @@ draw_v2:
     clamp_m: [0.03, 0.05]       # clamp rectangle [length, width] in m
     rod_lw_pt: 1.0
     number_dx_m: 0.045          # numbers this far right of the rod midpoint ...
-    number_gap_m: 0.045         # ... spread at least this far apart vertically
+    number_gap_m: 0.055         # ... spread at least this far apart vertically
     xlim_m: [-0.06, 0.96]
     ylim_m: [-0.23, 0.30]
     xticks_m: [0.0, 0.3, 0.6, 0.9]
@@ -254,10 +254,10 @@ draw_v2:
       time_cbar_rect_in: [4.50, 0.36, 0.07, 1.86]
       b_rects_in: [[5.30, 1.40, 1.80, 0.92], [5.30, 0.36, 1.80, 0.92]]
       panel_labels_in: {"(a)": [0.02, 2.48], "(b)": [4.92, 2.48]}
-    single:
-      size_in: [3.5, 4.75]
-      a_rect_in: [0.42, 2.72, 2.4, 1.62]
-      energy_cbar_rect_in: [2.88, 2.72, 0.06, 1.62]
-      time_cbar_rect_in: [3.0, 0.36, 0.06, 1.95]
-      b_rects_in: [[0.42, 1.40, 2.45, 0.92], [0.42, 0.36, 2.45, 0.92]]
-      panel_labels_in: {"(a)": [0.02, 4.73], "(b)": [0.02, 2.42]}
+    single:                     # (a) above; (b) outbound and return side by side
+      size_in: [3.5, 3.8]
+      a_rect_in: [0.42, 1.98, 2.4, 1.55]
+      energy_cbar_rect_in: [2.88, 1.98, 0.06, 1.55]
+      time_cbar_rect_in: [0.75, 1.50, 1.75, 0.06]
+      b_rects_in: [[0.42, 0.36, 1.48, 0.80], [1.98, 0.36, 1.48, 0.80]]
+      panel_labels_in: {"(a)": [0.02, 3.78], "(b)": [0.02, 1.36]}

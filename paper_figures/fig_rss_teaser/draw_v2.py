@@ -268,6 +268,7 @@ def draw_panel_b(fig, axes, sc, cfg, states, tcm):
         [[i for i, (_, k) in enumerate(states) if k <= sc["M"] // 4],
          [i for i, (_, k) in enumerate(states) if k >= sc["M"] // 4]]
     cl, cw = pb["clamp_m"]
+    side_by_side = len(axes) > 1 and abs(axes[0].get_position().y0 - axes[1].get_position().y0) < 1e-6
     for r_i, (ax, idx, title) in enumerate(zip(axes, groups,
                                                pb["row_titles"] if len(axes) > 1 else [None])):
         draw.circle_obstacle(ax, ob["center"], ob["radius"], gid="obstacle")
@@ -299,11 +300,18 @@ def draw_panel_b(fig, axes, sc, cfg, states, tcm):
         ax.set_ylim(*pb["ylim_m"])
         ax.set_xticks(pb["xticks_m"])
         ax.set_yticks(pb["yticks_m"])
-        ax.set_ylabel(r"$z$ (m)")
-        if r_i == len(axes) - 1:
+        if side_by_side:                             # one row: y labels on the first only
             ax.set_xlabel(r"$x$ (m)")
-        else:
-            ax.tick_params(labelbottom=False)
+            if r_i == 0:
+                ax.set_ylabel(r"$z$ (m)")
+            else:
+                ax.tick_params(labelleft=False)
+        else:                                        # stacked: x labels on the last only
+            ax.set_ylabel(r"$z$ (m)")
+            if r_i == len(axes) - 1:
+                ax.set_xlabel(r"$x$ (m)")
+            else:
+                ax.tick_params(labelbottom=False)
         if title:
             t = ax.text(*pb["row_title_xy_m"], title, fontsize=style.FONT_SIZE, ha="right", va="top")
             t.set_gid(f"row_title_{title}")
@@ -325,7 +333,9 @@ def time_colorbar(fig, cax, tcm):
     else:
         cax.set_yticks([])
         cax.set_xticks([0, 0.5, 1])
-        cax.set_xlabel(r"time $\lambda$", labelpad=1.0)
+        t = cax.text(1.04, 0.5, r"time $\lambda$", transform=cax.transAxes, ha="left",
+                     va="center", fontsize=style.LABEL_SIZE)    # inline, right of the bar
+        t.set_gid("time_colorbar_label")
     cax.tick_params(length=2.0, pad=1.0)
     for sp in cax.spines.values():
         sp.set_linewidth(style.LW_AUX)

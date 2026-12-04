@@ -188,7 +188,7 @@ contour levels used. The loop never visits it.
 ## Figure (`draw_v2.py`)
 
 `fig_rss_teaser_v2.*` is double column, 7.16 x 2.5 in, (a) left and (b) right.
-`fig_rss_teaser_v2_single.*` is single column, 3.5 x 4.75 in, (a) above (b).
+`fig_rss_teaser_v2_single.*` is single column, 3.5 x 3.8 in: (a) on top, then the horizontal time colorbar, then (b) with outbound and return side by side (shared scale; y labels on the left one only).
 Each comes with `_gray.png` and `_deutan.png` (Machado 2009 deuteranopia,
 severity 1).
 
@@ -204,7 +204,8 @@ severity 1).
   is not drawn in (a).
 * (b) The sampled shapes in x-z (m, equal aspect), colored by lambda, clamps
   at their angles, the obstacle as a gray disk. The panel is split into two
-  rows, outbound (states 1-6) and return (6-11), with identical scales,
+  parts, outbound (states 1-6) and return (6-11), with identical scales
+  (stacked in the double-column layout, side by side in the single-column one),
   because superposing all 10 shapes hid the four nearly identical states 1-4
   and their labels.
 * Time colormap: `plasma` truncated to [0, 0.85]. It was chosen over
