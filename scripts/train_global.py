@@ -90,7 +90,7 @@ def cmd_build(a):
            "params": BR.asdict(params), "nodes": len(rm.nodes), "extends": rm.n_extends, "coarse_steps": rm.steps,
            "wall": wall, "descriptors": [BD.label(d) for d in descs],
            "descriptor_counts": {BD.label(d): sum(n.desc == d for n in rm.nodes) for d in descs},
-           "target_descriptor": BD.label(rm.target_desc), "first_found": rm.first_found,
+           "target_descriptor": BD.label(rm.target_desc), "first_found": rm.first_found, "first_found_sides": rm.first_found_sides,
            "snap_arcs": sum(n.arc == "snap" for n in rm.nodes), "failures": rm.failures,
            "kappa_start": rm.kappa0, "box": [list(map(float, b)) for b in box],
            "angles": [list(map(float, b)) for b in ang], "log": rm.log,
@@ -135,13 +135,18 @@ def cmd_refine(a):
     build = json.loads(Path(a.roadmap).with_suffix(".json").read_text())
     stem = f"{a.target}_{a.rule}_{a.refiner}{a.tag}_s{a.seed}"
     t0 = time.time()
-    cands = BR.query(rm, target_shape, nodes, n_c=a.n_candidates, M=M)
+    q_t = np.array(env.q, float)
+    q_t[:env.n_pos] = target_shape.ravel()
+    tsides = BD.sides(BD.descriptor(env, q_t))
+    cands = BR.query(rm, target_shape, nodes, n_c=a.n_candidates, M=M,
+                     target_sides=None if a.loss_only else tsides)
     t_query = time.time() - t0
     rows = []
     for c in cands:
         rep = replay(env, cp, c["U"], target_shape, nodes)
         rep["desc_match"] = rep.get("desc_seq") == c["desc_labels"]
         rows.append({"node": c["node"], "coarse_rms": c["rms"], "coarse_desc_seq": c["desc_labels"],
+                     "coarse_target_sides": bool(c["target_sides"]),
                      "coarse_kappa_min": c["kappa_min"], "length": c["length"], "cost": c["cost"],
                      "coarse_snap_step": c["snap_step"], "path_nodes": c["n_nodes"], "replay": rep})
     n_replays = len(rows)
@@ -149,8 +154,9 @@ def cmd_refine(a):
     ok = [i for i, r in enumerate(rows) if r["replay"]["ok"]]
     rec = {"task": "global", "status": "done", "scene": a.scene, "target": a.target, "rule": a.rule,
            "refiner": a.refiner, "seed": a.seed, "tag": a.tag, "roadmap": str(a.roadmap),
-           "build": {k: build[k] for k in ("nodes", "extends", "coarse_steps", "wall", "descriptors",
-                                           "first_found", "snap_arcs", "nv")},
+           "target_sides": list(tsides), "query": "loss only" if a.loss_only else "target sides first",
+           "build": {k: build.get(k) for k in ("nodes", "extends", "coarse_steps", "wall", "descriptors",
+                                               "first_found", "first_found_sides", "snap_arcs", "nv")},
            "query_time": t_query, "replay_time": t_global - t_query, "fine_replays": n_replays,
            "candidates": rows, "chosen": None, "local": None}
     rpath = gdir / f"{stem}.json"
@@ -159,7 +165,11 @@ def cmd_refine(a):
         rpath.write_text(json.dumps(rec, indent=1, default=S._json_default))
         print(f"[{stem}] no admissible candidate: {[r['replay']['reason'] for r in rows]}", flush=True)
         return
-    best = min(ok, key=lambda i: rows[i]["replay"]["rms"])
+    # the warm start: the best replay that ends on the target's peg sides, else the best replay
+    on_t = [i for i in ok if not a.loss_only
+            and tuple(1 if ch.lower() == "a" else -1 for ch in rows[i]["replay"]["final_desc"])
+            == tuple(tsides)]
+    best = min(on_t or ok, key=lambda i: rows[i]["replay"]["rms"])
     ch = rows[best]
     U = cands[best]["U"]
     cand_npz = gdir / f"{stem}_cand.npz"
@@ -169,7 +179,7 @@ def cmd_refine(a):
     freeze = None if last_snap is None or a.no_freeze else int(last_snap) + 1
     if freeze is not None and freeze >= M:
         freeze = M - 1
-    rec["chosen"] = {"index": best, "freeze_before": freeze, "last_snap_step": last_snap, "cand_npz": str(cand_npz)}
+    rec["chosen"] = {"index": best, "on_target_sides": best in on_t, "freeze_before": freeze, "last_snap_step": last_snap, "cand_npz": str(cand_npz)}
     budget = BUDGET - n_replays
     tag = f"_{a.rule}{a.tag}"
     common = ["--config", str(a.config), "--out", str(gdir), "--target", a.target, "--init-U", str(cand_npz)]
@@ -232,6 +242,8 @@ def main():
         ap.add_argument("--kappa-min", dest="kappa_min", default=None,
                         help="'auto' (half the candidate's smallest margin) or a value; default off")
         ap.add_argument("--no-freeze", dest="no_freeze", action="store_true")
+        ap.add_argument("--loss-only", dest="loss_only", action="store_true",
+                        help="rank candidates by loss alone (no preference for the target's peg sides)")
         ap.add_argument("--greedy-cap", dest="greedy_cap", type=float, default=0.005)
         ap.add_argument("--tag", default="")
     a = ap.parse_args(argv)

@@ -63,8 +63,8 @@ class RoadmapParams:
     p_floor: float = 0.2            # KPIECE: uniform choice among occupied cells
     r_s: float = 0.06               # KPIECE: sample ball radius (pose metric)
     stretch: float = 0.995          # gripper distance <= stretch * rod length
-    max_extends: int = 600          # budget: extend calls
-    max_steps: int = 6000           # budget: coarse quasi-static steps
+    max_extends: int = 1500         # budget: extend calls
+    max_steps: int = 12000          # budget: coarse quasi-static steps
     seed: int = 0
 
 
@@ -105,8 +105,9 @@ class BranchRoadmap:
         self.steps = 0
         self.n_extends = 0
         self.failures: dict = {}
-        self.log = {k: [] for k in ("iter", "nodes", "n_desc", "found_target", "steps", "wall")}
+        self.log = {k: [] for k in ("iter", "nodes", "n_desc", "found_target", "found_sides", "steps", "wall")}
         self.first_found = None
+        self.first_found_sides = None                # the target's peg sides, contacts aside
         self.t0 = time.time()
         info_state = dict(start_state)
         info_state["last_factor"] = None
@@ -185,6 +186,9 @@ class BranchRoadmap:
         self.cells.setdefault(self.cell_of(node), []).append(i)
         if (self.first_found is None and self.target_desc is not None and node.desc == self.target_desc):
             self.first_found = self.n_extends
+        if (self.first_found_sides is None and self.target_desc is not None
+                and BD.sides(node.desc) == BD.sides(self.target_desc)):
+            self.first_found_sides = self.n_extends
         return i
 
     def descriptors(self):
@@ -311,12 +315,13 @@ class BranchRoadmap:
                 self.extend(i, u)
             found = self.first_found is not None
             for k, v in (("iter", self.n_extends), ("nodes", len(self.nodes)), ("n_desc", len(self.descriptors())),
-                         ("found_target", found), ("steps", self.steps), ("wall", time.time() - self.t0)):
+                         ("found_target", found), ("found_sides", self.first_found_sides is not None),
+                         ("steps", self.steps), ("wall", time.time() - self.t0)):
                 self.log[k].append(v)
             if verbose and (self.n_extends % log_every == 0):
                 print(f"[{self.rule} s{p.seed}] it {self.n_extends}: {len(self.nodes)} nodes, "
                       f"{len(self.descriptors())} descriptors {[BD.label(d) for d in self.descriptors()]}, "
-                      f"target found at {self.first_found}, {self.steps} steps, {time.time() - self.t0:.0f}s",
+                      f"target found at {self.first_found} (sides {self.first_found_sides}), {self.steps} steps, {time.time() - self.t0:.0f}s",
                       flush=True)
         return self
 
@@ -350,6 +355,7 @@ class BranchRoadmap:
             pickle.dump({"rule": self.rule, "params": asdict(self.p), "u0": self.u0, "nodes": self.nodes,
                          "box": self.box, "ang_lim": self.ang_lim, "keepout": self.keepout,
                          "target_desc": self.target_desc, "log": self.log, "first_found": self.first_found,
+                         "first_found_sides": self.first_found_sides,
                          "steps": self.steps, "n_extends": self.n_extends, "failures": self.failures,
                          "wall": time.time() - self.t0}, f)
 
@@ -367,7 +373,7 @@ def prolong(X_coarse, nv_fine):
     return np.column_stack([np.interp(s_f, s_c, X[:, c]) for c in range(3)])
 
 
-def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1.5):
+def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1.1, target_sides=None):
     """Candidate motions of the roadmap ``rm`` (a :class:`BranchRoadmap` or a loaded dict) for a target.
 
     Every node is ranked by the task loss of its prolongated state (coarse -> fine,
@@ -377,6 +383,12 @@ def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1
     ``n_c`` groups with the lowest loss are returned, best first, each with its
     ``M`` resampled commands (dlo_rrt.resample_path) and the last step that is part of
     a snap arc (``snap_step``, -1 when the path has none).
+
+    ``target_sides`` (the peg sides of the target shape, :func:`branch_descriptor.sides`):
+    groups whose path ends on those sides come first, the rest by loss after them.  The
+    target's label is a property of the target shape alone; ranking by loss alone puts
+    nodes of a wrong branch first whenever they are closer in RMS (exp4 Other: four
+    below-both-pegs groups at 40-43 mm ahead of the target-side one at 43.6 mm).
     """
     get = (lambda k: getattr(rm, k)) if not isinstance(rm, dict) else (lambda k: rm[k])
     nodes = get("nodes")
@@ -399,8 +411,9 @@ def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1
         rec["rms"] = float(np.sqrt(rec["loss"]))
         rec["desc_labels"] = list(key)
         rec["cost"] = rec["length"] + c_kappa / max(rec["kappa_min"], 1e-12)
+        rec["target_sides"] = target_sides is not None and BD.sides(rec["desc_seq"][-1]) == tuple(target_sides)
         picks.append(rec)
-    picks.sort(key=lambda r: r["loss"])
+    picks.sort(key=lambda r: (not r["target_sides"], r["loss"]))
     out = []
     k = len(get("u0")) // 2
     for rec in picks[:n_c]:

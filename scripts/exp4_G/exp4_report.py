@@ -254,11 +254,12 @@ def coverage_files(base, out):
         it = np.asarray(recs[0]["log"]["iter"][:n])
         nd = np.mean([r["log"]["n_desc"][:n] for r in recs], axis=0)
         ft = np.mean([np.asarray(r["log"]["found_target"][:n], float) for r in recs], axis=0)
+        fs = np.mean([np.asarray(r["log"]["found_sides"][:n], float) for r in recs], axis=0)
         st = np.mean([r["log"]["steps"][:n] for r in recs], axis=0)
         idx = np.unique(np.r_[np.arange(0, n, max(1, n // 200)), n - 1])
         name = f"coverage_{rule}.dat" if start == "weave" else f"coverage_{rule}_{start}.dat"
-        write_dat(out / name, ["iter", "n_desc", "found_target", "coarse_steps"],
-                  [[int(it[i]), nd[i], ft[i], st[i]] for i in idx])
+        write_dat(out / name, ["iter", "n_desc", "found_target", "found_sides", "coarse_steps"],
+                  [[int(it[i]), nd[i], ft[i], fs[i], st[i]] for i in idx])
     return info
 
 
@@ -381,12 +382,14 @@ def summary_md(base, runs, table, cov, nfl, fd):
     if cov:
         L += ["", "## Planner coverage (roadmaps, mean over seeds)", "",
               "| start | rule | seeds | nodes | descriptors found | target descriptor found | first found (extend) "
-              "| coarse steps | wall [s] |", "|---|---|---|---|---|---|---|---|---|"]
+              "| target sides found | first (extend) | coarse steps | wall [s] |", "|---|---|---|---|---|---|---|---|---|---|---|"]
         for (start, rule), recs in sorted(cov.items()):
             ff = [r["first_found"] for r in recs if r["first_found"] is not None]
+            fsd = [r["first_found_sides"] for r in recs if r.get("first_found_sides") is not None]
             L.append(f"| {start} | {rule} | {len(recs)} | {fnum(np.mean([r['nodes'] for r in recs]), 4)} | "
                      f"{fnum(np.mean([len(r['descriptors']) for r in recs]), 3)} | {len(ff)}/{len(recs)} | "
-                     f"{fnum(np.median(ff), 4) if ff else '—'} | {fnum(np.mean([r['coarse_steps'] for r in recs]), 4)} | "
+                     f"{fnum(np.median(ff), 4) if ff else '—'} | {len(fsd)}/{len(recs)} | "
+                     f"{fnum(np.median(fsd), 4) if fsd else '—'} | {fnum(np.mean([r['coarse_steps'] for r in recs]), 4)} | "
                      f"{fnum(np.mean([r['wall'] for r in recs]), 3)} |")
     if nfl:
         L += ["", "## No-free-lunch histogram (random network initializations, terminal descriptor)", ""]
