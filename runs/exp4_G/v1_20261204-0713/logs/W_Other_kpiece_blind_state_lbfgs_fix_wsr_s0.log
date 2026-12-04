@@ -1,0 +1,59 @@
+[S2_kpiece_blind_state_lbfgs_fix_wsr_s0] 5 candidates, best replay 57.82 mm (['bb', 'Bb', 'bb', 'Bb', 'BB', 'bB', 'BB', 'bB', 'BB', 'bB', 'bA'], coarse ['bb', 'Bb', 'bb', 'Bb', 'BB', 'bB', 'BB', 'bB', 'BB', 'Bb', 'BB', 'bB', 'bA']), freeze before 98; refining with state_lbfgs
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: rates (P = 12), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 245 rollouts | 20 failed rollouts;  workspace: reject
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 57.82 mm, pegs touched at the end [False, True], onset [8, 31]
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 001] rms=  55.892 mm  rollouts=12  snaps=0  pen=0.256 mm  t=   33.1s  L_bnd=3.73e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1.02e+03 ls=11
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 002] rms=  53.157 mm  rollouts=14  snaps=0  pen=0.315 mm  t=   37.4s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.364 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 003] rms=  52.774 mm  rollouts=15  snaps=0  pen=0.254 mm  t=   39.5s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 004] rms=  50.632 mm  rollouts=17  snaps=0  pen=0.417 mm  t=   43.8s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=2 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 005] rms=  48.960 mm  rollouts=18  snaps=0  pen=0.414 mm  t=   45.9s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 006] rms=  47.570 mm  rollouts=21  snaps=0  pen=0.303 mm  t=   55.6s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1.41 ls=3
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 007] rms=  46.649 mm  rollouts=22  snaps=0  pen=0.256 mm  t=   58.9s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 008] rms=  45.717 mm  rollouts=24  snaps=0  pen=0.214 mm  t=   65.5s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.147 ls=3
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 009] rms=  44.873 mm  rollouts=25  snaps=0  pen=0.201 mm  t=   68.7s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 010] rms=  43.376 mm  rollouts=26  snaps=0  pen=0.201 mm  t=   71.7s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 011] rms=  42.770 mm  rollouts=27  snaps=0  pen=0.201 mm  t=   74.6s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 012] rms=  41.803 mm  rollouts=29  snaps=0  pen=0.201 mm  t=   81.2s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=2 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 013] rms=  41.466 mm  rollouts=30  snaps=0  pen=0.201 mm  t=   84.5s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 014] rms=  41.013 mm  rollouts=31  snaps=0  pen=0.201 mm  t=   87.8s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 015] rms=  40.640 mm  rollouts=32  snaps=0  pen=0.201 mm  t=   91.3s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 016] rms=  40.581 mm  rollouts=33  snaps=0  pen=0.201 mm  t=   94.6s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 017] rms=  40.575 mm  rollouts=38  snaps=0  pen=0.201 mm  t=  111.1s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.0539 ls=5
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 018] rms=  40.573 mm  rollouts=41  snaps=0  pen=0.201 mm  t=  120.7s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.145 ls=3
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 019] rms=  40.564 mm  rollouts=42  snaps=0  pen=0.201 mm  t=  124.0s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 020] rms=  40.558 mm  rollouts=43  snaps=0  pen=0.201 mm  t=  127.3s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 021] rms=  40.552 mm  rollouts=44  snaps=0  pen=0.201 mm  t=  130.6s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 022] rms=  40.535 mm  rollouts=45  snaps=0  pen=0.201 mm  t=  134.0s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 023] rms=  40.518 mm  rollouts=46  snaps=0  pen=0.201 mm  t=  137.3s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 024] rms=  40.498 mm  rollouts=48  snaps=0  pen=0.201 mm  t=  144.2s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.364 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 025] rms=  40.324 mm  rollouts=50  snaps=0  pen=0.201 mm  t=  151.0s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=2 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 026] rms=  39.793 mm  rollouts=51  snaps=0  pen=0.201 mm  t=  154.3s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 027] rms=  39.162 mm  rollouts=52  snaps=0  pen=0.201 mm  t=  157.7s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 028] rms=  38.688 mm  rollouts=53  snaps=0  pen=0.201 mm  t=  160.6s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 029] rms=  38.440 mm  rollouts=55  snaps=0  pen=0.201 mm  t=  167.2s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.223 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 030] rms=  38.358 mm  rollouts=58  snaps=0  pen=0.201 mm  t=  177.2s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.0591 ls=3
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 031] rms=  38.292 mm  rollouts=60  snaps=0  pen=0.201 mm  t=  183.8s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.49 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 032] rms=  38.200 mm  rollouts=61  snaps=0  pen=0.201 mm  t=  187.2s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 033] rms=  38.155 mm  rollouts=62  snaps=0  pen=0.201 mm  t=  190.5s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 034] rms=  38.143 mm  rollouts=63  snaps=0  pen=0.201 mm  t=  193.8s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 035] rms=  37.996 mm  rollouts=64  snaps=0  pen=0.201 mm  t=  197.2s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 036] rms=  36.409 mm  rollouts=65  snaps=0  pen=0.201 mm  t=  200.5s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 037] rms=  35.177 mm  rollouts=66  snaps=0  pen=0.201 mm  t=  203.9s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 038] rms=  33.891 mm  rollouts=67  snaps=0  pen=0.201 mm  t=  207.3s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 039] rms=  32.923 mm  rollouts=68  snaps=0  pen=0.201 mm  t=  210.7s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 040] rms=  32.691 mm  rollouts=69  snaps=0  pen=0.201 mm  t=  214.1s  L_bnd=3.11e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 041] rms=  32.506 mm  rollouts=70  snaps=0  pen=0.201 mm  t=  217.5s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 042] rms=  32.474 mm  rollouts=71  snaps=0  pen=0.201 mm  t=  220.9s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 043] rms=  32.461 mm  rollouts=73  snaps=0  pen=0.201 mm  t=  227.6s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.668 ls=2
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 044] rms=  32.457 mm  rollouts=74  snaps=0  pen=0.201 mm  t=  231.0s  L_bnd=3.1e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 045] rms=  32.415 mm  rollouts=75  snaps=0  pen=0.201 mm  t=  234.4s  L_bnd=3.3e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 046] rms=  32.362 mm  rollouts=76  snaps=0  pen=0.201 mm  t=  237.8s  L_bnd=3.44e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0 it 047] rms=  32.319 mm  rollouts=78  snaps=0  pen=0.201 mm  t=  244.5s  L_bnd=4.58e-14 keepout=+9.47 mm (edge +9.47 mm)  alpha=0.188 ls=5
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0] stopped: 20 failed rollouts (last: workspace (+3.48e-06))
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0_shape.{pdf,svg}  3.50 x 2.85 in (88.9 x 72.5 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[S2_rates_state_lbfgs_kpiece_blind_fix_wsr_s0] final rms 32.319 mm (best 32.313 mm), solved False, 47 updates, 81 rollouts, 20 failed, max penetration 0.201 mm, 254s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global
