@@ -182,6 +182,7 @@ ANGLES = ("yaw", "pitch", "roll")
 
 
 WITH_W = True               # phase W (workspace enforced, tags/methods *_wsr); off with --without-W
+WITH_G = True               # phase G (tags *_G_*); off with --without-G
 
 
 def included(scene, rule, refiner, tag):
@@ -193,7 +194,7 @@ def included(scene, rule, refiner, tag):
     if tag.endswith("_wsr"):
         return WITH_W and scene == "Other" and rule in ("rrt_blind", "kpiece_blind")
     if "_G_" in tag:
-        return scene == "Other" and rule in ("rrt_blind", "rrt_aware")
+        return WITH_G and scene == "Other" and rule in ("rrt_blind", "rrt_aware")
     if scene == "Other":
         return True
     if scene == "Snap":
@@ -562,7 +563,7 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=N
          "replays at relative 1e-6. Descriptor labels: one letter per peg (left, right), a/b = rod above/below "
          "the peg, upper case = touching. Target descriptor: " + str(tlabel) + ".", "",
          "Included: phases A1-A4, A3b (with the Other runs of B5 as its target-sides-first arm), F4, F5"
-         + (", W" if WITH_W else " (W not yet)") + ". "
+         + (", W" if WITH_W else " (W not yet)") + (", G" if WITH_G else " (G not yet)") + ". "
          "Excluded: B7 (the margin it used is the start's twist mode, see Margin), B5 on Snap and Same "
          "(not part of this report).", ""]
     if main_t is not None:
@@ -727,9 +728,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--directory", type=Path, required=True)
     p.add_argument("--without-W", dest="without_w", action="store_true", help="leave phase W out")
+    p.add_argument("--without-G", dest="without_g", action="store_true", help="leave phase G out")
     a = p.parse_args()
-    global WITH_W
-    WITH_W = not a.without_w
+    global WITH_W, WITH_G
+    WITH_W, WITH_G = not a.without_w, not a.without_g
     base = a.directory.resolve()
     out = base / "paper_data"
     if out.is_dir():
