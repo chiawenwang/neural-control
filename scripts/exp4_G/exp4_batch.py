@@ -16,6 +16,7 @@ B7  Snap margin ablation (--kappa-min; invalid: the margin is set by the start's
 A3b query ablation on Other: --loss-only, both refiners, all four rules
 F4  refinement fixes (--freeze-rule last_change, greedy --enforce-workspace) on the existing roadmaps
 F5  rrt_aware / kpiece_aware rebuilt selecting by peg sides (--select-desc sides), refined with the fixes
+W   main-table runs with the workspace enforced and the fold margin recorded (tag _wsr)
 
 A job is skipped when its result is complete, so ``run`` resumes a stopped batch.  Several
 supervisors may run at once on disjoint phases.  Every job's log is in D/logs/<key>.log.
@@ -145,7 +146,7 @@ def plan(base):
         prio = 24 if phase == "F4" else 23
         if variant:
             for s in SEEDS:
-                jobs.append(roadmap("weave", "Other", rule, s, phase, 25, variant=variant))
+                jobs.append(roadmap("weave", "Other", rule, s, phase, 30, variant=variant))
         for s in SEEDS:
             for refiner in ("state_lbfgs", "greedy"):
                 jobs.append(refine("Other", rule, refiner, s, phase, prio, extra=fix, tag=f"{variant}_fix",
@@ -154,6 +155,32 @@ def plan(base):
                                    tag=f"{variant}_loss_fix", variant=variant))
             jobs.append(refine("Snap", rule, "state_lbfgs", s, phase, prio, extra=fix, tag=f"{variant}_fix",
                                variant=variant))
+    # W: the main-table runs again with the workspace enforced (L-BFGS --workspace reject, greedy
+    # --enforce-workspace; both with the box widened to the start pose and the initialization,
+    # --workspace-hull) and the fold margin recorded (--margin-schur); tag _wsr
+    hull = ("--workspace-hull", "--margin-schur")
+    for scene, (T, start) in SCENES.items():
+        out = base / scene
+        common = ["--config", config(base, scene), "--out", str(out), "--target", T]
+        for s in SEEDS:
+            jobs.append(Job(f"W_{scene}_state_lbfgs_s{s}", "W", tuple(
+                TRAIN + ["train", "--batch-output"] + common + ["--seed", str(s), "--param", "rates",
+                                                             "--grad-method", "state", "--optimizer", "lbfgs",
+                                                             "--track-branch", "--workspace", "reject", *hull,
+                                                             "--tag", "_wsr"]),
+                str(out / f"{T}_rates_state_lbfgs_wsr_s{s}.json"), priority=15))
+            jobs.append(Job(f"W_{scene}_greedy_s{s}", "W", tuple(
+                TRAIN + ["greedy"] + common + ["--init-U", str(out / "inits" / f"{T}_s{s}.npz"), "--seed", str(s),
+                                               "--cap", str(GREEDY_CAP), "--enforce-workspace", *hull,
+                                               "--tag", "_wsr"]),
+                str(out / f"{T}_greedy_state_greedy_wsr_s{s}.json"), kind="greedy", priority=15))
+    wsr = fix + ("--lbfgs-workspace", "reject") + hull
+    for rule in ("rrt_blind", "kpiece_blind"):
+        for s in SEEDS:
+            for refiner in ("state_lbfgs", "greedy"):
+                jobs.append(refine("Other", rule, refiner, s, "W", 14, extra=wsr, tag="_fix_wsr"))
+                jobs.append(refine("Other", rule, refiner, s, "W", 14, extra=wsr + ("--loss-only",),
+                                   tag="_loss_fix_wsr"))
     return sorted(jobs, key=lambda j: -j.priority)
 
 

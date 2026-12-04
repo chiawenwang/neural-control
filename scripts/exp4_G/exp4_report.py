@@ -141,7 +141,9 @@ class Run:
 def load_local(base, scene, method, seed):
     T = SCENES[scene]
     stem = {"local_lbfgs": f"{T}_rates_state_lbfgs_s{seed}", "local_greedy": f"{T}_greedy_state_greedy_s{seed}",
-            "aimed": f"{T}_endpose20aimed_state_none_s{seed}"}[method]
+            "aimed": f"{T}_endpose20aimed_state_none_s{seed}",
+            "local_lbfgs_wsr": f"{T}_rates_state_lbfgs_wsr_s{seed}",
+            "local_greedy_wsr": f"{T}_greedy_state_greedy_wsr_s{seed}"}[method]
     s = jload(base / scene / f"{stem}.json")
     z = np.load(base / scene / f"{stem}.npz") if s is not None else None
     return Run(scene, method, seed, s, z)
@@ -161,9 +163,18 @@ def load_global(base, scene, rule, refiner, seed, tag=""):
 
 
 #: Global variants by run-name tag: (query, refinement, roadmap selection label).
+#: refinement: old (A3), fixed (F4/F5: freeze at the last descriptor change, greedy inside the workspace;
+#: L-BFGS in the config's record mode), fixed_reject (W: L-BFGS --workspace reject, both with the box
+#: widened to the start pose and the initialization).
 VARIANTS = {"": ("sides_first", "old", "full"), "_loss": ("loss_only", "old", "full"),
             "_fix": ("sides_first", "fixed", "full"), "_loss_fix": ("loss_only", "fixed", "full"),
-            "_sides_fix": ("sides_first", "fixed", "sides"), "_sides_loss_fix": ("loss_only", "fixed", "sides")}
+            "_sides_fix": ("sides_first", "fixed", "sides"), "_sides_loss_fix": ("loss_only", "fixed", "sides"),
+            "_fix_wsr": ("sides_first", "fixed_reject", "full"),
+            "_loss_fix_wsr": ("loss_only", "fixed_reject", "full")}
+LOCAL = ("local_greedy", "local_lbfgs", "aimed", "local_greedy_wsr", "local_lbfgs_wsr")
+#: the angle controls of the gripper (columns 9-11 of a command): azimuth theta = yaw, elevation
+#: phi = pitch, gamma = roll about the gripper axis (the code calls it "yaw")
+ANGLES = ("yaw", "pitch", "roll")
 
 
 def included(scene, rule, refiner, tag):
@@ -172,6 +183,8 @@ def included(scene, rule, refiner, tag):
     F4/F5 reruns.  Not included: B7 (invalid margin), B5 on Snap / Same."""
     if tag not in VARIANTS:
         return False
+    if tag.endswith("_wsr"):
+        return scene == "Other" and rule in ("rrt_blind", "kpiece_blind")
     if scene == "Other":
         return True
     if scene == "Snap":
@@ -182,7 +195,7 @@ def included(scene, rule, refiner, tag):
 def collect(base):
     runs = {}
     for scene in SCENES:
-        for m in ("local_greedy", "local_lbfgs", "aimed"):
+        for m in LOCAL:
             rs = [load_local(base, scene, m, s) for s in SEEDS]
             if any(r.ok for r in rs):
                 runs[scene, m] = rs
@@ -209,7 +222,7 @@ def split_method(m):
 
 
 def method_order(methods):
-    first = ["local_greedy", "local_lbfgs", "aimed"]
+    first = list(LOCAL)
     rest = [f"{r}_{f}{t}" for t in VARIANTS for r in RULES for f in REFINERS]
     return [m for m in first + rest if m in methods]
 
@@ -225,6 +238,49 @@ def target_label(base):
     q = np.array(cp["q"], float)
     q[:env.n_pos] = shape.ravel()
     return BD.label(BD.descriptor(env, q))
+
+
+ANGLE_LIMITS = None          # (lo, hi) of the gripper angles from the scene config (set in main)
+
+
+def angle_excess(r):
+    """Largest excess [rad] of the final motion's yaw, pitch, roll over the workspace angle limits."""
+    A = np.asarray(r.z["U_final"], float)[:, 9:12]
+    lo, hi = ANGLE_LIMITS
+    return [float(v) for v in np.max(np.maximum(A - hi, 0.0) + np.maximum(lo - A, 0.0), axis=0)]
+
+
+def table_workspace(runs, out):
+    """Record mode (the v2 config) next to reject mode (W), per run: final RMS, robust, angle excess."""
+    pairs = []
+    for sc in SCENES:
+        pairs += [(sc, m, f"{m}_wsr") for m in ("local_greedy", "local_lbfgs")]
+    for rule in ("rrt_blind", "kpiece_blind"):
+        for ref in REFINERS:
+            for t in ("_fix", "_loss_fix"):
+                pairs.append(("Other", f"{rule}_{ref}{t}", f"{rule}_{ref}{t}_wsr"))
+    rows, agg = [], []
+    for sc, a, b in pairs:
+        ra, rb = runs.get((sc, a)) or [], runs.get((sc, b)) or []
+        if not ra or not rb:
+            continue
+        da, db = {r.seed: r for r in ra}, {r.seed: r for r in rb}
+        for sd in SEEDS:
+            row = [sc, a, sd]
+            for r in (da.get(sd), db.get(sd)):
+                if r is None or not r.ok:
+                    row += [None, None, None, None, None]
+                else:
+                    row += [None if r.final_rms is None else 1e3 * r.final_rms, int(r.solved_robust),
+                            *(angle_excess(r) if r.z is not None else [None] * 3)]
+            rows.append(row)
+        agg.append([sc, a, len(ra), sum(r.solved_robust for r in ra), len(rb), sum(r.solved_robust for r in rb)])
+    hdr = ["scene", "method", "seed"] + [f"{m}_{c}" for m in ("record", "reject")
+                                         for c in ("rms", "robust", *[f"{x}_excess" for x in ANGLES])]
+    write_dat(out / "table_workspace.dat", hdr, rows)
+    write_dat(out / "table_workspace_summary.dat", ["scene", "method", "n_record", "robust_record", "n_reject",
+                                                    "robust_reject"], agg)
+    return hdr, rows, agg
 
 
 def chosen_info(r, tlabel):
@@ -249,10 +305,11 @@ def table_local(runs, out):
     for sc in SCENES:
         init_end = {r.seed: sides_of((r.branch.get("init_desc_seq") or [None])[-1])
                     for r in runs.get((sc, "local_lbfgs"), []) if r.ok}
-        for m in ("local_greedy", "local_lbfgs", "aimed"):
+        for m in LOCAL:
             rs = runs.get((sc, m)) or []
             if not rs:
                 continue
+            exc = np.array([angle_excess(r) for r in rs if r.ok and r.z is not None] or [[np.nan] * 3])
             fr = [r.final_rms for r in rs if r.final_rms is not None]
             fs = [sides_of((r.branch.get("final_desc_seq") or [None])[-1]) if r.ok else None for r in rs]
             kept = sum(1 for r, f in zip(rs, fs) if f is not None and f == init_end.get(r.seed))
@@ -260,9 +317,10 @@ def table_local(runs, out):
             rows.append([sc, m, len(rs), sum(r.solved_plain for r in rs), sum(r.solved_robust for r in rs),
                          1e3 * min(fr) if fr else None, 1e3 * max(fr) if fr else None,
                          ",".join(f or "-" for f in fs), ",".join(init_end.get(r.seed) or "-" for r in rs), kept,
-                         float(np.median(r25)) if r25 else None])
+                         float(np.median(r25)) if r25 else None, *np.nanmax(exc, axis=0)])
     write_dat(out / "table_local.dat", ["scene", "method", "n", "solved", "robust", "rms_min", "rms_max",
-                                        "final_sides", "init_end_sides", "branch_kept", "r25_median"], rows)
+                                        "final_sides", "init_end_sides", "branch_kept", "r25_median",
+                                        *[f"max_{a}_excess" for a in ANGLES]], rows)
     return rows
 
 
@@ -292,7 +350,9 @@ def table_global(runs, out, tlabel):
                             None if rep_rms is None else 1e3 * rep_rms, int(bool(has)),
                             sides_of((r.branch.get("final_desc_seq") or [None])[-1]) or "-",
                             (r.branch.get("final_desc_seq") or ["-"])[-1], r.total_rollouts,
-                            c.get("freeze_before"), r.fine_replays])
+                            c.get("freeze_before"), r.fine_replays,
+                            *(angle_excess(r) if r.ok and r.z is not None else [None] * 3),
+                            r.branch.get("final_kappa_schur_min")])
         cond.append([sc, rule, ref, q, fix, sel, n[1, 1], n[1, 0], n[0, 1], n[0, 0]])
     key = lambda row: (list(SCENES).index(row[0]), row[4], row[3], row[5], RULES.index(row[1]), row[2])  # noqa: E731
     rows.sort(key=key)
@@ -303,7 +363,8 @@ def table_global(runs, out, tlabel):
                                                "r25_median"], rows)
     write_dat(out / "table_global_runs.dat", hdr + ["seed", "solved", "robust", "final_rms", "chosen_final",
                                                     "chosen_replay_rms", "chosen_BA", "final_sides", "final_desc",
-                                                    "rollouts", "freeze_before", "fine_replays"], per_run)
+                                                    "rollouts", "freeze_before", "fine_replays",
+                                                    *[f"{a}_excess" for a in ANGLES], "kappa_schur_min"], per_run)
     write_dat(out / "table_global_BA.dat", hdr + ["BA_solved", "BA_unsolved", "noBA_solved", "noBA_unsolved"], cond)
     return rows, per_run, cond
 
@@ -446,7 +507,7 @@ def _md_table(header, rows):
     return out
 
 
-def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel):
+def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=None):
     batch = jload(base / "batch.json") or {}
     rows_g, per_run, cond = glob
     L = [f"# Experiment 4 (global sampling) -- {base.name}", "",
@@ -459,8 +520,13 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel):
          "Excluded: B7 (the margin it used is the start's twist mode, see Margin), B5 on Snap and Same "
          "(not part of this report).", ""]
     L += ["## Local methods (from each scene's 5 initializations)", ""]
+    L += ["Methods ending in _wsr: the workspace enforced (L-BFGS --workspace reject, greedy "
+          "--enforce-workspace, box widened to the start pose and the initialization). Angle excess: the largest "
+          "excess [rad] of the final motion's yaw (azimuth theta), pitch (elevation phi) and roll (gamma, the "
+          "code's 'yaw') over the workspace limits.", ""]
     L += _md_table(["scene", "method", "n", "solved", "robust", "RMS min [mm]", "RMS max [mm]", "final sides",
-                    "init end sides", "branch kept", "median rollouts to 2.5 mm"], local)
+                    "init end sides", "branch kept", "median rollouts to 2.5 mm", "max yaw excess",
+                    "max pitch excess", "max roll excess"], local)
     if fd:
         L += ["", "Finite-difference check (rates, seed 0, 4 directions, Newton tol x1e-3):", ""]
         L += _md_table(["scene", "state rel. err median", "state rel. err max", "proxy rel. err median",
@@ -505,6 +571,13 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel):
                 cells.append("—" if r is None else f"{fnum(r[9], 3)}{' R' if r[8] else ''} ({r[10]})")
             out_rows.append(list(k) + [f"{fix}/{sel}"] + cells)
     L += _md_table(hdr, out_rows)
+    if ws and ws[1]:
+        hdr, rows, agg = ws
+        L += ["", "## Workspace: record mode (v2 config) vs reject mode, per run", "",
+              "Robust solved per method:", ""]
+        L += _md_table(["scene", "method", "runs record", "robust record", "runs reject", "robust reject"], agg)
+        L += [""]
+        L += _md_table(hdr, rows)
     if cov_first:
         L += ["", "## Coverage: first extend reaching the target peg sides / the exact target descriptor (per seed)", ""]
         grouped = {}
@@ -606,6 +679,11 @@ def main():
     out.mkdir(exist_ok=True)
     runs = collect(base)
     tlabel = target_label(base)
+    global ANGLE_LIMITS
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import train_shape as S
+    lo, hi = S.workspace_bounds(S.experiment_config(base / "config" / "task_Other.yaml"), 6)
+    ANGLE_LIMITS = (lo[3:], hi[3:])
     local = table_local(runs, out)
     glob = table_global(runs, out, tlabel)
     conv_files(runs, out)
@@ -615,7 +693,8 @@ def main():
     shape_files(runs, base, out)
     fd = fd_checks(base, out)
     margin = margin_files(base, out)
-    summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel)
+    ws = table_workspace(runs, out)
+    summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws)
     design_md(base, cov_info)
     print(f"-> {out} ({len(list(out.iterdir()))} files), {base / 'summary.md'}, {base / 'design.md'}")
 
