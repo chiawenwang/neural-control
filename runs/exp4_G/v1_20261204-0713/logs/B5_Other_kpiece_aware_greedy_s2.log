@@ -1,0 +1,15 @@
+[S2_kpiece_aware_greedy_s2] 5 candidates, best replay 55.06 mm (['bb', 'Bb', 'BB', 'bB', 'bA', 'bB', 'bA', 'bB', 'bA'], coarse ['bb', 'Bb', 'BB', 'bB', 'bA', 'bB', 'bA', 'bB', 'bA']), freeze before None; refining with greedy
+Greedy on S2: step cap 0.005 (from --cap), max steps 800, alphas [1.0, 0.5, 0.25]
+  step   10  lam 1.00  rms target   53.9 mm  final target   53.9 mm  u_c [ 0.316 -0.034  0.258  0.518  1.369  0.926]  twist +1.79  0s
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 80.492 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+  step   20  lam 1.00  rms target   51.3 mm  final target   51.3 mm  u_c [ 0.32  -0.028  0.262  1.518  1.496  1.632]  twist +3.18  1s
+  step   30  lam 1.00  rms target   49.4 mm  final target   49.4 mm  u_c [ 0.334 -0.029  0.268  2.497  1.874  2.56 ]  twist +4.63  1s
+  step   40  lam 1.00  rms target   48.1 mm  final target   48.1 mm  u_c [ 0.354 -0.026  0.266  2.962  2.451  3.56 ]  twist +5.85  2s
+  step   50  lam 1.00  rms target   47.0 mm  final target   47.0 mm  u_c [ 0.369 -0.022  0.257  3.142  2.979  4.56 ]  twist +6.79  2s
+  step   60  lam 1.00  rms target   45.5 mm  final target   45.5 mm  u_c [ 0.38  -0.014  0.244  3.314  3.495  5.56 ]  twist +7.65  3s
+  step   70  lam 1.00  rms target   38.4 mm  final target   38.4 mm  u_c [0.403 0.016 0.22  3.286 3.87  6.371]  twist +8.49  8s
+  step   80  lam 1.00  rms target   36.5 mm  final target   36.5 mm  u_c [0.405 0.027 0.205 3.251 4.149 7.178]  twist +9.43  162s
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_aware_s2_shape.{pdf,svg}  3.50 x 2.86 in (88.9 x 72.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_aware_s2_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[S2_greedy_state_greedy_kpiece_aware_s2] 184 steps (trust radius below step_min), final rms 36.350 mm, solved False, admissible True , snaps 0, replay deviation 0.0, 775s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global

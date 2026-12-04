@@ -1,0 +1,304 @@
+diff --git a/scripts/exp4_G/exp4_batch.py b/scripts/exp4_G/exp4_batch.py
+index d781784..e07704a 100644
+--- a/scripts/exp4_G/exp4_batch.py
++++ b/scripts/exp4_G/exp4_batch.py
+@@ -145,7 +145,7 @@ def plan(base):
+         prio = 24 if phase == "F4" else 23
+         if variant:
+             for s in SEEDS:
+-                jobs.append(roadmap("weave", "Other", rule, s, phase, 25, variant=variant))
++                jobs.append(roadmap("weave", "Other", rule, s, phase, 30, variant=variant))
+         for s in SEEDS:
+             for refiner in ("state_lbfgs", "greedy"):
+                 jobs.append(refine("Other", rule, refiner, s, phase, prio, extra=fix, tag=f"{variant}_fix",
+diff --git a/scripts/train_global.py b/scripts/train_global.py
+index a633d9d..0518c77 100644
+--- a/scripts/train_global.py
++++ b/scripts/train_global.py
+@@ -110,22 +110,25 @@ def last_change(labels):
+     return ch[-1] - 1 if ch else None
+ 
+ 
+-def replay(env, cp, U, target_shape, nodes):
++def replay(env, cp, U, target_shape, nodes, schur=False):
+     """One fine rollout of a candidate: RMS, descriptor sequence, snaps, smallest margin, and the
+     last step at which the descriptor (``last_change``) and the peg sides (``last_change_sides``)
+     change."""
+     env.kappa_track = True
++    env.margin_schur = bool(schur)
+     try:
+         t = time.time()
+         r = S.T.rollout(env, cp, U, keep_J="none")
+     finally:
+         env.kappa_track = False
++        env.margin_schur = False
+     out = {"ok": bool(r["ok"]), "reason": r["reason"], "snaps": int(r["snaps"]), "snap_steps": r["snap_steps"],
+            "time": time.time() - t}
+     if r["ok"]:
+         L = S.T.terminal_loss(env, r["q_list"][-1], target_shape, nodes)[0]
+         labels = [BD.label(BD.descriptor(env, q)) for q in [cp["q"], *r["q_list"]]]
+         out.update(rms=float(np.sqrt(L)), kappa_min=float(r["min_kappa"]),
++                   kappa_schur_min=float(r["min_kappa_schur"]) if schur else None,
+                    desc_seq=[x for i, x in enumerate(labels) if i == 0 or x != labels[i - 1]],
+                    final_desc=labels[-1], last_change=last_change(labels),
+                    last_change_sides=last_change([x.lower() for x in labels]))
+@@ -157,7 +160,7 @@ def cmd_refine(a):
+     t_query = time.time() - t0
+     rows = []
+     for c in cands:
+-        rep = replay(env, cp, c["U"], target_shape, nodes)
++        rep = replay(env, cp, c["U"], target_shape, nodes, schur=a.margin_schur)
+         rep["desc_match"] = rep.get("desc_seq") == c["desc_labels"]
+         rows.append({"node": c["node"], "coarse_rms": c["rms"], "coarse_desc_seq": c["desc_labels"],
+                      "coarse_target_sides": bool(c["target_sides"]),
+@@ -170,7 +173,8 @@ def cmd_refine(a):
+            "refiner": a.refiner, "seed": a.seed, "tag": a.tag, "roadmap": str(a.roadmap),
+            "target_sides": list(tsides), "target_label": BD.label(tdesc),
+            "query": "loss only" if a.loss_only else "target sides first", "freeze_rule": a.freeze_rule,
+-           "greedy_workspace": bool(a.enforce_workspace),
++           "greedy_workspace": bool(a.enforce_workspace), "lbfgs_workspace": a.lbfgs_workspace,
++           "workspace_hull": bool(a.workspace_hull),
+            "build": {k: build.get(k) for k in ("nodes", "extends", "coarse_steps", "wall", "descriptors",
+                                                "first_found", "first_found_sides", "snap_arcs", "nv")},
+            "query_time": t_query, "replay_time": t_global - t_query, "fine_replays": n_replays,
+@@ -215,6 +219,12 @@ def cmd_refine(a):
+                                 "--max-rollouts", str(budget), "--tag", tag]
+         if freeze is not None:
+             cmd += ["--freeze-before", str(freeze)]
++        if a.lbfgs_workspace:
++            cmd += ["--workspace", a.lbfgs_workspace]
++        if a.workspace_hull:
++            cmd += ["--workspace-hull"]
++        if a.margin_schur:
++            cmd += ["--margin-schur"]
+         if a.kappa_min is not None:
+             kmin = 0.5 * ch["replay"]["kappa_min"] if a.kappa_min == "auto" else float(a.kappa_min)
+             cmd += ["--kappa-min", repr(kmin)]
+@@ -224,6 +234,10 @@ def cmd_refine(a):
+         cmd = S_cmd("greedy") + [*common, "--seed", str(a.seed), "--cap", str(a.greedy_cap), "--tag", tag]
+         if a.enforce_workspace:
+             cmd += ["--enforce-workspace"]
++        if a.workspace_hull:
++            cmd += ["--workspace-hull"]
++        if a.margin_schur:
++            cmd += ["--margin-schur"]
+         name = f"{a.target}_greedy_state_greedy{tag}_s{a.seed}"
+     rec["local"] = {"command": cmd, "name": name, "budget": budget}
+     print(f"[{stem}] {n_replays} candidates, best replay {ch['replay']['rms'] * 1e3:.2f} mm "
+@@ -277,6 +291,12 @@ def main():
+                              "the last change of its descriptor")
+         ap.add_argument("--enforce-workspace", dest="enforce_workspace", action="store_true",
+                         help="greedy: reject trials outside the workspace box (widened to the start pose)")
++        ap.add_argument("--lbfgs-workspace", dest="lbfgs_workspace", choices=("record", "reject"), default=None,
++                        help="train.workspace of the L-BFGS refinement (default: the config's)")
++        ap.add_argument("--workspace-hull", dest="workspace_hull", action="store_true",
++                        help="widen the workspace box to the start pose and the candidate's commands")
++        ap.add_argument("--margin-schur", dest="margin_schur", action="store_true",
++                        help="record the fold margin (Schur complement on the positions) in replays and runs")
+         ap.add_argument("--loss-only", dest="loss_only", action="store_true",
+                         help="rank candidates by loss alone (no preference for the target's peg sides)")
+         ap.add_argument("--greedy-cap", dest="greedy_cap", type=float, default=0.005)
+diff --git a/scripts/train_shape.py b/scripts/train_shape.py
+index 294b264..b7f5209 100644
+--- a/scripts/train_shape.py
++++ b/scripts/train_shape.py
+@@ -997,11 +997,20 @@ def cmd_train(args):
+     # --track-branch / --kappa-min: descriptor sequence and stability margin of every
+     # evaluation (branch_descriptor.TrackingEvaluator); --kappa-min also rejects a trial
+     # whose margin drops below it (training only, not the evaluations)
+-    track = bool(getattr(args, "track_branch", False)) or getattr(args, "kappa_min", None) is not None
++    track = (bool(getattr(args, "track_branch", False)) or getattr(args, "kappa_min", None) is not None
++             or bool(getattr(args, "margin_schur", False)))
+     if track:
+         import branch_descriptor as BD
+         for e in {id(env): env, id(S["env_eval"]): S["env_eval"]}.values():
+             e.kappa_track = True
++            e.margin_schur = bool(getattr(args, "margin_schur", False))
++    if getattr(args, "workspace_hull", False):
++        # --workspace-hull: the box is the workspace widened to contain the start pose and the
++        # initial commands, so that the initialization itself is admissible in reject mode
++        U0 = commands_of(S, S["xi0"])[:, S["k_end"]:]
++        lo, hi = S["ws"]
++        u0r = S["u0"][S["k_end"]:]
++        S["ws"] = (np.minimum(np.minimum(lo, u0r), U0.min(axis=0)), np.maximum(np.maximum(hi, u0r), U0.max(axis=0)))
+     init_eval = evaluation(S, S["xi0"])
+     print(f"Initial trajectory: {'rms %.2f mm' % (init_eval['rms'] * 1e3) if init_eval['ok'] else 'FAILED: ' + init_eval['res']['reason']}"
+           + (f", pegs touched at the end {init_eval['res'].get('final_touching')}, onset {init_eval['res']['onset']}"
+@@ -1051,6 +1060,7 @@ def cmd_train(args):
+         "stop_rms": stop, "stop_rule": stop_note.strip(" ()"), "solve_rms": float(tr.solve_rms), "epochs_cap": int(tr.epochs),
+         "max_rollouts": int(tr.max_rollouts), "max_failures": int(tr.max_failures),
+         "workspace_mode": tr.workspace, "stop": ev_fn.stop, "train_time": t_train,
++        "workspace_box": None if S["ws"] is None else [np.asarray(b).tolist() for b in S["ws"]],
+         "updates": len(iters) - 1 if iters else 0, "rollouts": ev_fn.n_rollouts,
+         "evaluations": ev_fn.n_evals, "failures": ev_fn.n_failures,
+         "failure_reasons": sorted({r for r, ok in zip(ev_fn.log["reason"], ev_fn.log["ok"]) if not ok}),
+@@ -1198,6 +1208,9 @@ def branch_record(S, ev_fn, iters, init_eval, fin, best, kappa_min=None):
+     return {"kappa_min_rule": kappa_min,
+             "init_desc_seq": seq(init_eval), "final_desc_seq": seq(fin), "best_desc_seq": seq(best),
+             "init_kappa_min": init_eval["res"].get("min_kappa"), "final_kappa_min": fin["res"].get("min_kappa"),
++            "init_kappa_schur_min": init_eval["res"].get("min_kappa_schur"),
++            "final_kappa_schur_min": fin["res"].get("min_kappa_schur"),
++            "iter_kappa_schur_min": [ev_fn.log["kappa_schur_min"][it["eval"]] for it in iters],
+             "iter_rms": [it["rms"] for it in iters], "iter_rollouts": [ev_fn.log["rollouts"][it["eval"]] for it in iters],
+             "iter_desc_seq": it_seq, "iter_kappa_min": it_kap,
+             "lost_snaps": len(changes), "lost_snap_iters": changes,
+@@ -1279,7 +1292,11 @@ def cmd_greedy(args):
+         # rejected (greedy_control opts["bounds"])
+         lo, hi = workspace_bounds(cfg, len(cols))
+         start = np.asarray(u_start, float)[cols]
+-        o["bounds"] = (np.minimum(lo, start), np.maximum(hi, start))
++        if getattr(args, "workspace_hull", False) and U_pre is not None:
++            # as train --workspace-hull: also the start pose u0 and the executed initial commands
++            start = np.vstack([start, np.asarray(u0, float)[cols], U_pre[:, cols]])
++        start = np.atleast_2d(start)
++        o["bounds"] = (np.minimum(lo, start.min(axis=0)), np.maximum(hi, start.max(axis=0)))
+     res = greedy_shape_control(env, u_start, J_start, lambda lam: target_shape, cols,
+                                angle_cols=cols[3:], opts=o, nodes=nodes,
+                                log=lambda m: print(m, flush=True), log_every=args.log_every)
+@@ -1356,17 +1373,21 @@ def cmd_greedy(args):
+ 
+         rob = robustness(rates.reshape(-1), fin, replay)
+         env.kappa_track = True
++        env.margin_schur = bool(getattr(args, "margin_schur", False))
+         try:
+             km = T.rollout(env, cp, U, keep_J="none")
+         finally:
+             env.kappa_track = False
++            env.margin_schur = False
+         summary.update(seed=seed, init={"init": "--init-U then greedy", "init_U": str(args.init_U),
+                                         "pre_steps": int(len(U_pre))},
+                        rollouts=summary["rollouts"] + pre_rollouts, **rob,
+                        solved=bool(solved and rob["robust"]),
+                        branch={"final_desc_seq": [BD.label(d) for d in BD.motion_sequence(env, rep["q_list"], cp["q"])]
+                                if rep["ok"] else None,
+-                               "final_kappa_min": km.get("min_kappa") if km["ok"] else None})
++                               "final_kappa_min": km.get("min_kappa") if km["ok"] else None,
++                               "final_kappa_schur_min": km.get("min_kappa_schur") if km["ok"] else None},
++                       workspace_box=None if o.get("bounds") is None else [np.asarray(b).tolist() for b in o["bounds"]])
+     arrays = {"target_shape": target_shape, "U_ref": U_ref, "U_final": U, "q_init": np.asarray(cp["q"]),
+               "q_traj": np.array(rep["q_list"]), "iter_rms": rms_steps,
+               "eval_rms": rms_steps, "eval_loss": rms_steps ** 2, "eval_ok": np.ones(len(rms_steps), bool),
+@@ -1958,6 +1979,11 @@ def main():
+                              "(branch_descriptor.stiffness_margin; default off); implies --track-branch")
+         ap.add_argument("--track-branch", dest="track_branch", action="store_true",
+                         help="record the descriptor sequence and stability margin of every evaluation")
++        ap.add_argument("--margin-schur", dest="margin_schur", action="store_true",
++                        help="also record the fold margin (branch_descriptor.schur_margin, min over the "
++                             "continuation substeps of each step); implies --track-branch")
++        ap.add_argument("--workspace-hull", dest="workspace_hull", action="store_true",
++                        help="the workspace box widened to contain the start pose and the initial commands")
+     if cmd == "greedy":
+         ap.add_argument("--target", required=True)
+         ap.add_argument("--cap", type=float, default=None,
+@@ -1971,6 +1997,10 @@ def main():
+         ap.add_argument("--seed", type=int, default=0, help="run name suffix (with --init-U: its seed)")
+         ap.add_argument("--enforce-workspace", dest="enforce_workspace", action="store_true",
+                         help="reject trials outside the workspace box (widened to contain the start pose)")
++        ap.add_argument("--workspace-hull", dest="workspace_hull", action="store_true",
++                        help="with --enforce-workspace: also widen to u0 and the --init-U commands")
++        ap.add_argument("--margin-schur", dest="margin_schur", action="store_true",
++                        help="record the fold margin of the final motion (branch_descriptor.schur_margin)")
+     if cmd == "check":
+         ap.add_argument("--checks-out", type=Path)
+         ap.add_argument("--dirs", type=int, default=4)
+diff --git a/src/branch_descriptor.py b/src/branch_descriptor.py
+index 06d4c7f..81f9a0e 100644
+--- a/src/branch_descriptor.py
++++ b/src/branch_descriptor.py
+@@ -103,6 +103,19 @@ def stiffness_margin(env, J):
+     return float(np.linalg.eigvalsh(0.5 * (G + G.T))[0]) / (env.EI / env.deltaL ** 3)
+ 
+ 
++def schur_margin(env, J):
++    """Smallest eigenvalue of the Schur complement of the free block of ``J`` on the node
++    positions (the twist angles condensed out), over ``EI / deltaL^3``.  Unlike
++    :func:`stiffness_margin`, whose minimum is the rod's lowest torsional mode (twist angles in
++    rad against positions in m), this one goes to zero at a fold of the shape."""
++    f = env.free_index
++    G = J[np.ix_(f, f)]
++    G = 0.5 * (G + G.T)
++    ip, it = np.flatnonzero(f < env.n_pos), np.flatnonzero(f >= env.n_pos)
++    S = G[np.ix_(ip, ip)] - G[np.ix_(ip, it)] @ np.linalg.solve(G[np.ix_(it, it)], G[np.ix_(it, ip)])
++    return float(np.linalg.eigvalsh(0.5 * (S + S.T))[0]) / (env.EI / env.deltaL ** 3)
++
++
+ def margin(env, q, u):
+     """The stability margin of the equilibrium ``q`` under the pose ``u``: smallest eigenvalue
+     of the free-DOF Hessian ``G_x`` (relative to ``EI / deltaL^3``, as
+@@ -129,13 +142,16 @@ class TrackingEvaluator(T.Evaluator):
+         super().__init__(*args, **kwargs)
+         self.log["desc_seq"] = []
+         self.log["kappa_min"] = []
++        self.log["kappa_schur_min"] = []
+ 
+     def _record(self, ev):
+         res = ev["res"]
+-        seq, kmin = None, None
++        seq, kmin, ksch = None, None, None
+         if res.get("ok") and res.get("q_list"):
+             seq = [label(d) for d in motion_sequence(self.env, res["q_list"], self.checkpoint["q"])]
+             kmin = res.get("min_kappa")
++            ksch = res.get("min_kappa_schur")
+         self.log["desc_seq"].append(seq)
+         self.log["kappa_min"].append(kmin)
++        self.log["kappa_schur_min"].append(ksch)
+         super()._record(ev)
+diff --git a/src/continuation.py b/src/continuation.py
+index 18d799b..f9839a3 100644
+--- a/src/continuation.py
++++ b/src/continuation.py
+@@ -186,6 +186,9 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
+         q = q_new
+         st_prev = env.energy.get_frame_state()
+         last = (q, J, ninfo, factor)
++        hook = getattr(env, "substep_hook", None)       # optional observer of accepted substeps
++        if hook is not None:
++            hook(J)
+     q, J, ninfo, factor = last
+     return {"ok": True, "q": q, "J": J, "newton": ninfo, "iterations": iterations,
+             "snaps": snaps, "reason": "", "factor": factor}
+diff --git a/src/traj_opt.py b/src/traj_opt.py
+index c9cf57b..904f794 100644
+--- a/src/traj_opt.py
++++ b/src/traj_opt.py
+@@ -535,10 +535,20 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+     if kappa_track:
+         from branch_descriptor import stiffness_margin
+         out.update(kappa=[], min_kappa=np.inf)
++    # optional fold margin (branch_descriptor.schur_margin) with env.margin_schur: per step the
++    # minimum over the step's accepted continuation substeps and its committed state
++    schur = bool(getattr(env, "margin_schur", False))
++    if schur:
++        from branch_descriptor import schur_margin
++        out.update(kappa_schur=[], min_kappa_schur=np.inf)
++        sub_vals = []
++        env.substep_hook = lambda J: sub_vals.append(schur_margin(env, J))
+     penetration_limit = getattr(env, "penetration_limit", None)
+     penetration_pegs = getattr(env, "penetration_pegs", pegs)
+     for k in range(M):
+         u_k = U[k]
++        if schur:
++            sub_vals.clear()
+         try:
+             _, _, info = env.step(u_k)
+         except (ValueError, FloatingPointError, np.linalg.LinAlgError, RuntimeError) as exc:
+@@ -586,6 +596,10 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+             if reject_snap:
+                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
+                 break
++        if schur:
++            ks = min(sub_vals + [schur_margin(env, info["J"])])
++            out["kappa_schur"].append(ks)
++            out["min_kappa_schur"] = min(out["min_kappa_schur"], ks)
+         if kappa_track:
+             kap = stiffness_margin(env, info["J"])
+             out["kappa"].append(kap)
+@@ -646,6 +660,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+                 _energies(env, q)
+             rec["strain"][k] = strain
+             rec["self_clearance"][k] = clear
++    if schur:
++        env.substep_hook = None
+     if out["ok"] and pegs:
+         reps = [p.report(out["q_list"][-1]) for p in pegs]
+         out["final_touching"] = [bool(r["touching_edges"].any()) for r in reps]

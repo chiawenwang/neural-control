@@ -1,0 +1,41 @@
+[S2_kpiece_aware_greedy_loss_s4] 5 candidates, best replay 35.05 mm (['bb', 'Bb', 'bb', 'Bb', 'BB'], coarse ['bb', 'Bb', 'bb', 'Bb', 'BB', 'bB']), freeze before None; refining with greedy
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 80.422 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+Greedy on S2: step cap 0.005 (from --cap), max steps 800, alphas [1.0, 0.5, 0.25]
+  step   10  lam 1.00  rms target   33.4 mm  final target   33.4 mm  u_c [0.404 0.016 0.229 1.573 1.441 0.23 ]  twist +1.17  0s
+  step   20  lam 1.00  rms target   33.0 mm  final target   33.0 mm  u_c [0.406 0.018 0.227 1.394 1.429 0.687]  twist +1.41  1s
+  step   30  lam 1.00  rms target   32.6 mm  final target   32.6 mm  u_c [0.407 0.02  0.226 1.246 1.416 1.08 ]  twist +1.63  2s
+  step   40  lam 1.00  rms target   32.4 mm  final target   32.4 mm  u_c [0.408 0.022 0.224 1.138 1.4   1.413]  twist +1.83  2s
+  step   50  lam 1.00  rms target   31.9 mm  final target   31.9 mm  u_c [0.409 0.024 0.222 1.097 1.383 1.859]  twist +2.18  3s
+  step   60  lam 1.00  rms target   31.8 mm  final target   31.8 mm  u_c [0.409 0.025 0.221 1.088 1.376 2.063]  twist +2.35  4s
+  step   70  lam 1.00  rms target   31.7 mm  final target   31.7 mm  u_c [0.409 0.026 0.22  1.088 1.375 2.198]  twist +2.47  5s
+  step   80  lam 1.00  rms target   31.7 mm  final target   31.7 mm  u_c [0.409 0.026 0.22  1.088 1.373 2.315]  twist +2.57  6s
+  step   90  lam 1.00  rms target   31.6 mm  final target   31.6 mm  u_c [0.409 0.027 0.219 1.088 1.371 2.417]  twist +2.67  6s
+  step  100  lam 1.00  rms target   31.6 mm  final target   31.6 mm  u_c [0.409 0.028 0.219 1.088 1.369 2.508]  twist +2.75  7s
+  step  110  lam 1.00  rms target   31.6 mm  final target   31.6 mm  u_c [0.41  0.028 0.219 1.088 1.367 2.591]  twist +2.82  8s
+  step  120  lam 1.00  rms target   31.5 mm  final target   31.5 mm  u_c [0.41  0.028 0.219 1.088 1.365 2.67 ]  twist +2.89  9s
+  step  130  lam 1.00  rms target   31.5 mm  final target   31.5 mm  u_c [0.409 0.029 0.218 1.088 1.363 2.744]  twist +2.96  9s
+  step  140  lam 1.00  rms target   31.5 mm  final target   31.5 mm  u_c [0.409 0.029 0.218 1.088 1.361 2.815]  twist +3.02  10s
+  step  150  lam 1.00  rms target   31.4 mm  final target   31.4 mm  u_c [0.409 0.03  0.218 1.095 1.359 2.884]  twist +3.09  11s
+  step  160  lam 1.00  rms target   31.4 mm  final target   31.4 mm  u_c [0.409 0.031 0.217 1.107 1.354 2.964]  twist +3.16  12s
+  step  170  lam 1.00  rms target   31.4 mm  final target   31.4 mm  u_c [0.409 0.031 0.217 1.113 1.352 3.031]  twist +3.23  13s
+  step  180  lam 1.00  rms target   31.3 mm  final target   31.3 mm  u_c [0.409 0.032 0.217 1.126 1.349 3.1  ]  twist +3.29  14s
+  step  190  lam 1.00  rms target   31.3 mm  final target   31.3 mm  u_c [0.409 0.032 0.217 1.138 1.346 3.163]  twist +3.36  15s
+  step  200  lam 1.00  rms target   31.3 mm  final target   31.3 mm  u_c [0.409 0.032 0.216 1.145 1.346 3.219]  twist +3.41  16s
+  step  210  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.409 0.034 0.215 1.149 1.304 3.348]  twist +3.50  17s
+  step  220  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.408 0.035 0.215 1.171 1.313 3.401]  twist +3.56  18s
+  step  230  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.035 0.215 1.173 1.31  3.422]  twist +3.58  19s
+  step  240  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.035 0.215 1.172 1.306 3.442]  twist +3.59  20s
+  step  250  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.035 0.214 1.172 1.303 3.465]  twist +3.61  21s
+  step  260  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.035 0.214 1.177 1.302 3.487]  twist +3.63  22s
+  step  270  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.036 0.214 1.177 1.299 3.505]  twist +3.64  23s
+  step  280  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.037 0.212 1.18  1.26  3.606]  twist +3.70  24s
+  step  290  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.408 0.039 0.21  1.153 1.209 3.691]  twist +3.72  25s
+  step  300  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.038 0.211 1.171 1.235 3.693]  twist +3.74  26s
+  step  310  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.038 0.211 1.17  1.232 3.696]  twist +3.74  27s
+  step  320  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.039 0.211 1.169 1.231 3.699]  twist +3.75  28s
+  step  330  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.039 0.211 1.169 1.229 3.702]  twist +3.75  29s
+  step  340  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.039 0.211 1.168 1.228 3.705]  twist +3.75  29s
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_aware_loss_s4_shape.{pdf,svg}  3.50 x 2.86 in (88.9 x 72.6 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_aware_loss_s4_error.{pdf,svg}  3.50 x 1.51 in (88.9 x 38.2 mm), font: Times New Roman
+[S2_greedy_state_greedy_kpiece_aware_loss_s4] 441 steps (objective dropped < 0.001 (relative) over 50 steps), final rms 30.970 mm, solved False, admissible True , snaps 0, replay deviation 0.0, 31s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global

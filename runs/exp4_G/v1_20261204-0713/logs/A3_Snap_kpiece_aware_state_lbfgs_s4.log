@@ -1,0 +1,71 @@
+[S2_kpiece_aware_state_lbfgs_s4] 5 candidates, best replay 49.71 mm (['bb', 'Bb', 'bb', 'Bb', 'BB', 'bB', 'bA'], coarse ['bb', 'Bb', 'bb', 'Bb', 'BB', 'bB', 'bA']), freeze before None; refining with state_lbfgs
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: rates (P = 600), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 245 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 49.71 mm, pegs touched at the end [False, True], onset [25, 79]
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 001] rms=  47.230 mm  rollouts=6  snaps=0  pen=0.322 mm  t=   15.1s  L_bnd=8.82e-14 keepout=+9.68 mm (edge +9.68 mm)  alpha=16 ls=5
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 002] rms=  45.777 mm  rollouts=8  snaps=0  pen=0.280 mm  t=   20.0s  L_bnd=7.08e-16 keepout=+12.10 mm (edge +12.10 mm)  alpha=0.222 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 003] rms=  45.243 mm  rollouts=10  snaps=0  pen=0.329 mm  t=   24.7s  L_bnd=2.6e-18 keepout=+14.91 mm (edge +14.91 mm)  alpha=0.221 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 004] rms=  44.744 mm  rollouts=11  snaps=0  pen=0.298 mm  t=   27.1s  L_bnd=4.05e-19 keepout=+15.86 mm (edge +15.86 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 005] rms=  43.667 mm  rollouts=13  snaps=0  pen=0.264 mm  t=   31.8s  L_bnd=6.85e-21 keepout=+17.20 mm (edge +17.20 mm)  alpha=0.718 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 006] rms=  43.547 mm  rollouts=16  snaps=0  pen=0.263 mm  t=   38.9s  L_bnd=8.85e-21 keepout=+17.05 mm (edge +17.05 mm)  alpha=0.0233 ls=3
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 007] rms=  42.778 mm  rollouts=17  snaps=0  pen=0.274 mm  t=   41.2s  L_bnd=2.56e-17 keepout=+13.01 mm (edge +13.01 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 008] rms=  41.290 mm  rollouts=18  snaps=0  pen=0.308 mm  t=   43.5s  L_bnd=2.09e-15 keepout=+10.81 mm (edge +10.81 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 009] rms=  39.571 mm  rollouts=19  snaps=0  pen=0.322 mm  t=   45.8s  L_bnd=4.67e-11 keepout=+5.81 mm (edge +5.81 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 010] rms=  38.737 mm  rollouts=20  snaps=0  pen=0.316 mm  t=   48.2s  L_bnd=3.7e-10 keepout=+4.76 mm (edge +4.76 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 011] rms=  38.313 mm  rollouts=21  snaps=0  pen=0.325 mm  t=   50.7s  L_bnd=4.54e-10 keepout=+4.65 mm (edge +4.65 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 012] rms=  38.278 mm  rollouts=27  snaps=0  pen=0.325 mm  t=   64.2s  L_bnd=5.09e-10 keepout=+4.60 mm (edge +4.60 mm)  alpha=0.0455 ls=6
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 013] rms=  38.112 mm  rollouts=28  snaps=0  pen=0.280 mm  t=   66.7s  L_bnd=3.95e-09 keepout=+3.56 mm (edge +3.56 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 014] rms=  38.012 mm  rollouts=33  snaps=0  pen=0.299 mm  t=   77.5s  L_bnd=1.37e-08 keepout=+2.93 mm (edge +2.93 mm)  alpha=0.0314 ls=5
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 015] rms=  37.819 mm  rollouts=37  snaps=0  pen=0.379 mm  t=   86.2s  L_bnd=1.7e-07 keepout=+1.60 mm (edge +1.60 mm)  alpha=0.208 ls=4
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 016] rms=  37.757 mm  rollouts=41  snaps=0  pen=0.405 mm  t=   94.9s  L_bnd=8.55e-07 keepout=+0.67 mm (edge +0.67 mm)  alpha=0.121 ls=4
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 017] rms=  37.530 mm  rollouts=42  snaps=0  pen=0.412 mm  t=   97.1s  L_bnd=1.19e-06 keepout=+0.47 mm (edge +0.47 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 018] rms=  37.274 mm  rollouts=46  snaps=0  pen=0.444 mm  t=  106.1s  L_bnd=4.3e-06 keepout=-0.42 mm (edge -0.42 mm)  alpha=1.3 ls=4
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 019] rms=  37.250 mm  rollouts=50  snaps=0  pen=0.449 mm  t=  115.1s  L_bnd=4.83e-06 keepout=-0.51 mm (edge -0.51 mm)  alpha=0.145 ls=4
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 020] rms=  37.018 mm  rollouts=52  snaps=0  pen=0.474 mm  t=  119.6s  L_bnd=7.99e-06 keepout=-0.92 mm (edge -0.92 mm)  alpha=0.474 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 021] rms=  36.998 mm  rollouts=53  snaps=0  pen=0.476 mm  t=  121.8s  L_bnd=8.1e-06 keepout=-0.93 mm (edge -0.93 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 022] rms=  36.983 mm  rollouts=54  snaps=0  pen=0.479 mm  t=  124.0s  L_bnd=8.68e-06 keepout=-1.00 mm (edge -1.00 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 023] rms=  36.943 mm  rollouts=55  snaps=0  pen=0.493 mm  t=  126.3s  L_bnd=1.09e-05 keepout=-1.20 mm (edge -1.20 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 024] rms=  36.944 mm  rollouts=56  snaps=0  pen=0.489 mm  t=  128.5s  L_bnd=1.03e-05 keepout=-1.15 mm (edge -1.15 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 025] rms=  36.931 mm  rollouts=57  snaps=0  pen=0.491 mm  t=  130.7s  L_bnd=1.06e-05 keepout=-1.17 mm (edge -1.17 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 026] rms=  36.830 mm  rollouts=58  snaps=0  pen=0.507 mm  t=  133.1s  L_bnd=1.48e-05 keepout=-1.51 mm (edge -1.51 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 027] rms=  36.805 mm  rollouts=59  snaps=0  pen=0.510 mm  t=  135.6s  L_bnd=1.65e-05 keepout=-1.62 mm (edge -1.62 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 028] rms=  36.784 mm  rollouts=60  snaps=0  pen=0.513 mm  t=  137.8s  L_bnd=1.79e-05 keepout=-1.71 mm (edge -1.71 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 029] rms=  36.778 mm  rollouts=61  snaps=0  pen=0.513 mm  t=  140.3s  L_bnd=1.83e-05 keepout=-1.73 mm (edge -1.73 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 030] rms=  36.776 mm  rollouts=62  snaps=0  pen=0.513 mm  t=  143.0s  L_bnd=1.84e-05 keepout=-1.74 mm (edge -1.74 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 031] rms=  36.777 mm  rollouts=63  snaps=0  pen=0.513 mm  t=  145.2s  L_bnd=1.84e-05 keepout=-1.74 mm (edge -1.74 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 032] rms=  36.778 mm  rollouts=64  snaps=0  pen=0.513 mm  t=  147.5s  L_bnd=1.83e-05 keepout=-1.73 mm (edge -1.73 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 033] rms=  36.779 mm  rollouts=65  snaps=0  pen=0.513 mm  t=  149.7s  L_bnd=1.82e-05 keepout=-1.72 mm (edge -1.72 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 034] rms=  36.782 mm  rollouts=66  snaps=0  pen=0.513 mm  t=  151.8s  L_bnd=1.8e-05 keepout=-1.71 mm (edge -1.71 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 035] rms=  36.779 mm  rollouts=67  snaps=0  pen=0.513 mm  t=  154.3s  L_bnd=1.81e-05 keepout=-1.72 mm (edge -1.72 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 036] rms=  36.780 mm  rollouts=68  snaps=0  pen=0.512 mm  t=  156.6s  L_bnd=1.8e-05 keepout=-1.71 mm (edge -1.71 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 037] rms=  36.778 mm  rollouts=69  snaps=0  pen=0.511 mm  t=  158.8s  L_bnd=1.78e-05 keepout=-1.70 mm (edge -1.70 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 038] rms=  36.768 mm  rollouts=70  snaps=0  pen=0.508 mm  t=  161.2s  L_bnd=1.77e-05 keepout=-1.70 mm (edge -1.70 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 039] rms=  36.741 mm  rollouts=71  snaps=0  pen=0.500 mm  t=  163.7s  L_bnd=1.78e-05 keepout=-1.72 mm (edge -1.72 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 040] rms=  36.682 mm  rollouts=72  snaps=0  pen=0.473 mm  t=  166.1s  L_bnd=1.7e-05 keepout=-1.67 mm (edge -1.67 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 041] rms=  36.379 mm  rollouts=75  snaps=0  pen=0.356 mm  t=  172.9s  L_bnd=8.95e-06 keepout=-1.03 mm (edge -1.03 mm)  alpha=0.331 ls=3
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 042] rms=  36.374 mm  rollouts=79  snaps=0  pen=0.347 mm  t=  182.7s  L_bnd=8.26e-06 keepout=-0.96 mm (edge -0.96 mm)  alpha=0.0312 ls=4
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 043] rms=  36.214 mm  rollouts=80  snaps=0  pen=0.324 mm  t=  185.3s  L_bnd=1.01e-05 keepout=-1.15 mm (edge -1.15 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 044] rms=  36.144 mm  rollouts=81  snaps=0  pen=0.290 mm  t=  187.6s  L_bnd=9.19e-06 keepout=-1.06 mm (edge -1.06 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 045] rms=  35.984 mm  rollouts=83  snaps=0  pen=0.290 mm  t=  192.4s  L_bnd=1.71e-05 keepout=-1.68 mm (edge -1.68 mm)  alpha=0.252 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 046] rms=  35.998 mm  rollouts=84  snaps=0  pen=0.273 mm  t=  195.0s  L_bnd=1.53e-05 keepout=-1.56 mm (edge -1.56 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 047] rms=  35.963 mm  rollouts=85  snaps=0  pen=0.271 mm  t=  197.5s  L_bnd=1.46e-05 keepout=-1.51 mm (edge -1.51 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 048] rms=  35.725 mm  rollouts=86  snaps=0  pen=0.188 mm  t=  200.1s  L_bnd=5.85e-06 keepout=-0.67 mm (edge -0.67 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 049] rms=  35.685 mm  rollouts=87  snaps=0  pen=0.200 mm  t=  202.4s  L_bnd=7.67e-07 keepout=+0.74 mm (edge +0.74 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 050] rms=  35.557 mm  rollouts=88  snaps=0  pen=0.190 mm  t=  204.8s  L_bnd=1.06e-06 keepout=+0.53 mm (edge +0.53 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 051] rms=  35.511 mm  rollouts=90  snaps=0  pen=0.192 mm  t=  210.1s  L_bnd=2.07e-06 keepout=+0.10 mm (edge +0.10 mm)  alpha=0.309 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 052] rms=  35.494 mm  rollouts=91  snaps=0  pen=0.191 mm  t=  212.7s  L_bnd=2.02e-06 keepout=+0.12 mm (edge +0.12 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 053] rms=  35.460 mm  rollouts=92  snaps=0  pen=0.190 mm  t=  215.0s  L_bnd=2.34e-06 keepout=+0.02 mm (edge +0.02 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 054] rms=  35.419 mm  rollouts=93  snaps=0  pen=0.187 mm  t=  217.3s  L_bnd=3.2e-06 keepout=-0.20 mm (edge -0.20 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 055] rms=  35.382 mm  rollouts=94  snaps=0  pen=0.183 mm  t=  219.6s  L_bnd=4.2e-06 keepout=-0.41 mm (edge -0.41 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 056] rms=  35.312 mm  rollouts=95  snaps=0  pen=0.177 mm  t=  222.0s  L_bnd=6.62e-06 keepout=-0.77 mm (edge -0.77 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 057] rms=  35.291 mm  rollouts=96  snaps=0  pen=0.174 mm  t=  224.5s  L_bnd=7.44e-06 keepout=-0.87 mm (edge -0.87 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 058] rms=  35.274 mm  rollouts=97  snaps=0  pen=0.172 mm  t=  227.2s  L_bnd=8.56e-06 keepout=-0.99 mm (edge -0.99 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4 it 059] rms=  35.274 mm  rollouts=98  snaps=0  pen=0.171 mm  t=  229.9s  L_bnd=8.42e-06 keepout=-0.98 mm (edge -0.98 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_s4] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global/S2_rates_state_lbfgs_kpiece_aware_s4_shape.{pdf,svg}  3.50 x 2.90 in (89.0 x 73.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global/S2_rates_state_lbfgs_kpiece_aware_s4_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global/S2_rates_state_lbfgs_kpiece_aware_s4_rms.{pdf,svg}  3.50 x 1.79 in (89.0 x 45.4 mm), font: Times New Roman
+[S2_rates_state_lbfgs_kpiece_aware_s4] final rms 35.274 mm (best 35.274 mm), solved False, 59 updates, 138 rollouts, 0 failed, max penetration 0.171 mm, 329s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global

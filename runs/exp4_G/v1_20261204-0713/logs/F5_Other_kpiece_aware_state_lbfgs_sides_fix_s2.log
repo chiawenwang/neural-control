@@ -1,0 +1,34 @@
+[S2_kpiece_aware_state_lbfgs_sides_fix_s2] 5 candidates, best replay 45.16 mm (['bb', 'Bb', 'BB', 'bB', 'BB', 'bB', 'bA', 'bB', 'bA', 'bB', 'bA'], coarse ['bb', 'Bb', 'BB', 'bB', 'BB', 'bB', 'bA', 'bB', 'bA', 'bB', 'bA']), freeze before 96; refining with state_lbfgs
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: rates (P = 24), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 245 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 45.16 mm, pegs touched at the end [False, True], onset [6, 39]
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 001] rms=  44.873 mm  rollouts=10  snaps=0  pen=0.462 mm  t=   21.9s  L_bnd=8e-11 keepout=+5.78 mm (edge +5.78 mm)  alpha=256 ls=9
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 002] rms=  43.104 mm  rollouts=11  snaps=0  pen=0.462 mm  t=   24.7s  L_bnd=7.98e-11 keepout=+5.78 mm (edge +5.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 003] rms=  42.345 mm  rollouts=12  snaps=0  pen=0.462 mm  t=   27.4s  L_bnd=8.05e-11 keepout=+5.78 mm (edge +5.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 004] rms=  40.186 mm  rollouts=20  snaps=0  pen=0.462 mm  t=   47.8s  L_bnd=1.65e-10 keepout=+5.78 mm (edge +5.78 mm)  alpha=0.908 ls=8
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 005] rms=  39.549 mm  rollouts=22  snaps=0  pen=0.462 mm  t=   53.9s  L_bnd=3.24e-06 keepout=-0.16 mm (edge -0.16 mm)  alpha=0.546 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 006] rms=  37.642 mm  rollouts=26  snaps=0  pen=0.499 mm  t=   66.2s  L_bnd=8.36e-05 keepout=-3.75 mm (edge -3.75 mm)  alpha=0.625 ls=4
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 007] rms=  38.572 mm  rollouts=27  snaps=0  pen=0.462 mm  t=   69.3s  L_bnd=1.2e-05 keepout=-1.26 mm (edge -1.26 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 008] rms=  38.316 mm  rollouts=29  snaps=0  pen=0.462 mm  t=   75.4s  L_bnd=1.46e-05 keepout=-1.46 mm (edge -1.46 mm)  alpha=0.5 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 009] rms=  38.257 mm  rollouts=34  snaps=0  pen=0.462 mm  t=   90.7s  L_bnd=1.7e-05 keepout=-1.61 mm (edge -1.61 mm)  alpha=0.0781 ls=5
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 010] rms=  38.088 mm  rollouts=37  snaps=0  pen=0.469 mm  t=   99.9s  L_bnd=2.55e-05 keepout=-2.07 mm (edge -2.07 mm)  alpha=0.314 ls=3
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 011] rms=  37.944 mm  rollouts=38  snaps=0  pen=0.486 mm  t=  102.8s  L_bnd=3.65e-05 keepout=-2.52 mm (edge -2.52 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 012] rms=  37.989 mm  rollouts=39  snaps=0  pen=0.482 mm  t=  104.8s  L_bnd=3.17e-05 keepout=-2.34 mm (edge -2.34 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 013] rms=  38.016 mm  rollouts=40  snaps=0  pen=0.478 mm  t=  106.8s  L_bnd=2.92e-05 keepout=-2.24 mm (edge -2.24 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 014] rms=  38.008 mm  rollouts=41  snaps=0  pen=0.479 mm  t=  109.4s  L_bnd=2.96e-05 keepout=-2.27 mm (edge -2.27 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 015] rms=  37.993 mm  rollouts=42  snaps=0  pen=0.481 mm  t=  111.6s  L_bnd=3.06e-05 keepout=-2.31 mm (edge -2.31 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 016] rms=  37.986 mm  rollouts=43  snaps=0  pen=0.481 mm  t=  113.7s  L_bnd=3.09e-05 keepout=-2.33 mm (edge -2.33 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 017] rms=  37.964 mm  rollouts=44  snaps=0  pen=0.483 mm  t=  115.7s  L_bnd=3.19e-05 keepout=-2.41 mm (edge -2.41 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 018] rms=  37.951 mm  rollouts=45  snaps=0  pen=0.483 mm  t=  117.6s  L_bnd=3.22e-05 keepout=-2.44 mm (edge -2.44 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 019] rms=  37.951 mm  rollouts=46  snaps=0  pen=0.483 mm  t=  119.6s  L_bnd=3.18e-05 keepout=-2.43 mm (edge -2.43 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 020] rms=  37.957 mm  rollouts=47  snaps=0  pen=0.482 mm  t=  121.5s  L_bnd=3.11e-05 keepout=-2.40 mm (edge -2.40 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 021] rms=  37.958 mm  rollouts=48  snaps=0  pen=0.482 mm  t=  124.1s  L_bnd=3.07e-05 keepout=-2.39 mm (edge -2.39 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2 it 022] rms=  37.796 mm  rollouts=58  snaps=0  pen=0.503 mm  t=  155.5s  L_bnd=2.98e-05 keepout=-2.35 mm (edge -2.35 mm)  alpha=10.2 ls=10
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2] stopped: 20 failed rollouts (last: tunneled through peg [1] at step 99)
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2_shape.{pdf,svg}  3.50 x 2.90 in (88.9 x 73.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[S2_rates_state_lbfgs_kpiece_aware_sides_fix_s2] final rms 37.796 mm (best 37.792 mm), solved False, 22 updates, 77 rollouts, 20 failed, max penetration 0.503 mm, 226s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global

@@ -1,0 +1,58 @@
+Traceback (most recent call last):
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 289, in <module>
+    main()
+    ~~~~^^
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 285, in main
+    (cmd_build if cmd == "build" else cmd_refine)(a)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 160, in cmd_refine
+    rep = replay(env, cp, c["U"], target_shape, nodes)
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 120, in replay
+    r = S.T.rollout(env, cp, U, keep_J="none")
+  File "/home/sciarm20/neural-control/src/traj_opt.py", line 543, in rollout
+    _, _, info = env.step(u_k)
+                 ~~~~~~~~^^^^^
+  File "/home/sciarm20/neural-control/src/SimulatorEnv_3D.py", line 594, in step
+    res = quasistatic_step(self, control, use_inertia=use_inertia)
+  File "/home/sciarm20/neural-control/src/continuation.py", line 301, in quasistatic_step
+    q1, flag1, J1, ninfo1 = env._solve(q_start, node, use_inertia)
+                            ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sciarm20/neural-control/src/SimulatorEnv_3D.py", line 408, in _solve
+    return objfun_3d(
+        q_old=q_old,
+    ...<15 lines>...
+        n_pos=self.n_pos,
+    )
+  File "/home/sciarm20/neural-control/src/SimulatorEnv_3D.py", line 133, in objfun_3d
+    q_new, flag, J, info = solve_equilibrium(
+                           ~~~~~~~~~~~~~~~~~^
+        q_start,
+        ^^^^^^^^
+    ...<17 lines>...
+        max_node_step=cfg.get("max_node_step"),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/home/sciarm20/neural-control/src/newton.py", line 181, in solve_equilibrium
+    f_try, _ = residual(q_try, False)
+               ~~~~~~~~^^^^^^^^^^^^^^
+  File "/home/sciarm20/neural-control/src/newton.py", line 122, in residual
+    F_el = energy.force(qq)
+  File "/home/sciarm20/neural-control/src/energy.py", line 98, in force
+    return -self.gradient(q)
+            ~~~~~~~~~~~~~^^^
+  File "/home/sciarm20/neural-control/src/energy.py", line 749, in gradient
+    return self._assemble(q, need_hess=False)[0]
+           ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/sciarm20/neural-control/src/energy.py", line 741, in _assemble
+    np.add.at(g, edges, dFs)
+    ~~~~~~~~~^^^^^^^^^^^^^^^
+KeyboardInterrupt
+[S2_rrt_blind_greedy_loss_s1] 5 candidates, best replay 26.85 mm (['bb', 'Bb', 'Ba', 'BA'], coarse ['bb', 'Bb', 'Ba', 'BA']), freeze before None; refining with greedy
+Greedy on S2: step cap 0.005 (from --cap), max steps 800, alphas [1.0, 0.5, 0.25]
+  step   10  lam 1.00  rms target    6.5 mm  final target    6.5 mm  u_c [ 0.446  0.021  0.24   0.364  0.898 -0.563]  twist -0.87  1s
+  step   20  lam 1.00  rms target    0.0 mm  final target    0.0 mm  u_c [ 0.435  0.032  0.25   0.34   1.1   -0.   ]  twist -0.44  1s
+  step   30  lam 1.00  rms target    0.0 mm  final target    0.0 mm  u_c [ 0.435  0.032  0.25   0.34   1.1   -0.   ]  twist -0.44  1s
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_rrt_blind_loss_s1_shape.{pdf,svg}  3.50 x 2.80 in (88.9 x 71.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_rrt_blind_loss_s1_error.{pdf,svg}  3.50 x 1.61 in (88.9 x 41.0 mm), font: Times New Roman
+[S2_greedy_state_greedy_rrt_blind_loss_s1] 137 steps (trust radius below step_min), final rms 0.000 mm, solved True, admissible True , snaps 0, replay deviation 0.0, 5s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global

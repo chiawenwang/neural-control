@@ -1,0 +1,13 @@
+diff --git a/scripts/exp4_G/exp4_batch.py b/scripts/exp4_G/exp4_batch.py
+index d781784..e07704a 100644
+--- a/scripts/exp4_G/exp4_batch.py
++++ b/scripts/exp4_G/exp4_batch.py
+@@ -145,7 +145,7 @@ def plan(base):
+         prio = 24 if phase == "F4" else 23
+         if variant:
+             for s in SEEDS:
+-                jobs.append(roadmap("weave", "Other", rule, s, phase, 25, variant=variant))
++                jobs.append(roadmap("weave", "Other", rule, s, phase, 30, variant=variant))
+         for s in SEEDS:
+             for refiner in ("state_lbfgs", "greedy"):
+                 jobs.append(refine("Other", rule, refiner, s, phase, prio, extra=fix, tag=f"{variant}_fix",

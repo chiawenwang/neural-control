@@ -1,0 +1,45 @@
+Traceback (most recent call last):
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 289, in <module>
+    main()
+    ~~~~^^
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 285, in main
+    (cmd_build if cmd == "build" else cmd_refine)(a)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 160, in cmd_refine
+    rep = replay(env, cp, c["U"], target_shape, nodes)
+  File "/home/sciarm20/neural-control/scripts/train_global.py", line 120, in replay
+    r = S.T.rollout(env, cp, U, keep_J="none")
+  File "/home/sciarm20/neural-control/src/traj_opt.py", line 543, in rollout
+    _, _, info = env.step(u_k)
+                 ~~~~~~~~^^^^^
+  File "/home/sciarm20/neural-control/src/SimulatorEnv_3D.py", line 594, in step
+    res = quasistatic_step(self, control, use_inertia=use_inertia)
+  File "/home/sciarm20/neural-control/src/continuation.py", line 303, in quasistatic_step
+    J1 = _accept(env, q1, control, J1)
+  File "/home/sciarm20/neural-control/src/continuation.py", line 102, in _accept
+    env.energy.commit(q, directors=env._yaw_directors(u))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sciarm20/neural-control/src/energy.py", line 663, in commit
+    a1, _, ref, _, _ = self.frames(q)
+                       ~~~~~~~~~~~^^^
+  File "/home/sciarm20/neural-control/src/energy.py", line 650, in frames
+    ref = reference_twist(a1, tangents(pos), self.refTwist_ref)
+  File "/home/sciarm20/neural-control/src/rodframes.py", line 222, in reference_twist
+    ut = c * ut + s * np.cross(axis, ut) + _dot_batch(axis, ut) * (1.0 - c) * axis
+                      ~~~~~~~~^^^^^^^^^^
+  File "/home/sciarm20/miniconda3/envs/neural-control/lib/python3.14/site-packages/numpy/_core/numeric.py", line 1678, in cross
+    b = moveaxis(b, axisb, -1)
+  File "/home/sciarm20/miniconda3/envs/neural-control/lib/python3.14/site-packages/numpy/_core/numeric.py", line 1545, in moveaxis
+    destination = normalize_axis_tuple(destination, a.ndim, 'destination')
+  File "/home/sciarm20/miniconda3/envs/neural-control/lib/python3.14/site-packages/numpy/_core/numeric.py", line 1472, in normalize_axis_tuple
+    axis = [operator.index(axis)]
+            ~~~~~~~~~~~~~~^^^^^^
+KeyboardInterrupt
+[S2_rrt_blind_greedy_loss_s3] 5 candidates, best replay 12.88 mm (['bb', 'Bb', 'Ba'], coarse ['bb', 'Bb', 'Ba']), freeze before None; refining with greedy
+Greedy on S2: step cap 0.005 (from --cap), max steps 800, alphas [1.0, 0.5, 0.25]
+  step   10  lam 1.00  rms target    2.1 mm  final target    2.1 mm  u_c [0.444 0.048 0.228 0.671 0.35  1.72 ]  twist +1.39  0s
+  step   20  lam 1.00  rms target    2.1 mm  final target    2.1 mm  u_c [0.444 0.048 0.227 0.654 0.319 1.511]  twist +1.18  0s
+  step   30  lam 1.00  rms target    2.1 mm  final target    2.1 mm  u_c [0.444 0.048 0.227 0.654 0.319 1.511]  twist +1.18  1s
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_rrt_blind_loss_s3_shape.{pdf,svg}  3.50 x 2.79 in (88.9 x 70.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_rrt_blind_loss_s3_error.{pdf,svg}  3.50 x 1.51 in (88.9 x 38.4 mm), font: Times New Roman
+[S2_greedy_state_greedy_rrt_blind_loss_s3] 134 steps (trust radius below step_min), final rms 2.131 mm, solved True, admissible True , snaps 0, replay deviation 0.0, 4s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global

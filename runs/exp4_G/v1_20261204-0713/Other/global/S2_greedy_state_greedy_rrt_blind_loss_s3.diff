@@ -1,0 +1,114 @@
+diff --git a/scripts/exp4_G/exp4_batch.py b/scripts/exp4_G/exp4_batch.py
+index d781784..e07704a 100644
+--- a/scripts/exp4_G/exp4_batch.py
++++ b/scripts/exp4_G/exp4_batch.py
+@@ -145,7 +145,7 @@ def plan(base):
+         prio = 24 if phase == "F4" else 23
+         if variant:
+             for s in SEEDS:
+-                jobs.append(roadmap("weave", "Other", rule, s, phase, 25, variant=variant))
++                jobs.append(roadmap("weave", "Other", rule, s, phase, 30, variant=variant))
+         for s in SEEDS:
+             for refiner in ("state_lbfgs", "greedy"):
+                 jobs.append(refine("Other", rule, refiner, s, phase, prio, extra=fix, tag=f"{variant}_fix",
+diff --git a/src/branch_descriptor.py b/src/branch_descriptor.py
+index 06d4c7f..81f9a0e 100644
+--- a/src/branch_descriptor.py
++++ b/src/branch_descriptor.py
+@@ -103,6 +103,19 @@ def stiffness_margin(env, J):
+     return float(np.linalg.eigvalsh(0.5 * (G + G.T))[0]) / (env.EI / env.deltaL ** 3)
+ 
+ 
++def schur_margin(env, J):
++    """Smallest eigenvalue of the Schur complement of the free block of ``J`` on the node
++    positions (the twist angles condensed out), over ``EI / deltaL^3``.  Unlike
++    :func:`stiffness_margin`, whose minimum is the rod's lowest torsional mode (twist angles in
++    rad against positions in m), this one goes to zero at a fold of the shape."""
++    f = env.free_index
++    G = J[np.ix_(f, f)]
++    G = 0.5 * (G + G.T)
++    ip, it = np.flatnonzero(f < env.n_pos), np.flatnonzero(f >= env.n_pos)
++    S = G[np.ix_(ip, ip)] - G[np.ix_(ip, it)] @ np.linalg.solve(G[np.ix_(it, it)], G[np.ix_(it, ip)])
++    return float(np.linalg.eigvalsh(0.5 * (S + S.T))[0]) / (env.EI / env.deltaL ** 3)
++
++
+ def margin(env, q, u):
+     """The stability margin of the equilibrium ``q`` under the pose ``u``: smallest eigenvalue
+     of the free-DOF Hessian ``G_x`` (relative to ``EI / deltaL^3``, as
+@@ -129,13 +142,16 @@ class TrackingEvaluator(T.Evaluator):
+         super().__init__(*args, **kwargs)
+         self.log["desc_seq"] = []
+         self.log["kappa_min"] = []
++        self.log["kappa_schur_min"] = []
+ 
+     def _record(self, ev):
+         res = ev["res"]
+-        seq, kmin = None, None
++        seq, kmin, ksch = None, None, None
+         if res.get("ok") and res.get("q_list"):
+             seq = [label(d) for d in motion_sequence(self.env, res["q_list"], self.checkpoint["q"])]
+             kmin = res.get("min_kappa")
++            ksch = res.get("min_kappa_schur")
+         self.log["desc_seq"].append(seq)
+         self.log["kappa_min"].append(kmin)
++        self.log["kappa_schur_min"].append(ksch)
+         super()._record(ev)
+diff --git a/src/continuation.py b/src/continuation.py
+index 18d799b..f9839a3 100644
+--- a/src/continuation.py
++++ b/src/continuation.py
+@@ -186,6 +186,9 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
+         q = q_new
+         st_prev = env.energy.get_frame_state()
+         last = (q, J, ninfo, factor)
++        hook = getattr(env, "substep_hook", None)       # optional observer of accepted substeps
++        if hook is not None:
++            hook(J)
+     q, J, ninfo, factor = last
+     return {"ok": True, "q": q, "J": J, "newton": ninfo, "iterations": iterations,
+             "snaps": snaps, "reason": "", "factor": factor}
+diff --git a/src/traj_opt.py b/src/traj_opt.py
+index c9cf57b..904f794 100644
+--- a/src/traj_opt.py
++++ b/src/traj_opt.py
+@@ -535,10 +535,20 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+     if kappa_track:
+         from branch_descriptor import stiffness_margin
+         out.update(kappa=[], min_kappa=np.inf)
++    # optional fold margin (branch_descriptor.schur_margin) with env.margin_schur: per step the
++    # minimum over the step's accepted continuation substeps and its committed state
++    schur = bool(getattr(env, "margin_schur", False))
++    if schur:
++        from branch_descriptor import schur_margin
++        out.update(kappa_schur=[], min_kappa_schur=np.inf)
++        sub_vals = []
++        env.substep_hook = lambda J: sub_vals.append(schur_margin(env, J))
+     penetration_limit = getattr(env, "penetration_limit", None)
+     penetration_pegs = getattr(env, "penetration_pegs", pegs)
+     for k in range(M):
+         u_k = U[k]
++        if schur:
++            sub_vals.clear()
+         try:
+             _, _, info = env.step(u_k)
+         except (ValueError, FloatingPointError, np.linalg.LinAlgError, RuntimeError) as exc:
+@@ -586,6 +596,10 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+             if reject_snap:
+                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
+                 break
++        if schur:
++            ks = min(sub_vals + [schur_margin(env, info["J"])])
++            out["kappa_schur"].append(ks)
++            out["min_kappa_schur"] = min(out["min_kappa_schur"], ks)
+         if kappa_track:
+             kap = stiffness_margin(env, info["J"])
+             out["kappa"].append(kap)
+@@ -646,6 +660,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
+                 _energies(env, q)
+             rec["strain"][k] = strain
+             rec["self_clearance"][k] = clear
++    if schur:
++        env.substep_hook = None
+     if out["ok"] and pegs:
+         reps = [p.report(out["q_list"][-1]) for p in pegs]
+         out["final_touching"] = [bool(r["touching_edges"].any()) for r in reps]

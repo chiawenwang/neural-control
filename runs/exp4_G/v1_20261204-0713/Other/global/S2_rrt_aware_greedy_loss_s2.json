@@ -1,0 +1,283 @@
+{
+ "task": "global",
+ "status": "done",
+ "scene": "Other",
+ "target": "S2",
+ "rule": "rrt_aware",
+ "refiner": "greedy",
+ "seed": 2,
+ "tag": "_loss",
+ "roadmap": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/roadmaps/roadmap_weave_rrt_aware_s2.pkl",
+ "target_sides": [
+  -1,
+  1
+ ],
+ "target_label": "BA",
+ "query": "loss only",
+ "freeze_rule": "snap",
+ "greedy_workspace": false,
+ "lbfgs_workspace": null,
+ "workspace_hull": false,
+ "build": {
+  "nodes": 2029,
+  "extends": 1500,
+  "coarse_steps": 7977,
+  "wall": 1655.2681107521057,
+  "descriptors": [
+   "bb",
+   "bB",
+   "ba",
+   "bA",
+   "Bb",
+   "BB",
+   "Ba",
+   "BA",
+   "ab",
+   "aa"
+  ],
+  "first_found": 876,
+  "first_found_sides": 7,
+  "snap_arcs": 26,
+  "nv": 21
+ },
+ "query_time": 0.3509645462036133,
+ "replay_time": 21.185664415359497,
+ "fine_replays": 5,
+ "candidates": [
+  {
+   "node": 1429,
+   "coarse_rms": 0.03390568462343104,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "Ba",
+    "Bb",
+    "Ba"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 5.1712318471377036e-06,
+   "length": 1.4067377314785066,
+   "cost": 194.7842596759846,
+   "coarse_snap_step": 99,
+   "path_nodes": 25,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 1,
+    "snap_steps": [
+     99
+    ],
+    "time": 12.461171865463257,
+    "rms": 0.03334127303195477,
+    "kappa_min": 8.406585347910063e-07,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "Ba",
+     "Bb",
+     "Ba"
+    ],
+    "final_desc": "Ba",
+    "last_change": 38,
+    "last_change_sides": 38,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1105,
+   "coarse_rms": 0.03750474102099083,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 1.0218479868043553e-05,
+   "length": 0.34839327357354494,
+   "cost": 98.21030746369874,
+   "coarse_snap_step": -1,
+   "path_nodes": 5,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 1.829282522201538,
+    "rms": 0.03689859014346345,
+    "kappa_min": 1.9916666755974643e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB"
+    ],
+    "final_desc": "BB",
+    "last_change": 85,
+    "last_change_sides": null,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 585,
+   "coarse_rms": 0.03919999425437125,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB",
+    "bB",
+    "Bb",
+    "BB",
+    "Bb",
+    "BB",
+    "bB",
+    "bA"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 8.88861768643916e-06,
+   "length": 0.627427503858996,
+   "cost": 113.13086001459024,
+   "coarse_snap_step": -1,
+   "path_nodes": 12,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.8539042472839355,
+    "rms": 0.04286831825466157,
+    "kappa_min": 1.0221772994356187e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "Bb",
+     "BB",
+     "Bb",
+     "BB",
+     "bB",
+     "bA"
+    ],
+    "final_desc": "bA",
+    "last_change": 99,
+    "last_change_sides": 99,
+    "desc_match": false
+   }
+  },
+  {
+   "node": 1080,
+   "coarse_rms": 0.04080286115198456,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB",
+    "Bb",
+    "BB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 1.0363597474348607e-05,
+   "length": 0.4991128463091828,
+   "cost": 96.99070299877737,
+   "coarse_snap_step": -1,
+   "path_nodes": 7,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 1.9418442249298096,
+    "rms": 0.04126605192995141,
+    "kappa_min": 2.0011889907527523e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "Bb",
+     "BB"
+    ],
+    "final_desc": "BB",
+    "last_change": 90,
+    "last_change_sides": null,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1064,
+   "coarse_rms": 0.0415008153537834,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB",
+    "Bb"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 1.0363597474348607e-05,
+   "length": 0.41325338196084793,
+   "cost": 96.90484353442902,
+   "coarse_snap_step": -1,
+   "path_nodes": 6,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 1.68988037109375,
+    "rms": 0.0414459906417025,
+    "kappa_min": 2.000992046668931e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "Bb"
+    ],
+    "final_desc": "Bb",
+    "last_change": 90,
+    "last_change_sides": null,
+    "desc_match": true
+   }
+  }
+ ],
+ "chosen": {
+  "index": 0,
+  "on_target_sides": false,
+  "freeze_before": 99,
+  "last_snap_step": 99,
+  "last_change": 38,
+  "last_change_sides": 38,
+  "replay_rms": 0.03334127303195477,
+  "replay_final": "Ba",
+  "coarse_final": "Ba",
+  "has_target_desc": false,
+  "has_target_desc_coarse": false,
+  "cand_npz": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rrt_aware_greedy_loss_s2_cand.npz"
+ },
+ "local": {
+  "command": [
+   "/home/sciarm20/miniconda3/envs/neural-control/bin/python",
+   "/home/sciarm20/neural-control/scripts/train_shape.py",
+   "greedy",
+   "--config",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/config/task_Other.yaml",
+   "--out",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global",
+   "--target",
+   "S2",
+   "--init-U",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rrt_aware_greedy_loss_s2_cand.npz",
+   "--seed",
+   "2",
+   "--cap",
+   "0.005",
+   "--tag",
+   "_rrt_aware_loss"
+  ],
+  "name": "S2_greedy_state_greedy_rrt_aware_loss_s2",
+  "budget": 245,
+  "exit": 0,
+  "wall": 84.78680944442749,
+  "summary": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_rrt_aware_loss_s2.json"
+ }
+}

@@ -1,0 +1,284 @@
+{
+ "task": "global",
+ "status": "done",
+ "scene": "Other",
+ "target": "S2",
+ "rule": "kpiece_aware",
+ "refiner": "greedy",
+ "seed": 4,
+ "tag": "_sides_loss_fix",
+ "roadmap": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/roadmaps/roadmap_weave_kpiece_aware_sides_s4.pkl",
+ "target_sides": [
+  -1,
+  1
+ ],
+ "target_label": "BA",
+ "query": "loss only",
+ "freeze_rule": "last_change",
+ "greedy_workspace": true,
+ "lbfgs_workspace": null,
+ "workspace_hull": false,
+ "build": {
+  "nodes": 2283,
+  "extends": 1500,
+  "coarse_steps": 9872,
+  "wall": 477.9173536300659,
+  "descriptors": [
+   "bb",
+   "bB",
+   "ba",
+   "bA",
+   "Bb",
+   "BB",
+   "Ba",
+   "aa"
+  ],
+  "first_found": null,
+  "first_found_sides": 292,
+  "snap_arcs": 5,
+  "nv": 21
+ },
+ "query_time": 0.42642927169799805,
+ "replay_time": 10.906940460205078,
+ "fine_replays": 5,
+ "candidates": [
+  {
+   "node": 632,
+   "coarse_rms": 0.03945464550964625,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 9.042067859698684e-06,
+   "length": 0.4159475917166826,
+   "cost": 111.01011869466656,
+   "coarse_snap_step": -1,
+   "path_nodes": 7,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 1,
+    "snap_steps": [
+     38
+    ],
+    "time": 2.4529101848602295,
+    "rms": 0.04031602317787026,
+    "kappa_min": 1.6658672408221918e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB"
+    ],
+    "final_desc": "BB",
+    "last_change": 99,
+    "last_change_sides": null,
+    "desc_match": false
+   }
+  },
+  {
+   "node": 812,
+   "coarse_rms": 0.041420901033657906,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "bB",
+    "Bb",
+    "BB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 9.670144457588197e-06,
+   "length": 0.8050245051466275,
+   "cost": 104.21609601352482,
+   "coarse_snap_step": -1,
+   "path_nodes": 12,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.0176894664764404,
+    "rms": 0.03859227469996021,
+    "kappa_min": 2.0128989128453326e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "bB",
+     "Bb",
+     "BB"
+    ],
+    "final_desc": "BB",
+    "last_change": 99,
+    "last_change_sides": null,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1016,
+   "coarse_rms": 0.04202387481075472,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "bB",
+    "BB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 9.670144457588197e-06,
+   "length": 0.6668157583949137,
+   "cost": 104.0778872667731,
+   "coarse_snap_step": -1,
+   "path_nodes": 10,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.0360734462738037,
+    "rms": 0.04224979489031038,
+    "kappa_min": 1.997158304467638e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "bB",
+     "BB",
+     "Bb",
+     "BB"
+    ],
+    "final_desc": "BB",
+    "last_change": 99,
+    "last_change_sides": null,
+    "desc_match": false
+   }
+  },
+  {
+   "node": 276,
+   "coarse_rms": 0.04252478672868077,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "bB",
+    "bb",
+    "bB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 8.969473181023273e-06,
+   "length": 1.1400658566082078,
+   "cost": 112.62933393488302,
+   "coarse_snap_step": -1,
+   "path_nodes": 17,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.054288387298584,
+    "rms": 0.04256732900206841,
+    "kappa_min": 2.012673105480643e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "bB",
+     "bb",
+     "Bb",
+     "bb",
+     "bB",
+     "BB"
+    ],
+    "final_desc": "BB",
+    "last_change": 99,
+    "last_change_sides": null,
+    "desc_match": false
+   }
+  },
+  {
+   "node": 628,
+   "coarse_rms": 0.04276331397086,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "bB",
+    "Bb"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 9.670144457588197e-06,
+   "length": 0.7260249521496126,
+   "cost": 104.1370964605278,
+   "coarse_snap_step": -1,
+   "path_nodes": 11,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 1.9449527263641357,
+    "rms": 0.04316781088395613,
+    "kappa_min": 2.012869317036521e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "bB",
+     "Bb"
+    ],
+    "final_desc": "Bb",
+    "last_change": 94,
+    "last_change_sides": null,
+    "desc_match": true
+   }
+  }
+ ],
+ "chosen": {
+  "index": 1,
+  "on_target_sides": false,
+  "freeze_before": 99,
+  "last_snap_step": null,
+  "last_change": 99,
+  "last_change_sides": null,
+  "replay_rms": 0.03859227469996021,
+  "replay_final": "BB",
+  "coarse_final": "BB",
+  "has_target_desc": false,
+  "has_target_desc_coarse": false,
+  "cand_npz": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_kpiece_aware_greedy_sides_loss_fix_s4_cand.npz"
+ },
+ "local": {
+  "command": [
+   "/home/sciarm20/miniconda3/envs/neural-control/bin/python",
+   "/home/sciarm20/neural-control/scripts/train_shape.py",
+   "greedy",
+   "--config",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/config/task_Other.yaml",
+   "--out",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global",
+   "--target",
+   "S2",
+   "--init-U",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_kpiece_aware_greedy_sides_loss_fix_s4_cand.npz",
+   "--seed",
+   "4",
+   "--cap",
+   "0.005",
+   "--tag",
+   "_kpiece_aware_sides_loss_fix",
+   "--enforce-workspace"
+  ],
+  "name": "S2_greedy_state_greedy_kpiece_aware_sides_loss_fix_s4",
+  "budget": 245,
+  "exit": 0,
+  "wall": 19.039190769195557,
+  "summary": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_aware_sides_loss_fix_s4.json"
+ }
+}

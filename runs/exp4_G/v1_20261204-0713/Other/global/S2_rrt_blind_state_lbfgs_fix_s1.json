@@ -1,0 +1,282 @@
+{
+ "task": "global",
+ "status": "done",
+ "scene": "Other",
+ "target": "S2",
+ "rule": "rrt_blind",
+ "refiner": "state_lbfgs",
+ "seed": 1,
+ "tag": "_fix",
+ "roadmap": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/roadmaps/roadmap_weave_rrt_blind_s1.pkl",
+ "target_sides": [
+  -1,
+  1
+ ],
+ "target_label": "BA",
+ "query": "target sides first",
+ "freeze_rule": "last_change",
+ "greedy_workspace": true,
+ "lbfgs_workspace": null,
+ "workspace_hull": false,
+ "build": {
+  "nodes": 2179,
+  "extends": 1500,
+  "coarse_steps": 9049,
+  "wall": 2036.7258040904999,
+  "descriptors": [
+   "bb",
+   "bB",
+   "ba",
+   "bA",
+   "Bb",
+   "BB",
+   "Ba",
+   "BA",
+   "ab",
+   "aa",
+   "Aa"
+  ],
+  "first_found": 364,
+  "first_found_sides": 11,
+  "snap_arcs": 31,
+  "nv": 21
+ },
+ "query_time": 0.43465280532836914,
+ "replay_time": 17.43699026107788,
+ "fine_replays": 5,
+ "candidates": [
+  {
+   "node": 1659,
+   "coarse_rms": 0.025980883863132284,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "Ba",
+    "BA"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 6.151660412612048e-06,
+   "length": 1.2202335151530956,
+   "cost": 163.77797125207596,
+   "coarse_snap_step": -1,
+   "path_nodes": 20,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 3.4153988361358643,
+    "rms": 0.026850211636881175,
+    "kappa_min": 1.6682245065175908e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "Ba",
+     "BA"
+    ],
+    "final_desc": "BA",
+    "last_change": 89,
+    "last_change_sides": 29,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1788,
+   "coarse_rms": 0.03522289651246541,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "Ba"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 5.434179558595072e-06,
+   "length": 1.7133706393006063,
+   "cost": 185.73378976923738,
+   "coarse_snap_step": -1,
+   "path_nodes": 27,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 4.812405347824097,
+    "rms": 0.034561599700373806,
+    "kappa_min": 1.5901400265871732e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "Ba"
+    ],
+    "final_desc": "Ba",
+    "last_change": 21,
+    "last_change_sides": 21,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1327,
+   "coarse_rms": 0.038720333326704055,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "Ba",
+    "BA",
+    "bA"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 6.151660412612048e-06,
+   "length": 1.3196658628145457,
+   "cost": 163.87740359973742,
+   "coarse_snap_step": -1,
+   "path_nodes": 22,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 3.504059314727783,
+    "rms": 0.0388832123392244,
+    "kappa_min": 1.5445271019767888e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "Ba",
+     "BA",
+     "bA"
+    ],
+    "final_desc": "bA",
+    "last_change": 95,
+    "last_change_sides": 27,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1366,
+   "coarse_rms": 0.05045721359718689,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "Ba",
+    "Bb",
+    "Ba"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 4.030049694155375e-06,
+   "length": 1.1185346442598207,
+   "cost": 249.25443268300145,
+   "coarse_snap_step": -1,
+   "path_nodes": 21,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.82224440574646,
+    "rms": 0.04744420562378101,
+    "kappa_min": 1.5518718803502803e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "Ba",
+     "Bb",
+     "Ba"
+    ],
+    "final_desc": "Ba",
+    "last_change": 65,
+    "last_change_sides": 65,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 26,
+   "coarse_rms": 0.052295625313370855,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB",
+    "bB",
+    "bA"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 5.293778567370455e-06,
+   "length": 0.5818656965695473,
+   "cost": 189.48285338875473,
+   "coarse_snap_step": -1,
+   "path_nodes": 9,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.4679036140441895,
+    "rms": 0.05777228280105471,
+    "kappa_min": 1.8031178440017232e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "bB"
+    ],
+    "final_desc": "bB",
+    "last_change": 63,
+    "last_change_sides": null,
+    "desc_match": false
+   }
+  }
+ ],
+ "chosen": {
+  "index": 0,
+  "on_target_sides": true,
+  "freeze_before": 90,
+  "last_snap_step": null,
+  "last_change": 89,
+  "last_change_sides": 29,
+  "replay_rms": 0.026850211636881175,
+  "replay_final": "BA",
+  "coarse_final": "BA",
+  "has_target_desc": true,
+  "has_target_desc_coarse": true,
+  "cand_npz": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rrt_blind_state_lbfgs_fix_s1_cand.npz"
+ },
+ "local": {
+  "command": [
+   "/home/sciarm20/miniconda3/envs/neural-control/bin/python",
+   "/home/sciarm20/neural-control/scripts/train_shape.py",
+   "train",
+   "--batch-output",
+   "--config",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/config/task_Other.yaml",
+   "--out",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global",
+   "--target",
+   "S2",
+   "--init-U",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rrt_blind_state_lbfgs_fix_s1_cand.npz",
+   "--seed",
+   "1",
+   "--param",
+   "rates",
+   "--grad-method",
+   "state",
+   "--optimizer",
+   "lbfgs",
+   "--track-branch",
+   "--max-rollouts",
+   "245",
+   "--tag",
+   "_rrt_blind_fix",
+   "--freeze-before",
+   "90"
+  ],
+  "name": "S2_rates_state_lbfgs_rrt_blind_fix_s1",
+  "budget": 245,
+  "exit": 0,
+  "wall": 307.0219271183014,
+  "summary": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_blind_fix_s1.json"
+ }
+}

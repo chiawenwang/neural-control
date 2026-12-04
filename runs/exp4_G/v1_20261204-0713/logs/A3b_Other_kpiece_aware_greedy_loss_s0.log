@@ -1,0 +1,45 @@
+[S2_kpiece_aware_greedy_loss_s0] 5 candidates, best replay 39.63 mm (['bb', 'Bb', 'BB', 'bB'], coarse ['bb', 'Bb', 'bB']), freeze before None; refining with greedy
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 83.674 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+Greedy on S2: step cap 0.005 (from --cap), max steps 800, alphas [1.0, 0.5, 0.25]
+  step   10  lam 1.00  rms target   37.4 mm  final target   37.4 mm  u_c [ 0.419 -0.002  0.223  0.359  1.52   0.368]  twist +0.60  0s
+  step   20  lam 1.00  rms target   36.3 mm  final target   36.3 mm  u_c [0.419 0.002 0.223 0.617 1.519 0.622]  twist +1.01  1s
+  step   30  lam 1.00  rms target   34.7 mm  final target   34.7 mm  u_c [0.418 0.01  0.222 0.867 1.475 1.106]  twist +1.57  2s
+  step   40  lam 1.00  rms target   34.0 mm  final target   34.0 mm  u_c [0.417 0.013 0.221 0.929 1.461 1.426]  twist +1.87  2s
+  step   50  lam 1.00  rms target   33.6 mm  final target   33.6 mm  u_c [0.416 0.016 0.221 0.984 1.464 1.663]  twist +2.11  3s
+  step   60  lam 1.00  rms target   33.3 mm  final target   33.3 mm  u_c [0.416 0.018 0.221 0.969 1.451 1.83 ]  twist +2.23  4s
+  step   70  lam 1.00  rms target   33.1 mm  final target   33.1 mm  u_c [0.415 0.019 0.22  0.969 1.445 1.958]  twist +2.33  4s
+  step   80  lam 1.00  rms target   32.8 mm  final target   32.8 mm  u_c [0.414 0.021 0.22  1.016 1.433 2.14 ]  twist +2.50  5s
+  step   90  lam 1.00  rms target   32.2 mm  final target   32.2 mm  u_c [0.413 0.024 0.219 1.037 1.409 2.423]  twist +2.72  6s
+  step  100  lam 1.00  rms target   32.1 mm  final target   32.1 mm  u_c [0.412 0.025 0.219 1.037 1.403 2.494]  twist +2.78  6s
+  step  110  lam 1.00  rms target   32.0 mm  final target   32.0 mm  u_c [0.412 0.026 0.219 1.037 1.398 2.559]  twist +2.83  7s
+  step  120  lam 1.00  rms target   31.9 mm  final target   31.9 mm  u_c [0.412 0.026 0.219 1.037 1.395 2.622]  twist +2.87  8s
+  step  130  lam 1.00  rms target   31.9 mm  final target   31.9 mm  u_c [0.411 0.027 0.219 1.037 1.393 2.682]  twist +2.92  9s
+  step  140  lam 1.00  rms target   31.8 mm  final target   31.8 mm  u_c [0.411 0.027 0.219 1.037 1.39  2.738]  twist +2.96  9s
+  step  150  lam 1.00  rms target   31.8 mm  final target   31.8 mm  u_c [0.411 0.028 0.219 1.037 1.385 2.792]  twist +3.01  10s
+  step  160  lam 1.00  rms target   31.7 mm  final target   31.7 mm  u_c [0.411 0.029 0.218 1.037 1.379 2.849]  twist +3.05  11s
+  step  170  lam 1.00  rms target   31.6 mm  final target   31.6 mm  u_c [0.411 0.029 0.218 1.044 1.368 2.922]  twist +3.11  12s
+  step  180  lam 1.00  rms target   31.5 mm  final target   31.5 mm  u_c [0.41  0.03  0.217 1.052 1.358 2.997]  twist +3.17  12s
+  step  190  lam 1.00  rms target   31.5 mm  final target   31.5 mm  u_c [0.41  0.031 0.217 1.066 1.348 3.076]  twist +3.24  13s
+  step  200  lam 1.00  rms target   31.3 mm  final target   31.3 mm  u_c [0.41  0.033 0.215 1.099 1.319 3.222]  twist +3.37  14s
+  step  210  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.409 0.034 0.215 1.116 1.313 3.309]  twist +3.44  15s
+  step  220  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.409 0.034 0.215 1.121 1.308 3.338]  twist +3.47  16s
+  step  230  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.409 0.035 0.215 1.126 1.306 3.365]  twist +3.50  17s
+  step  240  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.409 0.035 0.215 1.134 1.308 3.386]  twist +3.52  19s
+  step  250  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.409 0.035 0.214 1.138 1.304 3.411]  twist +3.54  20s
+  step  260  lam 1.00  rms target   31.2 mm  final target   31.2 mm  u_c [0.409 0.035 0.214 1.136 1.298 3.433]  twist +3.56  21s
+  step  270  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.036 0.213 1.153 1.286 3.498]  twist +3.61  22s
+  step  280  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.036 0.213 1.152 1.282 3.512]  twist +3.62  23s
+  step  290  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.036 0.213 1.157 1.281 3.526]  twist +3.63  24s
+  step  300  lam 1.00  rms target   31.1 mm  final target   31.1 mm  u_c [0.408 0.037 0.213 1.16  1.267 3.566]  twist +3.66  25s
+  step  310  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.408 0.037 0.212 1.165 1.266 3.583]  twist +3.67  26s
+  step  320  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.038 0.211 1.171 1.236 3.682]  twist +3.74  27s
+  step  330  lam 1.00  rms target   31.0 mm  final target   31.0 mm  u_c [0.407 0.038 0.211 1.17  1.234 3.686]  twist +3.74  28s
+  step  340  lam 1.00  rms target   30.9 mm  final target   30.9 mm  u_c [0.407 0.04  0.209 1.134 1.186 3.754]  twist +3.73  29s
+  step  350  lam 1.00  rms target   30.9 mm  final target   30.9 mm  u_c [0.407 0.04  0.209 1.132 1.185 3.75 ]  twist +3.72  30s
+  step  360  lam 1.00  rms target   30.9 mm  final target   30.9 mm  u_c [0.407 0.04  0.209 1.13  1.185 3.747]  twist +3.72  30s
+  step  370  lam 1.00  rms target   30.9 mm  final target   30.9 mm  u_c [0.407 0.04  0.209 1.129 1.185 3.743]  twist +3.71  31s
+  step  380  lam 1.00  rms target   30.9 mm  final target   30.9 mm  u_c [0.407 0.04  0.209 1.127 1.184 3.74 ]  twist +3.71  32s
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_aware_loss_s0_shape.{pdf,svg}  3.50 x 2.86 in (88.9 x 72.6 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_aware_loss_s0_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.1 mm), font: Times New Roman
+[S2_greedy_state_greedy_kpiece_aware_loss_s0] 485 steps (objective dropped < 0.001 (relative) over 50 steps), final rms 30.944 mm, solved False, admissible True , snaps 0, replay deviation 0.0, 34s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global

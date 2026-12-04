@@ -1,0 +1,117 @@
+[S2_rrt_blind_state_lbfgs_loss_fix_s0] 5 candidates, best replay 35.79 mm (['bb', 'Bb', 'BB', 'Bb', 'BB'], coarse ['bb', 'Bb', 'BB', 'Bb', 'BB']), freeze before 96; refining with state_lbfgs
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: rates (P = 24), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 245 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 35.79 mm, pegs touched at the end [True, True], onset [18, 62]
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 001] rms=  34.306 mm  rollouts=13  snaps=0  pen=0.064 mm  t=   24.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=890 ls=12
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 002] rms=  34.285 mm  rollouts=16  snaps=0  pen=0.064 mm  t=   30.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.0296 ls=3
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 003] rms=  33.788 mm  rollouts=17  snaps=0  pen=0.064 mm  t=   32.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 004] rms=  33.752 mm  rollouts=18  snaps=0  pen=0.064 mm  t=   34.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 005] rms=  33.600 mm  rollouts=20  snaps=0  pen=0.064 mm  t=   38.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=2 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 006] rms=  33.374 mm  rollouts=22  snaps=0  pen=0.064 mm  t=   42.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.43 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 007] rms=  33.220 mm  rollouts=23  snaps=0  pen=0.064 mm  t=   43.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 008] rms=  33.203 mm  rollouts=24  snaps=0  pen=0.064 mm  t=   45.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 009] rms=  33.198 mm  rollouts=25  snaps=0  pen=0.064 mm  t=   47.7s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 010] rms=  33.197 mm  rollouts=26  snaps=0  pen=0.064 mm  t=   49.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 011] rms=  33.196 mm  rollouts=27  snaps=0  pen=0.064 mm  t=   51.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 012] rms=  33.195 mm  rollouts=28  snaps=0  pen=0.064 mm  t=   53.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 013] rms=  33.194 mm  rollouts=29  snaps=0  pen=0.064 mm  t=   55.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 014] rms=  33.188 mm  rollouts=30  snaps=0  pen=0.064 mm  t=   57.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 015] rms=  33.173 mm  rollouts=31  snaps=0  pen=0.064 mm  t=   59.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 016] rms=  33.131 mm  rollouts=32  snaps=0  pen=0.064 mm  t=   61.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 017] rms=  33.081 mm  rollouts=33  snaps=0  pen=0.064 mm  t=   63.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 018] rms=  33.040 mm  rollouts=34  snaps=0  pen=0.064 mm  t=   65.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 019] rms=  32.894 mm  rollouts=35  snaps=0  pen=0.064 mm  t=   67.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 020] rms=  32.651 mm  rollouts=36  snaps=0  pen=0.064 mm  t=   69.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 021] rms=  32.459 mm  rollouts=37  snaps=0  pen=0.064 mm  t=   70.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 022] rms=  32.404 mm  rollouts=39  snaps=0  pen=0.064 mm  t=   74.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.32 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 023] rms=  32.391 mm  rollouts=40  snaps=0  pen=0.064 mm  t=   76.7s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 024] rms=  32.386 mm  rollouts=41  snaps=0  pen=0.064 mm  t=   78.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 025] rms=  32.386 mm  rollouts=42  snaps=0  pen=0.064 mm  t=   80.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 026] rms=  32.386 mm  rollouts=43  snaps=0  pen=0.064 mm  t=   82.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 027] rms=  32.385 mm  rollouts=44  snaps=0  pen=0.064 mm  t=   84.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 028] rms=  32.385 mm  rollouts=45  snaps=0  pen=0.064 mm  t=   86.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 029] rms=  32.384 mm  rollouts=46  snaps=0  pen=0.064 mm  t=   88.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 030] rms=  32.381 mm  rollouts=47  snaps=0  pen=0.064 mm  t=   90.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 031] rms=  32.377 mm  rollouts=48  snaps=0  pen=0.064 mm  t=   92.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 032] rms=  32.359 mm  rollouts=49  snaps=0  pen=0.064 mm  t=   94.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 033] rms=  32.318 mm  rollouts=50  snaps=0  pen=0.064 mm  t=   96.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 034] rms=  32.301 mm  rollouts=54  snaps=0  pen=0.064 mm  t=  103.7s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.0254 ls=4
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 035] rms=  32.203 mm  rollouts=55  snaps=0  pen=0.064 mm  t=  105.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 036] rms=  32.134 mm  rollouts=56  snaps=0  pen=0.064 mm  t=  107.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 037] rms=  32.030 mm  rollouts=57  snaps=0  pen=0.064 mm  t=  109.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 038] rms=  31.656 mm  rollouts=58  snaps=0  pen=0.064 mm  t=  111.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 039] rms=  31.578 mm  rollouts=60  snaps=0  pen=0.064 mm  t=  115.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.415 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 040] rms=  31.472 mm  rollouts=62  snaps=0  pen=0.064 mm  t=  119.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.198 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 041] rms=  31.456 mm  rollouts=65  snaps=0  pen=0.064 mm  t=  125.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.0697 ls=3
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 042] rms=  31.441 mm  rollouts=67  snaps=0  pen=0.064 mm  t=  129.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.124 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 043] rms=  31.420 mm  rollouts=69  snaps=0  pen=0.064 mm  t=  133.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.249 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 044] rms=  31.417 mm  rollouts=70  snaps=0  pen=0.064 mm  t=  135.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 045] rms=  31.400 mm  rollouts=71  snaps=0  pen=0.064 mm  t=  137.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 046] rms=  31.392 mm  rollouts=73  snaps=0  pen=0.064 mm  t=  141.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.544 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 047] rms=  31.383 mm  rollouts=74  snaps=0  pen=0.064 mm  t=  143.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 048] rms=  31.377 mm  rollouts=75  snaps=0  pen=0.064 mm  t=  145.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 049] rms=  31.376 mm  rollouts=76  snaps=0  pen=0.064 mm  t=  147.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 050] rms=  31.376 mm  rollouts=77  snaps=0  pen=0.064 mm  t=  149.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 051] rms=  31.376 mm  rollouts=78  snaps=0  pen=0.064 mm  t=  151.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 052] rms=  31.376 mm  rollouts=79  snaps=0  pen=0.064 mm  t=  153.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 053] rms=  31.376 mm  rollouts=80  snaps=0  pen=0.064 mm  t=  155.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 054] rms=  31.376 mm  rollouts=81  snaps=0  pen=0.064 mm  t=  157.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 055] rms=  31.376 mm  rollouts=82  snaps=0  pen=0.064 mm  t=  159.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 056] rms=  31.376 mm  rollouts=83  snaps=0  pen=0.064 mm  t=  160.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 057] rms=  31.376 mm  rollouts=84  snaps=0  pen=0.064 mm  t=  162.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 058] rms=  31.375 mm  rollouts=85  snaps=0  pen=0.064 mm  t=  164.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 059] rms=  31.375 mm  rollouts=86  snaps=0  pen=0.064 mm  t=  166.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 060] rms=  31.374 mm  rollouts=87  snaps=0  pen=0.064 mm  t=  168.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 061] rms=  31.371 mm  rollouts=88  snaps=0  pen=0.064 mm  t=  170.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 062] rms=  31.364 mm  rollouts=89  snaps=0  pen=0.064 mm  t=  172.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 063] rms=  31.349 mm  rollouts=90  snaps=0  pen=0.064 mm  t=  174.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 064] rms=  31.336 mm  rollouts=92  snaps=0  pen=0.064 mm  t=  178.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.31 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 065] rms=  31.302 mm  rollouts=93  snaps=0  pen=0.064 mm  t=  180.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 066] rms=  31.285 mm  rollouts=94  snaps=0  pen=0.064 mm  t=  182.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 067] rms=  31.253 mm  rollouts=95  snaps=0  pen=0.064 mm  t=  184.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 068] rms=  31.192 mm  rollouts=96  snaps=0  pen=0.064 mm  t=  186.7s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 069] rms=  31.160 mm  rollouts=97  snaps=0  pen=0.064 mm  t=  188.7s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 070] rms=  31.156 mm  rollouts=99  snaps=0  pen=0.064 mm  t=  192.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.231 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 071] rms=  31.147 mm  rollouts=100  snaps=0  pen=0.064 mm  t=  194.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 072] rms=  31.125 mm  rollouts=101  snaps=0  pen=0.064 mm  t=  196.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 073] rms=  31.109 mm  rollouts=102  snaps=0  pen=0.064 mm  t=  198.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 074] rms=  31.087 mm  rollouts=103  snaps=0  pen=0.064 mm  t=  200.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 075] rms=  31.067 mm  rollouts=106  snaps=0  pen=0.064 mm  t=  206.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.241 ls=3
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 076] rms=  31.045 mm  rollouts=108  snaps=0  pen=0.064 mm  t=  210.0s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.601 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 077] rms=  31.001 mm  rollouts=110  snaps=0  pen=0.064 mm  t=  213.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.378 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 078] rms=  30.990 mm  rollouts=111  snaps=0  pen=0.064 mm  t=  215.7s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 079] rms=  30.972 mm  rollouts=112  snaps=0  pen=0.064 mm  t=  217.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 080] rms=  30.968 mm  rollouts=113  snaps=0  pen=0.064 mm  t=  219.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 081] rms=  30.967 mm  rollouts=114  snaps=0  pen=0.064 mm  t=  221.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 082] rms=  30.965 mm  rollouts=115  snaps=0  pen=0.064 mm  t=  223.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 083] rms=  30.964 mm  rollouts=116  snaps=0  pen=0.064 mm  t=  225.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 084] rms=  30.963 mm  rollouts=117  snaps=0  pen=0.064 mm  t=  227.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 085] rms=  30.961 mm  rollouts=118  snaps=0  pen=0.064 mm  t=  229.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 086] rms=  30.959 mm  rollouts=119  snaps=0  pen=0.064 mm  t=  231.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 087] rms=  30.952 mm  rollouts=120  snaps=0  pen=0.064 mm  t=  233.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 088] rms=  30.945 mm  rollouts=121  snaps=0  pen=0.064 mm  t=  235.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 089] rms=  30.941 mm  rollouts=122  snaps=0  pen=0.064 mm  t=  237.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 090] rms=  30.940 mm  rollouts=125  snaps=0  pen=0.064 mm  t=  242.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.144 ls=3
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 091] rms=  30.939 mm  rollouts=126  snaps=0  pen=0.064 mm  t=  244.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 092] rms=  30.939 mm  rollouts=127  snaps=0  pen=0.064 mm  t=  246.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 093] rms=  30.938 mm  rollouts=128  snaps=0  pen=0.064 mm  t=  248.8s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 094] rms=  30.938 mm  rollouts=130  snaps=0  pen=0.064 mm  t=  252.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=0.422 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 095] rms=  30.938 mm  rollouts=131  snaps=0  pen=0.064 mm  t=  254.6s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 096] rms=  30.938 mm  rollouts=132  snaps=0  pen=0.064 mm  t=  256.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 097] rms=  30.938 mm  rollouts=133  snaps=0  pen=0.064 mm  t=  258.5s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 098] rms=  30.938 mm  rollouts=134  snaps=0  pen=0.064 mm  t=  260.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 099] rms=  30.938 mm  rollouts=135  snaps=0  pen=0.064 mm  t=  262.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 100] rms=  30.938 mm  rollouts=155  snaps=0  pen=0.064 mm  t=  300.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=2.38e-09 ls=20
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 101] rms=  30.938 mm  rollouts=181  snaps=0  pen=0.064 mm  t=  350.4s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=32 ls=6
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 102] rms=  30.938 mm  rollouts=182  snaps=0  pen=0.064 mm  t=  352.3s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 103] rms=  30.938 mm  rollouts=184  snaps=0  pen=0.064 mm  t=  356.2s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=2 ls=2
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 104] rms=  30.938 mm  rollouts=185  snaps=0  pen=0.064 mm  t=  358.1s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0 it 105] rms=  30.938 mm  rollouts=225  snaps=0  pen=0.064 mm  t=  434.9s  L_bnd=7.6e-07 keepout=+1.78 mm (edge +1.78 mm)  alpha=6.1e-05 ls=20
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0] stopped: rollout budget (245) used
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_blind_loss_fix_s0_shape.{pdf,svg}  3.50 x 2.86 in (88.9 x 72.6 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_blind_loss_fix_s0_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_blind_loss_fix_s0_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[S2_rates_state_lbfgs_rrt_blind_loss_fix_s0] final rms 30.938 mm (best 30.938 mm), solved False, 105 updates, 245 rollouts, 0 failed, max penetration 0.064 mm, 473s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global

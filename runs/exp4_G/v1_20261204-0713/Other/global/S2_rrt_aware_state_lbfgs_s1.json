@@ -1,0 +1,273 @@
+{
+ "task": "global",
+ "status": "done",
+ "scene": "Other",
+ "target": "S2",
+ "rule": "rrt_aware",
+ "refiner": "state_lbfgs",
+ "seed": 1,
+ "tag": "",
+ "roadmap": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/roadmaps/roadmap_weave_rrt_aware_s1.pkl",
+ "target_sides": [
+  -1,
+  1
+ ],
+ "query": "target sides first",
+ "build": {
+  "nodes": 2108,
+  "extends": 1500,
+  "coarse_steps": 8028,
+  "wall": 2481.7299988269806,
+  "descriptors": [
+   "bb",
+   "bB",
+   "ba",
+   "bA",
+   "Bb",
+   "BB",
+   "Ba",
+   "BA",
+   "ab",
+   "Aa"
+  ],
+  "first_found": 1200,
+  "first_found_sides": 42,
+  "snap_arcs": 54,
+  "nv": 21
+ },
+ "query_time": 0.4049508571624756,
+ "replay_time": 21.32596778869629,
+ "fine_replays": 5,
+ "candidates": [
+  {
+   "node": 903,
+   "coarse_rms": 0.039017150560642255,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "Bb",
+    "BB",
+    "bB",
+    "bA",
+    "bB",
+    "BB",
+    "bB",
+    "bA"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 7.010805367152076e-06,
+   "length": 0.6085526731489377,
+   "cost": 143.24551770505929,
+   "coarse_snap_step": -1,
+   "path_nodes": 10,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.5358598232269287,
+    "rms": 0.03963911285130498,
+    "kappa_min": 1.8988167041113956e-06,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "bB",
+     "BB",
+     "bB",
+     "bA"
+    ],
+    "final_desc": "bA",
+    "desc_match": false
+   }
+  },
+  {
+   "node": 292,
+   "coarse_rms": 0.04148511769407473,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "Bb",
+    "BB",
+    "bB",
+    "bA",
+    "bB",
+    "bA",
+    "bB",
+    "bA"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 7.897842809645557e-06,
+   "length": 0.5910927099892173,
+   "cost": 127.20794545093132,
+   "coarse_snap_step": -1,
+   "path_nodes": 10,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.533803701400757,
+    "rms": 0.09120768430349871,
+    "kappa_min": 1.5974525164665858e-06,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "bB",
+     "bA",
+     "bB",
+     "bA"
+    ],
+    "final_desc": "bA",
+    "desc_match": false
+   }
+  },
+  {
+   "node": 1231,
+   "coarse_rms": 0.04394090919220994,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "Ba"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 6.282243112261243e-06,
+   "length": 1.1443136169940846,
+   "cost": 160.32312636435017,
+   "coarse_snap_step": -1,
+   "path_nodes": 21,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 4.98653507232666,
+    "rms": 0.045076361551331545,
+    "kappa_min": 1.2613207670477762e-06,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "Ba"
+    ],
+    "final_desc": "Ba",
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1903,
+   "coarse_rms": 0.047353820683925255,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "Bb",
+    "bb",
+    "Bb",
+    "BB",
+    "bA"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 9.858638172276022e-06,
+   "length": 0.7813855511699948,
+   "cost": 102.21527353096734,
+   "coarse_snap_step": -1,
+   "path_nodes": 10,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.1336841583251953,
+    "rms": 0.05082494832236542,
+    "kappa_min": 1.9276797804760724e-06,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "Bb",
+     "BB",
+     "bB"
+    ],
+    "final_desc": "bB",
+    "desc_match": false
+   }
+  },
+  {
+   "node": 1803,
+   "coarse_rms": 0.0476363198453723,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "Ba",
+    "BA"
+   ],
+   "coarse_target_sides": true,
+   "coarse_kappa_min": 6.282243112261243e-06,
+   "length": 1.2904312400444315,
+   "cost": 160.46924398740052,
+   "coarse_snap_step": -1,
+   "path_nodes": 25,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 8.724124908447266,
+    "rms": 0.0500882003187333,
+    "kappa_min": 1.4722890544669879e-06,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "Ba",
+     "BA"
+    ],
+    "final_desc": "BA",
+    "desc_match": true
+   }
+  }
+ ],
+ "chosen": {
+  "index": 0,
+  "on_target_sides": true,
+  "freeze_before": null,
+  "last_snap_step": null,
+  "cand_npz": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rrt_aware_state_lbfgs_s1_cand.npz"
+ },
+ "local": {
+  "command": [
+   "/home/sciarm20/miniconda3/envs/neural-control/bin/python",
+   "/home/sciarm20/neural-control/scripts/train_shape.py",
+   "train",
+   "--batch-output",
+   "--config",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/config/task_Other.yaml",
+   "--out",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global",
+   "--target",
+   "S2",
+   "--init-U",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rrt_aware_state_lbfgs_s1_cand.npz",
+   "--seed",
+   "1",
+   "--param",
+   "rates",
+   "--grad-method",
+   "state",
+   "--optimizer",
+   "lbfgs",
+   "--track-branch",
+   "--max-rollouts",
+   "245",
+   "--tag",
+   "_rrt_aware"
+  ],
+  "name": "S2_rates_state_lbfgs_rrt_aware_s1",
+  "budget": 245,
+  "exit": 0,
+  "wall": 278.6316993236542,
+  "summary": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_aware_s1.json"
+ }
+}

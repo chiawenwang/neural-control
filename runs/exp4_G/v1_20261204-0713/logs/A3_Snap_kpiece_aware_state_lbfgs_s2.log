@@ -1,0 +1,17 @@
+[S2_kpiece_aware_state_lbfgs_s2] 5 candidates, best replay 55.06 mm (['bb', 'Bb', 'BB', 'bB', 'bA', 'bB', 'bA', 'bB', 'bA'], coarse ['bb', 'Bb', 'BB', 'bB', 'bA', 'bB', 'bA', 'bB', 'bA']), freeze before None; refining with state_lbfgs
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: rates (P = 600), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 245 rollouts | 20 failed rollouts;  workspace: record
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 55.06 mm, pegs touched at the end [False, True], onset [6, 47]
+[S2_rates_state_lbfgs_kpiece_aware_s2 it 001] rms=  54.666 mm  rollouts=5  snaps=0  pen=0.675 mm  t=   15.4s  L_bnd=3.68e-10 keepout=+5.51 mm (edge +5.51 mm)  alpha=8 ls=4
+[S2_rates_state_lbfgs_kpiece_aware_s2 it 002] rms=  53.958 mm  rollouts=7  snaps=0  pen=0.647 mm  t=   21.8s  L_bnd=1.86e-06 keepout=+1.03 mm (edge +1.03 mm)  alpha=0.525 ls=2
+[S2_rates_state_lbfgs_kpiece_aware_s2 it 003] rms=  52.382 mm  rollouts=14  snaps=0  pen=0.899 mm  t=   40.2s  L_bnd=8.19e-09 keepout=+3.47 mm (edge +3.47 mm)  alpha=10 ls=7
+[S2_rates_state_lbfgs_kpiece_aware_s2 it 004] rms=  52.288 mm  rollouts=19  snaps=0  pen=0.964 mm  t=   49.0s  L_bnd=3.83e-09 keepout=+3.84 mm (edge +3.84 mm)  alpha=0.0625 ls=5
+[S2_rates_state_lbfgs_kpiece_aware_s2 it 005] rms=  52.171 mm  rollouts=39  snaps=0  pen=1.000 mm  t=   90.5s  L_bnd=4.17e-09 keepout=+3.79 mm (edge +3.79 mm)  alpha=0.114 ls=20
+[S2_rates_state_lbfgs_kpiece_aware_s2] stopped: 20 failed rollouts (last: penetration_over_limit)
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global/S2_rates_state_lbfgs_kpiece_aware_s2_shape.{pdf,svg}  3.50 x 2.90 in (89.0 x 73.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global/S2_rates_state_lbfgs_kpiece_aware_s2_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global/S2_rates_state_lbfgs_kpiece_aware_s2_rms.{pdf,svg}  3.50 x 1.78 in (89.0 x 45.1 mm), font: Times New Roman
+[S2_rates_state_lbfgs_kpiece_aware_s2] final rms 52.171 mm (best 52.171 mm), solved False, 5 updates, 41 rollouts, 20 failed, max penetration 1.000 mm, 93s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Snap/global

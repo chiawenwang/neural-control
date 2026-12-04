@@ -1,0 +1,280 @@
+{
+ "task": "global",
+ "status": "done",
+ "scene": "Other",
+ "target": "S2",
+ "rule": "kpiece_blind",
+ "refiner": "greedy",
+ "seed": 2,
+ "tag": "_loss_fix",
+ "roadmap": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/roadmaps/roadmap_weave_kpiece_blind_s2.pkl",
+ "target_sides": [
+  -1,
+  1
+ ],
+ "target_label": "BA",
+ "query": "loss only",
+ "freeze_rule": "last_change",
+ "greedy_workspace": true,
+ "lbfgs_workspace": null,
+ "workspace_hull": false,
+ "build": {
+  "nodes": 2297,
+  "extends": 1500,
+  "coarse_steps": 9578,
+  "wall": 599.226907491684,
+  "descriptors": [
+   "bb",
+   "bB",
+   "ba",
+   "bA",
+   "Bb",
+   "BB",
+   "Ba",
+   "ab",
+   "aa"
+  ],
+  "first_found": null,
+  "first_found_sides": 130,
+  "snap_arcs": 8,
+  "nv": 21
+ },
+ "query_time": 0.38985419273376465,
+ "replay_time": 10.772544145584106,
+ "fine_replays": 5,
+ "candidates": [
+  {
+   "node": 1342,
+   "coarse_rms": 0.03930356632265063,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB",
+    "Bb",
+    "BB",
+    "bB",
+    "bb"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 9.784193703633835e-06,
+   "length": 0.5462390093115308,
+   "cost": 102.75190155957375,
+   "coarse_snap_step": -1,
+   "path_nodes": 9,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.2131710052490234,
+    "rms": 0.04008248662883746,
+    "kappa_min": 1.8624231420530618e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "Bb",
+     "BB",
+     "bB",
+     "bb"
+    ],
+    "final_desc": "bb",
+    "last_change": 96,
+    "last_change_sides": null,
+    "desc_match": true
+   }
+  },
+  {
+   "node": 1747,
+   "coarse_rms": 0.03956138854517859,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB",
+    "bB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 1.0112272070451469e-05,
+   "length": 0.48112492806811374,
+   "cost": 99.37086929343647,
+   "coarse_snap_step": -1,
+   "path_nodes": 8,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 1.862626314163208,
+    "rms": 0.03883632620040424,
+    "kappa_min": 1.957162967054758e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "Bb",
+     "BB",
+     "bB"
+    ],
+    "final_desc": "bB",
+    "last_change": 99,
+    "last_change_sides": null,
+    "desc_match": false
+   }
+  },
+  {
+   "node": 1834,
+   "coarse_rms": 0.03970193249675761,
+   "coarse_desc_seq": [
+    "bb",
+    "bB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 4.71355823857082e-06,
+   "length": 1.2782852388763326,
+   "cost": 213.43223547906814,
+   "coarse_snap_step": -1,
+   "path_nodes": 26,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.0880234241485596,
+    "rms": 0.03876236600448891,
+    "kappa_min": 1.9662184476335896e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "bB"
+    ],
+    "final_desc": "bB",
+    "last_change": 67,
+    "last_change_sides": null,
+    "desc_match": false
+   }
+  },
+  {
+   "node": 1911,
+   "coarse_rms": 0.041547912782545736,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "bb",
+    "bB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 9.553209876310258e-06,
+   "length": 0.6981864749701465,
+   "cost": 105.37504513791733,
+   "coarse_snap_step": -1,
+   "path_nodes": 11,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.071073055267334,
+    "rms": 0.040828827634047216,
+    "kappa_min": 2.0113988499345538e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "bb",
+     "Bb",
+     "bb",
+     "bB"
+    ],
+    "final_desc": "bB",
+    "last_change": 76,
+    "last_change_sides": null,
+    "desc_match": false
+   }
+  },
+  {
+   "node": 168,
+   "coarse_rms": 0.0420530852676937,
+   "coarse_desc_seq": [
+    "bb",
+    "Bb",
+    "BB",
+    "Bb",
+    "BB",
+    "bB"
+   ],
+   "coarse_target_sides": false,
+   "coarse_kappa_min": 9.784193703633835e-06,
+   "length": 0.4194892871139862,
+   "cost": 102.62515183737621,
+   "coarse_snap_step": -1,
+   "path_nodes": 7,
+   "replay": {
+    "ok": true,
+    "reason": "",
+    "snaps": 0,
+    "snap_steps": [],
+    "time": 2.1325440406799316,
+    "rms": 0.04170250661464181,
+    "kappa_min": 1.8444257631712625e-06,
+    "kappa_schur_min": null,
+    "desc_seq": [
+     "bb",
+     "Bb",
+     "BB",
+     "Bb",
+     "BB",
+     "bB"
+    ],
+    "final_desc": "bB",
+    "last_change": 94,
+    "last_change_sides": null,
+    "desc_match": true
+   }
+  }
+ ],
+ "chosen": {
+  "index": 2,
+  "on_target_sides": false,
+  "freeze_before": 68,
+  "last_snap_step": null,
+  "last_change": 67,
+  "last_change_sides": null,
+  "replay_rms": 0.03876236600448891,
+  "replay_final": "bB",
+  "coarse_final": "bB",
+  "has_target_desc": false,
+  "has_target_desc_coarse": false,
+  "cand_npz": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_kpiece_blind_greedy_loss_fix_s2_cand.npz"
+ },
+ "local": {
+  "command": [
+   "/home/sciarm20/miniconda3/envs/neural-control/bin/python",
+   "/home/sciarm20/neural-control/scripts/train_shape.py",
+   "greedy",
+   "--config",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/config/task_Other.yaml",
+   "--out",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global",
+   "--target",
+   "S2",
+   "--init-U",
+   "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_kpiece_blind_greedy_loss_fix_s2_cand.npz",
+   "--seed",
+   "2",
+   "--cap",
+   "0.005",
+   "--tag",
+   "_kpiece_blind_loss_fix",
+   "--enforce-workspace"
+  ],
+  "name": "S2_greedy_state_greedy_kpiece_blind_loss_fix_s2",
+  "budget": 245,
+  "exit": 0,
+  "wall": 13.470985412597656,
+  "summary": "/home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_greedy_state_greedy_kpiece_blind_loss_fix_s2.json"
+ }
+}
