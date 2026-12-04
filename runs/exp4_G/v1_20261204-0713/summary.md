@@ -2,7 +2,7 @@
 
 Batch created at commit ce2e535; the later phases ran at later commits of global-sampling (each run's json has its `repro.git`). Every number below is read from the run files by scripts/exp4_G/exp4_report.py. Solved: final motion admissible and RMS < 2.5 mm; robust: also the 4 replays at relative 1e-6. Descriptor labels: one letter per peg (left, right), a/b = rod above/below the peg, upper case = touching. Target descriptor: BA.
 
-Included: phases A1-A4, A3b (with the Other runs of B5 as its target-sides-first arm), F4, F5, W (G not yet). Excluded: B7 (the margin it used is the start's twist mode, see Margin), B5 on Snap and Same (not part of this report).
+Included: phases A1-A4, A3b (with the Other runs of B5 as its target-sides-first arm), F4, F5, W, G. Excluded: B7 (the margin it used is the start's twist mode, see Margin), B5 on Snap and Same (not part of this report).
 
 ## Main table (paper_data/table_main.dat)
 
@@ -13,10 +13,12 @@ Global rows: query descriptor_first, freeze at the last peg-side change, workspa
 | local_greedy | reject | 5 | 5 | 0 | 5 | 4 | 5 | nan | nan | 0 | nan |
 | local_lbfgs | reject | 5 | 5 | 0 | 5 | 3 | 5 | nan | nan | 0 | nan |
 | aimed | record | 5 | 5 | 0 | 5 | 5 | 5 | nan | nan | 0 | nan |
-| rrt_blind+greedy | reject | nan | 0 | nan | 0 | nan | 0 | nan | nan | 0 | nan |
-| rrt_blind+lbfgs | reject | nan | 0 | nan | 0 | nan | 0 | nan | nan | 0 | nan |
-| rrt_aware_sides+greedy | reject | nan | 0 | nan | 0 | nan | 0 | nan | nan | 0 | nan |
-| rrt_aware_sides+lbfgs | reject | nan | 0 | nan | 0 | nan | 0 | nan | nan | 0 | nan |
+| rrt_blind+greedy | reject | nan | 0 | 4 | 5 | nan | 0 | 3 | 6.5 | 4 | 8.66e+03 |
+| rrt_blind+lbfgs | reject | nan | 0 | 4 | 5 | nan | 0 | 3 | 29.5 | 4 | 8.66e+03 |
+| rrt_aware_sides+greedy | reject | nan | 0 | 3 | 5 | nan | 0 | 5 | 6.48 | 3 | 8.64e+03 |
+| rrt_aware_sides+lbfgs | reject | nan | 0 | 3 | 5 | nan | 0 | 5 | 30 | 3 | 8.64e+03 |
+
+Phase G box check: 58 runs with the per-scene box [[0.1, -0.2, 0.08, -1.3, -1.3, -1.3], [0.5, 0.2, 0.475, 1.3, 1.3, 1.3]], 0 with another box, 2 without a refinement (no replayable candidate).
 
 ## Local methods (from each scene's 5 initializations)
 
@@ -103,6 +105,18 @@ query: sides_first = candidates ending on the target's peg sides first (A3/B5/F)
 | Other | kpiece_blind | lbfgs | sides_first | old | full | 5 | 0 | 0 | 30.9 | 37.1 | 0 | nan |
 | Other | kpiece_aware | greedy | sides_first | old | full | 5 | 1 | 1 | 5.89e-07 | 37.8 | 0 | 6.69 |
 | Other | kpiece_aware | lbfgs | sides_first | old | full | 5 | 0 | 0 | 26.3 | 52.2 | 0 | nan |
+| Other | rrt_blind | greedy | descriptor_first | sidesfreeze_reject | full | 5 | 4 | 4 | 5.35e-07 | 40.7 | 3 | 6.5 |
+| Other | rrt_blind | lbfgs | descriptor_first | sidesfreeze_reject | full | 5 | 4 | 4 | 0.0203 | 37.2 | 3 | 29.5 |
+| Other | rrt_aware | greedy | descriptor_first | sidesfreeze_reject | sides | 5 | 3 | 3 | 5.39e-07 | 32.4 | 5 | 6.48 |
+| Other | rrt_aware | lbfgs | descriptor_first | sidesfreeze_reject | sides | 5 | 3 | 3 | 0.0198 | 37.3 | 5 | 30 |
+| Other | rrt_blind | greedy | loss_only | sidesfreeze_reject | full | 5 | 1 | 1 | 5.35e-07 | 36.4 | 1 | 6.39 |
+| Other | rrt_blind | lbfgs | loss_only | sidesfreeze_reject | full | 5 | 3 | 3 | 0.0236 | 35.3 | 1 | 29 |
+| Other | rrt_aware | greedy | loss_only | sidesfreeze_reject | sides | 5 | 3 | 3 | 5.39e-07 | 28.4 | 2 | 6.48 |
+| Other | rrt_aware | lbfgs | loss_only | sidesfreeze_reject | sides | 5 | 4 | 4 | 0.0115 | 2.17 | 2 | 29.5 |
+| Other | rrt_blind | greedy | sides_first | sidesfreeze_reject | full | 5 | 2 | 2 | 5.35e-07 | 40.7 | 1 | 6.62 |
+| Other | rrt_blind | lbfgs | sides_first | sidesfreeze_reject | full | 5 | 4 | 4 | 0.0236 | 37.2 | 1 | 32 |
+| Other | rrt_aware | greedy | sides_first | sidesfreeze_reject | sides | 5 | 3 | 3 | 5.39e-07 | 57.2 | 2 | 6.48 |
+| Other | rrt_aware | lbfgs | sides_first | sidesfreeze_reject | sides | 5 | 4 | 4 | 0.0115 | 36.2 | 2 | 29.5 |
 | Snap | rrt_blind | lbfgs | sides_first | fixed | full | 5 | 4 | 4 | 0.0236 | 37.2 | 1 | 35 |
 | Snap | kpiece_blind | lbfgs | sides_first | fixed | full | 5 | 0 | 0 | 30.9 | 37.1 | 0 | nan |
 | Snap | kpiece_aware | lbfgs | sides_first | fixed | full | 5 | 1 | 0 | 1.1 | 36.6 | 0 | 88 |
@@ -159,6 +173,18 @@ query: sides_first = candidates ending on the target's peg sides first (A3/B5/F)
 | Other | kpiece_blind | lbfgs | sides_first | old | full | 0 | 0 | 0 | 5 |
 | Other | kpiece_aware | greedy | sides_first | old | full | 0 | 0 | 1 | 4 |
 | Other | kpiece_aware | lbfgs | sides_first | old | full | 0 | 0 | 0 | 5 |
+| Other | rrt_blind | greedy | descriptor_first | sidesfreeze_reject | full | 3 | 0 | 1 | 1 |
+| Other | rrt_blind | lbfgs | descriptor_first | sidesfreeze_reject | full | 3 | 0 | 1 | 1 |
+| Other | rrt_aware | greedy | descriptor_first | sidesfreeze_reject | sides | 3 | 2 | 0 | 0 |
+| Other | rrt_aware | lbfgs | descriptor_first | sidesfreeze_reject | sides | 3 | 2 | 0 | 0 |
+| Other | rrt_blind | greedy | loss_only | sidesfreeze_reject | full | 1 | 0 | 0 | 4 |
+| Other | rrt_blind | lbfgs | loss_only | sidesfreeze_reject | full | 1 | 0 | 2 | 2 |
+| Other | rrt_aware | greedy | loss_only | sidesfreeze_reject | sides | 2 | 0 | 1 | 2 |
+| Other | rrt_aware | lbfgs | loss_only | sidesfreeze_reject | sides | 2 | 0 | 2 | 1 |
+| Other | rrt_blind | greedy | sides_first | sidesfreeze_reject | full | 1 | 0 | 1 | 3 |
+| Other | rrt_blind | lbfgs | sides_first | sidesfreeze_reject | full | 1 | 0 | 3 | 1 |
+| Other | rrt_aware | greedy | sides_first | sidesfreeze_reject | sides | 2 | 0 | 1 | 2 |
+| Other | rrt_aware | lbfgs | sides_first | sidesfreeze_reject | sides | 2 | 0 | 2 | 1 |
 | Snap | rrt_blind | lbfgs | sides_first | fixed | full | 1 | 0 | 3 | 1 |
 | Snap | kpiece_blind | lbfgs | sides_first | fixed | full | 0 | 0 | 0 | 5 |
 | Snap | kpiece_aware | lbfgs | sides_first | fixed | full | 0 | 0 | 0 | 5 |
@@ -167,7 +193,7 @@ query: sides_first = candidates ending on the target's peg sides first (A3/B5/F)
 | Snap | rrt_blind | lbfgs | sides_first | old | full | 1 | 0 | 3 | 1 |
 | Snap | kpiece_aware | lbfgs | sides_first | old | full | 0 | 0 | 0 | 5 |
 
-All global runs pooled: BA & solved 24, BA & unsolved 0, no BA & solved 41, no BA & unsolved 190.
+All global runs pooled: BA & solved 48, BA & unsolved 4, no BA & solved 55, no BA & unsolved 208.
 
 ### Old vs fixed refinement, per seed (final RMS [mm], R = robust solved, chosen-candidate final label)
 
@@ -176,23 +202,31 @@ All global runs pooled: BA & solved 24, BA & unsolved 0, no BA & solved 41, no B
 | Other | rrt_blind | greedy | loss_only | fixed/full | 33.8 (BB) | 5.35e-07 R (BA) | 32.8 (bA) | 6.55 (Ba) | 36.4 (bB) |
 | Other | rrt_blind | greedy | loss_only | fixed_reject/full | 33.8 (BB) | 5.35e-07 R (BA) | 32.8 (bA) | 6.55 (Ba) | 36.4 (bB) |
 | Other | rrt_blind | greedy | loss_only | old/full | 31 (BB) | 5.35e-07 R (BA) | 6.55e-07 R (bA) | 2.13 R (Ba) | 34.8 (bB) |
+| Other | rrt_blind | greedy | loss_only | sidesfreeze_reject/full | 33.8 (BB) | 5.35e-07 R (BA) | 32.8 (bA) | 6.55 (Ba) | 36.4 (bB) |
 | Other | rrt_blind | greedy | sides_first | fixed/full | 40.7 (bA) | 5.35e-07 R (BA) | 32.8 (bA) | 6.55 (Ba) | 2.14 R (Ba) |
 | Other | rrt_blind | greedy | sides_first | fixed_reject/full | 40.7 (bA) | 5.35e-07 R (BA) | 32.8 (bA) | 6.55 (Ba) | 2.14 R (Ba) |
 | Other | rrt_blind | greedy | sides_first | old/full | 34 (bA) | 5.35e-07 R (BA) | 6.55e-07 R (bA) | 2.13 R (Ba) | 2.13 R (Ba) |
+| Other | rrt_blind | greedy | sides_first | sidesfreeze_reject/full | 40.7 (bA) | 5.35e-07 R (BA) | 32.8 (bA) | 6.55 (Ba) | 2.14 R (Ba) |
 | Other | rrt_blind | lbfgs | loss_only | fixed/full | 30.9 (BB) | 0.0425 R (BA) | 0.036 R (bA) | 0.0236 R (Ba) | 34.9 (bB) |
 | Other | rrt_blind | lbfgs | loss_only | fixed_reject/full | 31.7 (BB) | 0.0329 R (BA) | 0.036 R (bA) | 0.0236 R (Ba) | 34.9 (bB) |
 | Other | rrt_blind | lbfgs | loss_only | old/full | 31.3 (BB) | 0.05 R (BA) | 0.0152 R (bA) | 0.0308 R (Ba) | 35.3 (bB) |
+| Other | rrt_blind | lbfgs | loss_only | sidesfreeze_reject/full | 32.1 (BB) | 0.045 R (BA) | 0.0418 R (bA) | 0.0236 R (Ba) | 35.3 (bB) |
 | Other | rrt_blind | lbfgs | sides_first | fixed/full | 37.2 (bA) | 0.0425 R (BA) | 0.036 R (bA) | 0.0236 R (Ba) | 2.13 R (Ba) |
 | Other | rrt_blind | lbfgs | sides_first | fixed_reject/full | 37.2 (bA) | 0.0329 R (BA) | 0.036 R (bA) | 0.0236 R (Ba) | 2.15 R (Ba) |
 | Other | rrt_blind | lbfgs | sides_first | old/full | 36.9 (bA) | 0.05 R (BA) | 0.0152 R (bA) | 0.0308 R (Ba) | 2.13 R (Ba) |
+| Other | rrt_blind | lbfgs | sides_first | sidesfreeze_reject/full | 37.2 (bA) | 0.045 R (BA) | 0.0418 R (bA) | 0.0236 R (Ba) | 2.15 R (Ba) |
 | Other | rrt_aware | greedy | loss_only | fixed/sides | 28.4 (bA) | 5.39e-07 R (BA) | 5.86e-07 R (BA) | 2.4 R (Ba) | no candidate |
 | Other | rrt_aware | greedy | loss_only | old/full | 31 (BB) | 31 (BB) | 2.13 R (Ba) | 39.7 (bA) | 31 (Bb) |
+| Other | rrt_aware | greedy | loss_only | sidesfreeze_reject/sides | 28.4 (bA) | 5.39e-07 R (BA) | 5.86e-07 R (BA) | 2.4 R (Ba) | no candidate |
 | Other | rrt_aware | greedy | sides_first | fixed/sides | 28.4 (bA) | 5.39e-07 R (BA) | 5.86e-07 R (BA) | 2.4 R (Ba) | 57.2 (bA) |
 | Other | rrt_aware | greedy | sides_first | old/full | 40.3 (bA) | 35 (bA) | 2.13 R (Ba) | 39.7 (bA) | 9.79e-07 R (Ba) |
+| Other | rrt_aware | greedy | sides_first | sidesfreeze_reject/sides | 28.4 (bA) | 5.39e-07 R (BA) | 5.86e-07 R (BA) | 2.4 R (Ba) | 57.2 (bA) |
 | Other | rrt_aware | lbfgs | loss_only | fixed/sides | 0.0264 R (bA) | 0.0493 R (BA) | 0.0309 R (BA) | 2.13 R (Ba) | no candidate |
 | Other | rrt_aware | lbfgs | loss_only | old/full | 30.9 (BB) | 30.9 (BB) | 0.438 (Ba) | 34.9 (bA) | 30.9 (Bb) |
+| Other | rrt_aware | lbfgs | loss_only | sidesfreeze_reject/sides | 0.0115 R (bA) | 0.0452 R (BA) | 2.15 R (BA) | 2.17 R (Ba) | no candidate |
 | Other | rrt_aware | lbfgs | sides_first | fixed/sides | 0.0264 R (bA) | 0.0493 R (BA) | 0.0309 R (BA) | 2.13 R (Ba) | 30.9 (bA) |
 | Other | rrt_aware | lbfgs | sides_first | old/full | 37.2 (bA) | 35.4 (bA) | 0.438 (Ba) | 34.9 (bA) | 0.0438 R (Ba) |
+| Other | rrt_aware | lbfgs | sides_first | sidesfreeze_reject/sides | 0.0115 R (bA) | 0.0452 R (BA) | 2.15 R (BA) | 2.17 R (Ba) | 36.2 (bA) |
 | Other | kpiece_blind | greedy | loss_only | fixed/full | 41.6 (BB) | 37.2 (bB) | 38.5 (bB) | 33.5 (BB) | 40.4 (bB) |
 | Other | kpiece_blind | greedy | loss_only | fixed_reject/full | 41.6 (BB) | 37.2 (bB) | 38.5 (bB) | 33.5 (BB) | 40.4 (bB) |
 | Other | kpiece_blind | greedy | loss_only | old/full | 31 (BB) | 31 (bB) | 31 (bB) | 31 (BB) | 31 (bB) |
@@ -342,6 +376,6 @@ Random task-independent initializations from the clear start: {'failed': 45, 'bb
 
 **H2 (necessity).** Robustly solved by the local methods: local_greedy on Other 0/5, local_lbfgs on Other 0/5, local_greedy_wsr on Other 0/5, local_lbfgs_wsr on Other 0/5, local_greedy on Snap 5/5, local_lbfgs on Snap 2/5, local_greedy_wsr on Snap 4/5, local_lbfgs_wsr on Snap 3/5.
 
-**H3 (sufficiency).** Robustly solved on Other after the global stage: rrt_blind+greedy (loss_only, fixed, full) 1/5; rrt_blind+lbfgs (loss_only, fixed, full) 3/5; kpiece_blind+greedy (loss_only, fixed, full) 0/5; kpiece_blind+lbfgs (loss_only, fixed, full) 0/5; kpiece_aware+greedy (loss_only, fixed, full) 0/5; kpiece_aware+lbfgs (loss_only, fixed, full) 0/5; rrt_aware+greedy (loss_only, fixed, sides) 3/5; rrt_aware+lbfgs (loss_only, fixed, sides) 4/5; kpiece_aware+greedy (loss_only, fixed, sides) 0/5; kpiece_aware+lbfgs (loss_only, fixed, sides) 0/5; rrt_blind+greedy (sides_first, fixed, full) 2/5; rrt_blind+lbfgs (sides_first, fixed, full) 4/5; kpiece_blind+greedy (sides_first, fixed, full) 0/5; kpiece_blind+lbfgs (sides_first, fixed, full) 0/5; kpiece_aware+greedy (sides_first, fixed, full) 0/5; kpiece_aware+lbfgs (sides_first, fixed, full) 0/5; rrt_aware+greedy (sides_first, fixed, sides) 3/5; rrt_aware+lbfgs (sides_first, fixed, sides) 4/5; kpiece_aware+greedy (sides_first, fixed, sides) 0/5; kpiece_aware+lbfgs (sides_first, fixed, sides) 0/5; rrt_blind+greedy (loss_only, fixed_reject, full) 1/5; rrt_blind+lbfgs (loss_only, fixed_reject, full) 3/5; kpiece_blind+greedy (loss_only, fixed_reject, full) 0/5; kpiece_blind+lbfgs (loss_only, fixed_reject, full) 0/5; rrt_blind+greedy (sides_first, fixed_reject, full) 2/5; rrt_blind+lbfgs (sides_first, fixed_reject, full) 4/5; kpiece_blind+greedy (sides_first, fixed_reject, full) 0/5; kpiece_blind+lbfgs (sides_first, fixed_reject, full) 0/5; rrt_blind+greedy (loss_only, old, full) 3/5; rrt_blind+lbfgs (loss_only, old, full) 3/5; rrt_aware+greedy (loss_only, old, full) 1/5; rrt_aware+lbfgs (loss_only, old, full) 0/5; kpiece_blind+greedy (loss_only, old, full) 0/5; kpiece_blind+lbfgs (loss_only, old, full) 0/5; kpiece_aware+greedy (loss_only, old, full) 0/5; kpiece_aware+lbfgs (loss_only, old, full) 0/5; rrt_blind+greedy (sides_first, old, full) 4/5; rrt_blind+lbfgs (sides_first, old, full) 4/5; rrt_aware+greedy (sides_first, old, full) 2/5; rrt_aware+lbfgs (sides_first, old, full) 1/5; kpiece_blind+greedy (sides_first, old, full) 0/5; kpiece_blind+lbfgs (sides_first, old, full) 0/5; kpiece_aware+greedy (sides_first, old, full) 1/5; kpiece_aware+lbfgs (sides_first, old, full) 0/5.
-On Other, pooled over every variant: chosen candidate with the target descriptor -> robust solved 20/20; without it -> 33/200.
+**H3 (sufficiency).** Robustly solved on Other after the global stage: rrt_blind+greedy (loss_only, fixed, full) 1/5; rrt_blind+lbfgs (loss_only, fixed, full) 3/5; kpiece_blind+greedy (loss_only, fixed, full) 0/5; kpiece_blind+lbfgs (loss_only, fixed, full) 0/5; kpiece_aware+greedy (loss_only, fixed, full) 0/5; kpiece_aware+lbfgs (loss_only, fixed, full) 0/5; rrt_aware+greedy (loss_only, fixed, sides) 3/5; rrt_aware+lbfgs (loss_only, fixed, sides) 4/5; kpiece_aware+greedy (loss_only, fixed, sides) 0/5; kpiece_aware+lbfgs (loss_only, fixed, sides) 0/5; rrt_blind+greedy (sides_first, fixed, full) 2/5; rrt_blind+lbfgs (sides_first, fixed, full) 4/5; kpiece_blind+greedy (sides_first, fixed, full) 0/5; kpiece_blind+lbfgs (sides_first, fixed, full) 0/5; kpiece_aware+greedy (sides_first, fixed, full) 0/5; kpiece_aware+lbfgs (sides_first, fixed, full) 0/5; rrt_aware+greedy (sides_first, fixed, sides) 3/5; rrt_aware+lbfgs (sides_first, fixed, sides) 4/5; kpiece_aware+greedy (sides_first, fixed, sides) 0/5; kpiece_aware+lbfgs (sides_first, fixed, sides) 0/5; rrt_blind+greedy (loss_only, fixed_reject, full) 1/5; rrt_blind+lbfgs (loss_only, fixed_reject, full) 3/5; kpiece_blind+greedy (loss_only, fixed_reject, full) 0/5; kpiece_blind+lbfgs (loss_only, fixed_reject, full) 0/5; rrt_blind+greedy (sides_first, fixed_reject, full) 2/5; rrt_blind+lbfgs (sides_first, fixed_reject, full) 4/5; kpiece_blind+greedy (sides_first, fixed_reject, full) 0/5; kpiece_blind+lbfgs (sides_first, fixed_reject, full) 0/5; rrt_blind+greedy (loss_only, old, full) 3/5; rrt_blind+lbfgs (loss_only, old, full) 3/5; rrt_aware+greedy (loss_only, old, full) 1/5; rrt_aware+lbfgs (loss_only, old, full) 0/5; kpiece_blind+greedy (loss_only, old, full) 0/5; kpiece_blind+lbfgs (loss_only, old, full) 0/5; kpiece_aware+greedy (loss_only, old, full) 0/5; kpiece_aware+lbfgs (loss_only, old, full) 0/5; rrt_blind+greedy (sides_first, old, full) 4/5; rrt_blind+lbfgs (sides_first, old, full) 4/5; rrt_aware+greedy (sides_first, old, full) 2/5; rrt_aware+lbfgs (sides_first, old, full) 1/5; kpiece_blind+greedy (sides_first, old, full) 0/5; kpiece_blind+lbfgs (sides_first, old, full) 0/5; kpiece_aware+greedy (sides_first, old, full) 1/5; kpiece_aware+lbfgs (sides_first, old, full) 0/5; rrt_blind+greedy (descriptor_first, sidesfreeze_reject, full) 4/5; rrt_blind+lbfgs (descriptor_first, sidesfreeze_reject, full) 4/5; rrt_aware+greedy (descriptor_first, sidesfreeze_reject, sides) 3/5; rrt_aware+lbfgs (descriptor_first, sidesfreeze_reject, sides) 3/5; rrt_blind+greedy (loss_only, sidesfreeze_reject, full) 1/5; rrt_blind+lbfgs (loss_only, sidesfreeze_reject, full) 3/5; rrt_aware+greedy (loss_only, sidesfreeze_reject, sides) 3/5; rrt_aware+lbfgs (loss_only, sidesfreeze_reject, sides) 4/5; rrt_blind+greedy (sides_first, sidesfreeze_reject, full) 2/5; rrt_blind+lbfgs (sides_first, sidesfreeze_reject, full) 4/5; rrt_aware+greedy (sides_first, sidesfreeze_reject, sides) 3/5; rrt_aware+lbfgs (sides_first, sidesfreeze_reject, sides) 4/5.
+On Other, pooled over every variant: chosen candidate with the target descriptor -> robust solved 44/48; without it -> 47/232.
 Roadmaps reaching the target descriptor: rrt_blind (full) 3/5, rrt_aware (full) 3/5, rrt_aware (sides) 5/5, kpiece_blind (full) 1/5, kpiece_aware (full) 1/5, kpiece_aware (sides) 0/5.

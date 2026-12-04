@@ -390,6 +390,29 @@ MAIN_ROWS = (("local_greedy", "local_greedy_wsr", "reject"), ("local_lbfgs", "lo
              ("rrt_aware_sides+lbfgs", "rrt_aware_lbfgs_sides_G_df", "reject"))
 
 
+def box_check(base, runs):
+    """Phase G: runs whose workspace box (recorded by train_shape) equals the per-scene box, the
+    workspace widened to contain the start pose: ``(equal, different, without a refinement)``."""
+    import train_shape as S
+    cfg = S.experiment_config(base / "config" / "task_Other.yaml")
+    lo, hi = S.workspace_bounds(cfg, 6)
+    u0 = S.initial_control(cfg)[6:]
+    box = (np.minimum(lo, u0), np.maximum(hi, u0))
+    eq = ne = none = 0
+    for (sc, m), rs in runs.items():
+        if "_G_" not in m:
+            continue
+        for r in rs:
+            wb = (r.s or {}).get("workspace_box")
+            if wb is None:
+                none += 1
+            elif np.allclose(wb[0], box[0]) and np.allclose(wb[1], box[1]):
+                eq += 1
+            else:
+                ne += 1
+    return eq, ne, none, [np.asarray(b).round(4).tolist() for b in box]
+
+
 def table_main(runs, out, tlabel):
     """The compact main table: robust solved per scene, and on Other the chosen candidates with the
     target descriptor, the median rollouts to 2.5 mm (global: fine replays + refinement, over the
@@ -553,7 +576,7 @@ def _md_table(header, rows):
     return out
 
 
-def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=None, main_t=None):
+def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=None, main_t=None, box=None):
     batch = jload(base / "batch.json") or {}
     rows_g, per_run, cond = glob
     L = [f"# Experiment 4 (global sampling) -- {base.name}", "",
@@ -572,6 +595,9 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=N
               "Other only. Local greedy / L-BFGS: phase W (reject); aimed: no optimization (record). r25: median "
               "rollouts to 2.5 mm over the seeds that reached it (global: fine replays + refinement).", ""]
         L += _md_table(main_t[0], main_t[1])
+        if box is not None and box[0] + box[1]:
+            L += ["", f"Phase G box check: {box[0]} runs with the per-scene box {box[3]}, {box[1]} with another box, "
+                  f"{box[2]} without a refinement (no replayable candidate)."]
         L += [""]
     L += ["## Local methods (from each scene's 5 initializations)", ""]
     L += ["Methods ending in _wsr: the workspace enforced (L-BFGS --workspace reject, greedy "
@@ -756,7 +782,8 @@ def main():
     margin = margin_files(base, out)
     ws = table_workspace(runs, out)
     main_t = table_main(runs, out, tlabel)
-    summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws, main_t)
+    summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws, main_t,
+               box_check(base, runs) if WITH_G else None)
     design_md(base, cov_info)
     print(f"-> {out} ({len(list(out.iterdir()))} files), {base / 'summary.md'}, {base / 'design.md'}")
 

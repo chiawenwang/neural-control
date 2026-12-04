@@ -1,0 +1,37 @@
+[S2_rrt_blind_state_lbfgs_G_df_s0] 5 candidates, best replay 42.77 mm (['bb', 'Bb', 'BB', 'bB', 'bA'], coarse ['bb', 'Bb', 'BB', 'bB', 'bA']), freeze before 91; refining with state_lbfgs
+Task: 3D shape formation, target S2 -- Thread between both pegs from below
+Trajectory: rates (P = 54), init designed (fit rms 0.00e+00)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 245 rollouts | 20 failed rollouts;  workspace: reject
+Scene: tpu_cord_8mm: R_outer=0.004 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=0.0201 N*m^2, EA=5.03e+03 N, GJ=0.0139 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Initial trajectory: rms 42.77 mm, pegs touched at the end [False, True], onset [23, 78]
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 001] rms=  41.114 mm  rollouts=9  snaps=0  pen=0.257 mm  t=   18.4s  L_bnd=1.56e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=128 ls=8
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 002] rms=  39.772 mm  rollouts=11  snaps=0  pen=0.239 mm  t=   22.6s  L_bnd=1.42e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=0.153 ls=2
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 003] rms=  38.016 mm  rollouts=13  snaps=0  pen=0.224 mm  t=   25.6s  L_bnd=1.77e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=0.685 ls=2
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 004] rms=  37.766 mm  rollouts=18  snaps=0  pen=0.224 mm  t=   35.4s  L_bnd=1.81e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=0.0706 ls=5
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 005] rms=  37.715 mm  rollouts=23  snaps=0  pen=0.224 mm  t=   41.9s  L_bnd=1.83e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=0.0692 ls=5
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 006] rms=  37.655 mm  rollouts=24  snaps=0  pen=0.224 mm  t=   43.2s  L_bnd=2.03e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 007] rms=  37.502 mm  rollouts=25  snaps=0  pen=0.230 mm  t=   44.5s  L_bnd=3.15e-05 keepout=-0.54 mm (edge -0.54 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 008] rms=  37.558 mm  rollouts=26  snaps=0  pen=0.224 mm  t=   46.3s  L_bnd=2.41e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 009] rms=  37.549 mm  rollouts=27  snaps=0  pen=0.224 mm  t=   48.1s  L_bnd=2.28e-05 keepout=-0.17 mm (edge -0.17 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 010] rms=  37.470 mm  rollouts=28  snaps=0  pen=0.226 mm  t=   50.2s  L_bnd=2.05e-05 keepout=-0.52 mm (edge -0.52 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 011] rms=  37.424 mm  rollouts=29  snaps=0  pen=0.243 mm  t=   52.2s  L_bnd=2.11e-05 keepout=-0.78 mm (edge -0.78 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 012] rms=  37.387 mm  rollouts=30  snaps=0  pen=0.258 mm  t=   54.3s  L_bnd=2.26e-05 keepout=-1.02 mm (edge -1.02 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 013] rms=  37.370 mm  rollouts=31  snaps=0  pen=0.264 mm  t=   56.3s  L_bnd=2.36e-05 keepout=-1.13 mm (edge -1.13 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 014] rms=  37.357 mm  rollouts=32  snaps=0  pen=0.268 mm  t=   58.4s  L_bnd=2.43e-05 keepout=-1.21 mm (edge -1.21 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 015] rms=  37.345 mm  rollouts=33  snaps=0  pen=0.271 mm  t=   60.5s  L_bnd=2.51e-05 keepout=-1.28 mm (edge -1.28 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 016] rms=  37.332 mm  rollouts=34  snaps=0  pen=0.274 mm  t=   62.5s  L_bnd=2.58e-05 keepout=-1.34 mm (edge -1.34 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 017] rms=  37.317 mm  rollouts=35  snaps=0  pen=0.276 mm  t=   64.6s  L_bnd=2.64e-05 keepout=-1.42 mm (edge -1.42 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 018] rms=  37.294 mm  rollouts=36  snaps=0  pen=0.279 mm  t=   66.7s  L_bnd=2.73e-05 keepout=-1.55 mm (edge -1.55 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 019] rms=  37.330 mm  rollouts=38  snaps=0  pen=0.274 mm  t=   70.8s  L_bnd=2.41e-05 keepout=-1.33 mm (edge -1.33 mm)  alpha=0.313 ls=2
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 020] rms=  37.328 mm  rollouts=39  snaps=0  pen=0.273 mm  t=   72.8s  L_bnd=2.38e-05 keepout=-1.32 mm (edge -1.32 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 021] rms=  37.334 mm  rollouts=40  snaps=0  pen=0.270 mm  t=   74.9s  L_bnd=2.29e-05 keepout=-1.26 mm (edge -1.26 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 022] rms=  37.337 mm  rollouts=41  snaps=0  pen=0.269 mm  t=   76.9s  L_bnd=2.27e-05 keepout=-1.24 mm (edge -1.24 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 023] rms=  37.339 mm  rollouts=42  snaps=0  pen=0.267 mm  t=   79.0s  L_bnd=2.22e-05 keepout=-1.20 mm (edge -1.20 mm)  alpha=1 ls=1
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 024] rms=  37.291 mm  rollouts=45  snaps=0  pen=0.267 mm  t=   85.4s  L_bnd=2.31e-05 keepout=-1.28 mm (edge -1.28 mm)  alpha=4 ls=3
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0 it 025] rms=  37.194 mm  rollouts=64  snaps=0  pen=1.000 mm  t=  127.7s  L_bnd=2.39e-05 keepout=-1.34 mm (edge -1.34 mm)  alpha=0.261 ls=20
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0] stopped: 20 failed rollouts (last: penetration_over_limit)
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_blind_G_df_s0_shape.{pdf,svg}  3.50 x 2.90 in (88.9 x 73.7 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_blind_G_df_s0_error.{pdf,svg}  3.50 x 1.50 in (88.9 x 38.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global/S2_rates_state_lbfgs_rrt_blind_G_df_s0_rms.{pdf,svg}  3.50 x 1.80 in (88.9 x 45.7 mm), font: Times New Roman
+[S2_rates_state_lbfgs_rrt_blind_G_df_s0] final rms 37.194 mm (best 37.194 mm), solved False, 25 updates, 70 rollouts, 20 failed, max penetration 1.000 mm, 140s -> /home/sciarm20/neural-control/runs/exp4_G/v1_20261204-0713/Other/global
