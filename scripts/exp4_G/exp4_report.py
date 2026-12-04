@@ -177,6 +177,9 @@ LOCAL = ("local_greedy", "local_lbfgs", "aimed", "local_greedy_wsr", "local_lbfg
 ANGLES = ("yaw", "pitch", "roll")
 
 
+WITH_W = True               # phase W (workspace enforced, tags/methods *_wsr); off with --without-W
+
+
 def included(scene, rule, refiner, tag):
     """The global runs of the finished phases: on Other every rule, refiner and variant (A3, A3b with
     the B5 Other runs as its target-sides-first arm, F4, F5); on Snap the A3 L-BFGS runs and the
@@ -184,7 +187,7 @@ def included(scene, rule, refiner, tag):
     if tag not in VARIANTS:
         return False
     if tag.endswith("_wsr"):
-        return scene == "Other" and rule in ("rrt_blind", "kpiece_blind")
+        return WITH_W and scene == "Other" and rule in ("rrt_blind", "kpiece_blind")
     if scene == "Other":
         return True
     if scene == "Snap":
@@ -196,6 +199,8 @@ def collect(base):
     runs = {}
     for scene in SCENES:
         for m in LOCAL:
+            if m.endswith("_wsr") and not WITH_W:
+                continue
             rs = [load_local(base, scene, m, s) for s in SEEDS]
             if any(r.ok for r in rs):
                 runs[scene, m] = rs
@@ -516,7 +521,8 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=N
          "by scripts/exp4_G/exp4_report.py. Solved: final motion admissible and RMS < 2.5 mm; robust: also the 4 "
          "replays at relative 1e-6. Descriptor labels: one letter per peg (left, right), a/b = rod above/below "
          "the peg, upper case = touching. Target descriptor: " + str(tlabel) + ".", "",
-         "Included: phases A1-A4, A3b (with the Other runs of B5 as its target-sides-first arm), F4, F5. "
+         "Included: phases A1-A4, A3b (with the Other runs of B5 as its target-sides-first arm), F4, F5"
+         + (", W" if WITH_W else " (W not yet)") + ". "
          "Excluded: B7 (the margin it used is the start's twist mode, see Margin), B5 on Snap and Same "
          "(not part of this report).", ""]
     L += ["## Local methods (from each scene's 5 initializations)", ""]
@@ -568,7 +574,8 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=N
             cells = []
             for sd in SEEDS:
                 r = by_seed.get(sd)
-                cells.append("—" if r is None else f"{fnum(r[9], 3)}{' R' if r[8] else ''} ({r[10]})")
+                cells.append("—" if r is None else "no candidate" if r[9] is None and r[10] == "-"
+                             else f"{fnum(r[9], 3)}{' R' if r[8] else ''} ({r[10]})")
             out_rows.append(list(k) + [f"{fix}/{sel}"] + cells)
     L += _md_table(hdr, out_rows)
     if ws and ws[1]:
@@ -670,7 +677,10 @@ def design_md(base, cov_info):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--directory", type=Path, required=True)
+    p.add_argument("--without-W", dest="without_w", action="store_true", help="leave phase W out")
     a = p.parse_args()
+    global WITH_W
+    WITH_W = not a.without_w
     base = a.directory.resolve()
     out = base / "paper_data"
     if out.is_dir():
