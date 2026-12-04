@@ -155,15 +155,19 @@ def cmd_refine(a):
     q_t[:env.n_pos] = target_shape.ravel()
     tdesc = BD.descriptor(env, q_t)
     tsides = BD.sides(tdesc)
+    # query modes: loss_only (rank by loss), sides_first (paths ending on the target's peg sides
+    # first), descriptor_first (on the target's full descriptor first, then its sides)
+    mode = a.query or ("loss_only" if a.loss_only else "sides_first")
     cands = BR.query(rm, target_shape, nodes, n_c=a.n_candidates, M=M,
-                     target_sides=None if a.loss_only else tsides)
+                     target_sides=None if mode == "loss_only" else tsides,
+                     target_desc=tdesc if mode == "descriptor_first" else None)
     t_query = time.time() - t0
     rows = []
     for c in cands:
         rep = replay(env, cp, c["U"], target_shape, nodes, schur=a.margin_schur)
         rep["desc_match"] = rep.get("desc_seq") == c["desc_labels"]
         rows.append({"node": c["node"], "coarse_rms": c["rms"], "coarse_desc_seq": c["desc_labels"],
-                     "coarse_target_sides": bool(c["target_sides"]),
+                     "coarse_target_sides": bool(c["target_sides"]), "coarse_target_desc": bool(c["target_desc"]),
                      "coarse_kappa_min": c["kappa_min"], "length": c["length"], "cost": c["cost"],
                      "coarse_snap_step": c["snap_step"], "path_nodes": c["n_nodes"], "replay": rep})
     n_replays = len(rows)
@@ -172,7 +176,7 @@ def cmd_refine(a):
     rec = {"task": "global", "status": "done", "scene": a.scene, "target": a.target, "rule": a.rule,
            "refiner": a.refiner, "seed": a.seed, "tag": a.tag, "roadmap": str(a.roadmap),
            "target_sides": list(tsides), "target_label": BD.label(tdesc),
-           "query": "loss only" if a.loss_only else "target sides first", "freeze_rule": a.freeze_rule,
+           "query": mode, "freeze_rule": a.freeze_rule,
            "greedy_workspace": bool(a.enforce_workspace), "lbfgs_workspace": a.lbfgs_workspace,
            "workspace_hull": bool(a.workspace_hull),
            "build": {k: build.get(k) for k in ("nodes", "extends", "coarse_steps", "wall", "descriptors",
@@ -185,11 +189,16 @@ def cmd_refine(a):
         rpath.write_text(json.dumps(rec, indent=1, default=S._json_default))
         print(f"[{stem}] no admissible candidate: {[r['replay']['reason'] for r in rows]}", flush=True)
         return
-    # the warm start: the best replay that ends on the target's peg sides, else the best replay
-    on_t = [i for i in ok if not a.loss_only
+    # the warm start: the best replay that ends on the target's peg sides, else the best replay;
+    # descriptor_first: on the target's full descriptor first, then its sides, then the RMS
+    on_t = [i for i in ok if mode != "loss_only"
             and tuple(1 if ch.lower() == "a" else -1 for ch in rows[i]["replay"]["final_desc"])
             == tuple(tsides)]
-    best = min(on_t or ok, key=lambda i: rows[i]["replay"]["rms"])
+    if mode == "descriptor_first":
+        best = min(ok, key=lambda i: (rows[i]["replay"]["final_desc"] != BD.label(tdesc), i not in on_t,
+                                      rows[i]["replay"]["rms"]))
+    else:
+        best = min(on_t or ok, key=lambda i: rows[i]["replay"]["rms"])
     ch = rows[best]
     U = cands[best]["U"]
     cand_npz = gdir / f"{stem}_cand.npz"
@@ -198,7 +207,8 @@ def cmd_refine(a):
     last_snap = max(fine_snaps) if fine_snaps else (ch["coarse_snap_step"] if ch["coarse_snap_step"] >= 0 else None)
     # snap: freeze the increments up to the last snap (the default); last_change: up to the last
     # step at which the replay's descriptor changes
-    anchor = last_snap if a.freeze_rule == "snap" else ch["replay"]["last_change"]
+    anchor = {"snap": last_snap, "last_change": ch["replay"]["last_change"],
+              "last_change_sides": ch["replay"]["last_change_sides"]}[a.freeze_rule]
     freeze = None if anchor is None or a.no_freeze else int(anchor) + 1
     if freeze is not None and freeze >= M:
         freeze = M - 1
@@ -286,9 +296,12 @@ def main():
         ap.add_argument("--kappa-min", dest="kappa_min", default=None,
                         help="'auto' (half the candidate's smallest margin) or a value; default off")
         ap.add_argument("--no-freeze", dest="no_freeze", action="store_true")
-        ap.add_argument("--freeze-rule", dest="freeze_rule", choices=("snap", "last_change"), default="snap",
-                        help="freeze the increments up to the last snap of the replay (default) or up to "
-                             "the last change of its descriptor")
+        ap.add_argument("--freeze-rule", dest="freeze_rule", choices=("snap", "last_change", "last_change_sides"),
+                        default="snap",
+                        help="freeze the increments up to the last snap of the replay (default), the last "
+                             "change of its descriptor, or the last change of its peg sides")
+        ap.add_argument("--query", choices=("sides_first", "loss_only", "descriptor_first"), default=None,
+                        help="candidate ranking (default sides_first; --loss-only = loss_only)")
         ap.add_argument("--enforce-workspace", dest="enforce_workspace", action="store_true",
                         help="greedy: reject trials outside the workspace box (widened to the start pose)")
         ap.add_argument("--lbfgs-workspace", dest="lbfgs_workspace", choices=("record", "reject"), default=None,

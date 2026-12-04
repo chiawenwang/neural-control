@@ -171,6 +171,10 @@ VARIANTS = {"": ("sides_first", "old", "full"), "_loss": ("loss_only", "old", "f
             "_sides_fix": ("sides_first", "fixed", "sides"), "_sides_loss_fix": ("loss_only", "fixed", "sides"),
             "_fix_wsr": ("sides_first", "fixed_reject", "full"),
             "_loss_fix_wsr": ("loss_only", "fixed_reject", "full")}
+#: phase G: freeze at the last change of the peg sides, reject mode (per-scene box), three queries
+for _sel, _pre in (("full", ""), ("sides", "_sides")):
+    for _q, _short in (("descriptor_first", "df"), ("sides_first", "sf"), ("loss_only", "lo")):
+        VARIANTS[f"{_pre}_G_{_short}"] = (_q, "sidesfreeze_reject", _sel)
 LOCAL = ("local_greedy", "local_lbfgs", "aimed", "local_greedy_wsr", "local_lbfgs_wsr")
 #: the angle controls of the gripper (columns 9-11 of a command): azimuth theta = yaw, elevation
 #: phi = pitch, gamma = roll about the gripper axis (the code calls it "yaw")
@@ -188,6 +192,8 @@ def included(scene, rule, refiner, tag):
         return False
     if tag.endswith("_wsr"):
         return WITH_W and scene == "Other" and rule in ("rrt_blind", "kpiece_blind")
+    if "_G_" in tag:
+        return scene == "Other" and rule in ("rrt_blind", "rrt_aware")
     if scene == "Other":
         return True
     if scene == "Snap":
@@ -374,6 +380,40 @@ def table_global(runs, out, tlabel):
     return rows, per_run, cond
 
 
+#: rows of table_main.dat: (label, scene-run key, workspace mode)
+MAIN_ROWS = (("local_greedy", "local_greedy_wsr", "reject"), ("local_lbfgs", "local_lbfgs_wsr", "reject"),
+             ("aimed", "aimed", "record"),
+             ("rrt_blind+greedy", "rrt_blind_greedy_G_df", "reject"),
+             ("rrt_blind+lbfgs", "rrt_blind_lbfgs_G_df", "reject"),
+             ("rrt_aware_sides+greedy", "rrt_aware_greedy_sides_G_df", "reject"),
+             ("rrt_aware_sides+lbfgs", "rrt_aware_lbfgs_sides_G_df", "reject"))
+
+
+def table_main(runs, out, tlabel):
+    """The compact main table: robust solved per scene, and on Other the chosen candidates with the
+    target descriptor, the median rollouts to 2.5 mm (global: fine replays + refinement, over the
+    seeds that reached it) and the mean coarse steps of the roadmaps.  Global rows: query
+    descriptor_first, reject mode; they were run on Other only (on Snap the global stage is the
+    same computation, on Same it was not run)."""
+    rows = []
+    for label, key, mode in MAIN_ROWS:
+        row = [label, mode]
+        for sc in SCENES:
+            rs = runs.get((sc, key)) or []
+            row += [sum(r.solved_robust for r in rs) if rs else None, len(rs)]
+        rs = runs.get(("Other", key)) or []
+        glob_rows = bool(rs) and rs[0].g is not None
+        r25 = [v for v in (r.rollouts_to(SOLVE) for r in rs) if v is not None]
+        row += [sum(bool(chosen_info(r, tlabel)[0]) for r in rs) if glob_rows else None,
+                float(np.median(r25)) if r25 else None, len(r25),
+                float(np.mean([r.coarse_steps for r in rs])) if glob_rows else None]
+        rows.append(row)
+    hdr = ["method", "workspace"] + [f"{sc}_{c}" for sc in SCENES for c in ("robust", "n")] + \
+          ["Other_chosen_BA", "Other_r25_median", "Other_r25_n", "Other_coarse_steps_mean"]
+    write_dat(out / "table_main.dat", hdr, rows)
+    return hdr, rows
+
+
 def conv_files(runs, out):
     for (sc, m), rs in runs.items():
         B = np.array([r.best_so_far() for r in rs if r.ok or r.g is not None])
@@ -512,7 +552,7 @@ def _md_table(header, rows):
     return out
 
 
-def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=None):
+def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=None, main_t=None):
     batch = jload(base / "batch.json") or {}
     rows_g, per_run, cond = glob
     L = [f"# Experiment 4 (global sampling) -- {base.name}", "",
@@ -525,6 +565,13 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=N
          + (", W" if WITH_W else " (W not yet)") + ". "
          "Excluded: B7 (the margin it used is the start's twist mode, see Margin), B5 on Snap and Same "
          "(not part of this report).", ""]
+    if main_t is not None:
+        L += ["## Main table (paper_data/table_main.dat)", "",
+              "Global rows: query descriptor_first, freeze at the last peg-side change, workspace reject (phase G), "
+              "Other only. Local greedy / L-BFGS: phase W (reject); aimed: no optimization (record). r25: median "
+              "rollouts to 2.5 mm over the seeds that reached it (global: fine replays + refinement).", ""]
+        L += _md_table(main_t[0], main_t[1])
+        L += [""]
     L += ["## Local methods (from each scene's 5 initializations)", ""]
     L += ["Methods ending in _wsr: the workspace enforced (L-BFGS --workspace reject, greedy "
           "--enforce-workspace, box widened to the start pose and the initialization). Angle excess: the largest "
@@ -546,7 +593,9 @@ def summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws=N
                      f"descriptors {v['counts']}; peg sides {v['sides']}")
     L += ["", "## Global stage", "",
           "query: sides_first = candidates ending on the target's peg sides first (A3/B5/F), loss_only = ranked "
-          "by the task loss alone (--loss-only). refinement: old = as in A3 (freeze at the last snap: none "
+          "by the task loss alone (--loss-only), descriptor_first = on the target's full descriptor first, then "
+          "its sides (G). refinement sidesfreeze_reject (G): freeze at the last peg-side change, L-BFGS --workspace "
+          "reject, greedy bounded, box = workspace widened to the start pose. refinement: old = as in A3 (freeze at the last snap: none "
           "occurred, so nothing was frozen; greedy unbounded), fixed = --freeze-rule last_change and greedy "
           "--enforce-workspace. selection: the aware rules' selection label (full descriptor, or peg sides only "
           "in the F5 rebuilds). chosen BA: runs whose chosen candidate's fine replay ends on the exact target "
@@ -704,7 +753,8 @@ def main():
     fd = fd_checks(base, out)
     margin = margin_files(base, out)
     ws = table_workspace(runs, out)
-    summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws)
+    main_t = table_main(runs, out, tlabel)
+    summary_md(base, runs, local, glob, cov_first, nfl, fd, margin, tlabel, ws, main_t)
     design_md(base, cov_info)
     print(f"-> {out} ({len(list(out.iterdir()))} files), {base / 'summary.md'}, {base / 'design.md'}")
 

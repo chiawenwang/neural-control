@@ -382,7 +382,8 @@ def prolong(X_coarse, nv_fine):
     return np.column_stack([np.interp(s_f, s_c, X[:, c]) for c in range(3)])
 
 
-def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1.1, target_sides=None):
+def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1.1, target_sides=None,
+          target_desc=None):
     """Candidate motions of the roadmap ``rm`` (a :class:`BranchRoadmap` or a loaded dict) for a target.
 
     Every node is ranked by the task loss of its prolongated state (coarse -> fine,
@@ -398,6 +399,8 @@ def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1
     target's label is a property of the target shape alone; ranking by loss alone puts
     nodes of a wrong branch first whenever they are closer in RMS (exp4 Other: four
     below-both-pegs groups at 40-43 mm ahead of the target-side one at 43.6 mm).
+    ``target_desc`` (the target's full descriptor): groups whose path ends on it come before
+    those that only match its sides (query mode descriptor_first).
     """
     get = (lambda k: getattr(rm, k)) if not isinstance(rm, dict) else (lambda k: rm[k])
     nodes = get("nodes")
@@ -421,8 +424,9 @@ def query(rm, target_shape, nodes_fine, n_c=5, M=100, c_kappa=1e-3, loss_slack=1
         rec["desc_labels"] = list(key)
         rec["cost"] = rec["length"] + c_kappa / max(rec["kappa_min"], 1e-12)
         rec["target_sides"] = target_sides is not None and BD.sides(rec["desc_seq"][-1]) == tuple(target_sides)
+        rec["target_desc"] = target_desc is not None and rec["desc_seq"][-1] == tuple(target_desc)
         picks.append(rec)
-    picks.sort(key=lambda r: (not r["target_sides"], r["loss"]))
+    picks.sort(key=lambda r: (not r["target_desc"], not r["target_sides"], r["loss"]))
     out = []
     k = len(get("u0")) // 2
     for rec in picks[:n_c]:

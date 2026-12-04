@@ -17,6 +17,7 @@ A3b query ablation on Other: --loss-only, both refiners, all four rules
 F4  refinement fixes (--freeze-rule last_change, greedy --enforce-workspace) on the existing roadmaps
 F5  rrt_aware / kpiece_aware rebuilt selecting by peg sides (--select-desc sides), refined with the fixes
 W   main-table runs with the workspace enforced and the fold margin recorded (tag _wsr)
+G   freeze at the last peg-side change, reject mode, queries descriptor_first / sides_first / loss_only
 
 A job is skipped when its result is complete, so ``run`` resumes a stopped batch.  Several
 supervisors may run at once on disjoint phases.  Every job's log is in D/logs/<key>.log.
@@ -181,6 +182,15 @@ def plan(base):
                 jobs.append(refine("Other", rule, refiner, s, "W", 14, extra=wsr, tag="_fix_wsr"))
                 jobs.append(refine("Other", rule, refiner, s, "W", 14, extra=wsr + ("--loss-only",),
                                    tag="_loss_fix_wsr"))
+    # G: freeze at the last change of the peg sides, workspace enforced (reject, per-scene box) and
+    # the fold margin logged; rrt_blind (full) and rrt_aware (sides roadmaps); three query modes
+    g = ("--freeze-rule", "last_change_sides", "--enforce-workspace", "--lbfgs-workspace", "reject") + hull
+    for rule, variant in (("rrt_blind", ""), ("rrt_aware", "_sides")):
+        for s in SEEDS:
+            for refiner in ("state_lbfgs", "greedy"):
+                for q, short in (("descriptor_first", "df"), ("sides_first", "sf"), ("loss_only", "lo")):
+                    jobs.append(refine("Other", rule, refiner, s, "G", 13, extra=g + ("--query", q),
+                                       tag=f"{variant}_G_{short}", variant=variant))
     return sorted(jobs, key=lambda j: -j.priority)
 
 
