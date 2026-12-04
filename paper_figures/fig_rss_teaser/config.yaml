@@ -68,53 +68,67 @@ draw:
   scenario: obstacle            # main panel; `free` is the fallback
   theta_star_factor: 0.5        # theta* = this x theta_c(forward), rounded to the step grid;
                                 # both valleys exist there (O1)
-  energy_clip: 1.5              # surface: drop E more than this x (theta = 0 barrier)
-                                # above the theta = 0 wells
+  energy_top_margin: 0.12       # surface: E capped this x (highest saddle - lowest well)
+                                # above the highest saddle
+  s_pad: [0.004, 0.015]         # [L] surface s range: the wells of every theta, padded by
+                                # [front (low s), back]
   panel_a:
-    axes_rect_in: [0.0, 0.0, 2.45, 2.12]   # 3D axes box on the canvas
-    elev: 30.0
-    azim: -100.0                # theta runs left -> right, s into the page
-    zoom: 1.30
-    box_aspect: [2.6, 1.3, 0.9]  # theta, s, E
+    axes_rect_in: [0.0, 0.0, 2.52, 2.3]    # 3D axes box on the canvas
+    elev: 48.0
+    azim: -90.0                 # straight from the front: theta runs left -> right, s up the page
+    zoom: 1.08
+    box_aspect: [2.6, 1.5, 0.95]   # theta, s, E
+    light_dir: [-0.5, -0.5, 1.0]  # Lambert shading of the surface, box coordinates (theta, s, E)
+    light_ambient: 0.55
     n_s_plot: 120
     ball_size_pt: 4.2
     link_lw_pt: 0.75
     link_dash_pt: [1.4, 1.0]
     head_in: [0.045, 0.034]     # arrowhead [length, width]
+    beside_arrows: [A_out, B_back, A_back]   # of A_out, B_out, B_back, A_out2, A_back
     beside_offset_in: 0.06      # arrows beside each branch, right of the direction of travel
     beside_trim: [0.10, 0.08]   # fractions left out at the tail and head
     beside_smooth_in: 0.03
     snap_gap_in: 0.012          # between a snap arrow's ends and the balls
-    snap_fwd: {depart_deg: 10, arrive_deg: 0, height_in: 0.22}     # cubic from the fold
-    snap_rev: {depart_deg: 170, arrive_deg: 180, height_in: 0.22}  # ball to the landing ball
+    snap_fwd: {depart_deg: 0, arrive_deg: 0, height_in: 0.12}      # cubic from the fold
+    snap_rev: {depart_deg: 180, arrive_deg: 180, height_in: 0.12}  # ball to the landing ball
+    saddle_color: "#4D4D4D"
+    saddle_lw_pt: 0.7
+    saddle_label_at: 0.62       # fraction of the saddle line's length ...
+    saddle_label_offset_in: 0.05   # ... and offset left of it
+    section_every: 5            # faint E(s; theta) sections on the surface, every n-th row
+    section_color: "#8A8A8A"
+    section_lw_pt: 0.3
     theta_star_lw_pt: 0.5       # cross-section E(s; theta*)
     labels:                     # offsets [in] from their anchors (omit a key: no label)
-      start: [-0.06, 0.0]
-      fold_fwd: [0.0, 0.07]
-      fold_rev: [0.0, 0.07]
-      snap_fwd: [0.03, 0.0]
+      start: [0.0, 0.075]
+      fold_fwd: [0.11, 0.03]
+      fold_rev: [0.12, 0.0]
+      snap_fwd: [-0.03, 0.0]
       snap_rev: [-0.03, 0.0]
-      same_theta: [0.0, 0.0]
+      same_theta: [0.0, 0.07]  # from the top of the theta* section
+      valley_A: [-0.1, 0.0]
+      valley_B: [0.1, 0.0]
     smooth_segment: A_back      # O2 label along this branch segment ...
     smooth_at: 0.5              # ... at this fraction of its length ...
     smooth_offset_in: 0.09      # ... this far left of the direction of travel
     axis_labels:                # offsets [in] from the middle of each axis
-      theta: [0.0, -0.22]
-      s: [0.08, 0.0]
+      theta: [0.0, -0.2]
+      s: [0.06, 0.0]          # (s: from the top end)
       energy: [-0.07, 0.0]
     tick_in: 0.028
     ticklabel_gap_in: 0.02
   panel_b:
-    rect_in: [2.45, 0.35, 1.05, 1.75]   # [left, bottom, width, height] of the rod column
-    scale_in_per_m: 0.95        # shared physical scale of both sketches
+    rect_in: [2.55, 0.42, 0.95, 1.80]   # [left, bottom, width, height] of the rod column
+    scale_in_per_m: 0.90        # shared physical scale of both sketches
     clamp_in: [0.035, 0.07]
     header_in: 0.14             # "both at theta = theta*" line
     title_in: 0.13              # name line above each sketch
     gap_in: 0.10                # vertical space between the two sketches
   colorbar:
-    bar_in: [0.75, 0.07]
-    origin_in: [2.62, 0.12]     # lower-left of the bar on the canvas
+    bar_in: [0.62, 0.07]
+    origin_in: [2.66, 0.12]     # lower-left of the bar on the canvas
     n_patches: 128
   panel_labels:
     "(a)": [0.02, 2.22]
-    "(b)": [2.47, 2.22]
+    "(b)": [2.55, 2.22]
