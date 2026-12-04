@@ -51,6 +51,7 @@ CONFIG_PATH = HERE / "config.yaml"
 CACHE_DIR = HERE / "cache"
 DATA_DIR = HERE / "data"
 CACHE_VERSION = "rss-teaser-loop-v1"
+CACHE_VERSION_V2 = "rss-teaser-loop-obstacle-v2"
 #: modules of the 2D tag's src/ that sim_adapters uses; each must load from there
 SIM2D_MODULES = ("config", "contact", "env_factory", "newton", "SimulatorEnv_2D")
 
@@ -177,6 +178,18 @@ def find_theta_c(arch, q0, h, direction=None, label="upper"):
                            + (f" in direction {direction:+d}" if direction else ""))
     d = min(snapping, key=lambda k: abs(snapping[k][1]))
     th_a, th_b, q_a = snapping[d]
+    out = bisect_fold(arch, q_a, th_a, th_b, h, label)
+    out.update({"direction": int(d),
+                "no_snap": [int(k) for k, b in found.items() if b is None],
+                "other_direction_branch_end": {int(k): [float(b[0]), float(b[1])]
+                                               for k, b in found.items() if b is not None and k != d}})
+    return out
+
+
+def bisect_fold(arch, q_a, th_a, th_b, h, label="branch"):
+    """Critical angle between ``th_a`` (the branch exists, state ``q_a``) and
+    ``th_b`` (it does not: no solve, or a jump in s), by bisection."""
+    jump = h["jump_tol"] * arch.L
     s_a = arch.s_of(q_a)
     n_bis = 0
     while abs(th_b - th_a) > h["bisection_tol"]:
@@ -188,15 +201,12 @@ def find_theta_c(arch, q0, h, direction=None, label="upper"):
         else:
             th_b = th_m
     r = arch.solve(q_a, th_a, max_iter=50, kicks=0, fallback=False)
-    out = {"branch": label, "direction": int(d), "theta_c": float(th_a),
-           "theta_c_bracket": [float(th_a), float(th_b)],
+    out = {"branch": label, "theta_c": float(th_a), "theta_c_bracket": [float(th_a), float(th_b)],
            "s_at_fold": arch.s_of(r.q), "min_eig_at_fold": float(r.min_eig),
            "E_at_fold": arch.total_energy(r.q) / arch.E_unit, "nodes_at_fold": arch.nodes(r.q),
+           "contact_at_fold": arch.contact_energy(r.q) / arch.E_unit,
            "kappa_at_fold": arch.schur_curvature(r.J) * arch.L ** 3 / arch.env.EI,
-           "bisection_steps": n_bis,
-           "no_snap": [int(k) for k, b in found.items() if b is None],
-           "other_direction_branch_end": {int(k): [float(b[0]), float(b[1])]
-                                          for k, b in found.items() if b is not None and k != d}}
+           "bisection_steps": n_bis}
     log(f"  {label} branch: theta_c = {th_a:+.6f} rad ({np.degrees(th_a):+.3f} deg), bracket "
         f"width {abs(th_b - th_a):.1e}, {n_bis} bisection steps; at the fold s = "
         f"{out['s_at_fold']:+.4f}, min eig {out['min_eig_at_fold']:.3e}")
@@ -401,11 +411,15 @@ def visit_spread(path, j, label, L):
     return worst
 
 
-def scenario(cfg, name, obstacle, theta_max=None, s_max=None, direction=None):
-    """Folds, the realized loop and the landscape jobs of one scenario."""
+def scenario(cfg, name, obstacle, theta_max=None, s_max=None, direction=None, lc=None,
+             theta_star_factor=None):
+    """Folds, the realized loop and the landscape jobs of one scenario
+    (``lc``: the landscape block, default ``cfg["landscape"]``)."""
     log(f"[{name}] building the arch" + (f" with obstacle {obstacle}" if obstacle else ""))
     arch = build_arch(cfg["model"], obstacle)
-    h, lc = cfg["homotopy"], cfg["landscape"]
+    h, lc = cfg["homotopy"], lc or cfg["landscape"]
+    if theta_star_factor is None:
+        theta_star_factor = cfg["draw"]["theta_star_factor"]
     res = {"name": name, "obstacle": obstacle}
     if obstacle is not None:
         q_test = arch.initial_guess(+1)[0]
@@ -454,11 +468,18 @@ def scenario(cfg, name, obstacle, theta_max=None, s_max=None, direction=None):
     log(f"  same branch, same theta, different visit: max node distance A {res['visit_spread']['A']:.2e} L, "
         f"B {res['visit_spread']['B']:.2e} L; loop closure {res['closure']:.2e} L")
     # theta grid of the landscape (step-grid indices): uniform + both snaps + theta*
+    # + the refinement windows (around the folds and theta = 0)
     q = M // 4
     jg = {int(v) for v in np.round(np.linspace(-q, q, lc["n_theta"]))}
     for k in (k1, k2):
         jg |= {int(j[k - 1]), int(j[k])}
-    jg.add(int(round(cfg["draw"]["theta_star_factor"] * res["theta_c"]["theta_c"] / res["dtheta"])))
+    jg.add(int(round(theta_star_factor * res["theta_c"]["theta_c"] / res["dtheta"])))
+    centers = {"fold_fwd": res["theta_c"]["theta_c"], "fold_rev": res["theta_c_rev"]["theta_c"],
+               "zero": 0.0}
+    for rf in lc.get("refine", []):
+        c, hw, st = centers[rf["at"]], rf["half_width_rad"], rf["step_rad"]
+        for t in np.arange(c - hw, c + hw + 1e-12, st):
+            jg.add(int(np.clip(round(t / res["dtheta"]), -q, q)))
     res["j_grid"] = sorted(jg)
     if s_max is None:                  # 1.2 x the arch amplitude (shared by both scenarios)
         s_max = lc["s_max_factor"] * abs(res["branches"]["upper"]["s"])
@@ -517,6 +538,69 @@ def compute(cfg, workers=None, rollout_only=False):
             f"(dropped), {sum(o['seconds'] for o in ls.values()):.0f} s CPU")
     log(f"computation done in {time.time() - t0:.0f} s (landscapes {time.time() - t1:.0f} s)")
     return results
+
+
+def place_obstacle(spec, depth, k_contact, arch_free, q_upper_free):
+    """One circle ``spec = (side, x / clamp distance, radius / L)`` in meters: it
+    reaches ``depth`` x the height of the free theta = 0 arch at its x (above:
+    its lowest point; below: its highest point, at minus that height)."""
+    side, xf, rad = spec
+    x = xf * arch_free.ell
+    nd = arch_free.nodes(q_upper_free)
+    y_arch = float(np.interp(x, nd[:, 0], nd[:, 1]))
+    r = rad * arch_free.L
+    sign = {"above": 1.0, "below": -1.0}[side]
+    return {"center": [float(x), float(sign * (depth * y_arch + r))], "radius": float(r),
+            "k_contact": float(k_contact)}
+
+
+def physics_spec_v2(cfg):
+    lcfg = {k: v for k, v in cfg["landscape_v2"].items() if k != "workers"}
+    return {"version": CACHE_VERSION_V2, "sim2d": cfg["sim2d"],
+            "sim2d_commit": sim2d_commit(cfg["sim2d"]["repo"]), "model": cfg["model"],
+            "homotopy": cfg["homotopy"], "landscape": lcfg, "obstacle": cfg["obstacle_v2"],
+            "theta_star_factor": cfg["draw_v2"]["theta_star_factor"]}
+
+
+def compute_v2(cfg, ref, workers=None):
+    """The v2 obstacle scenario (``obstacle_v2``, one circle) on the
+    ``landscape_v2`` grid; theta_max, direction and s range of the free arch
+    ``ref`` (the v1 cache)."""
+    load_sim2d(cfg["sim2d"]["repo"])
+    t0 = time.time()
+    ov = cfg["obstacle_v2"]
+    free = build_arch(cfg["model"])
+    spec = place_obstacle((ov["side"], ov["x_frac"], ov["radius"]), ov["depth"], ov["k_contact"],
+                          free, ref["branches"]["upper"]["q"])
+    _, res, jobs = scenario(cfg, "obstacle_v2", spec, theta_max=ref["theta_max"],
+                            s_max=float(ref["s_grid"][-1]), direction=ref["direction"],
+                            lc=cfg["landscape_v2"],
+                            theta_star_factor=cfg["draw_v2"]["theta_star_factor"])
+    n = max(1, min(int(workers or cfg["landscape_v2"]["workers"]), 4, len(jobs)))
+    log(f"landscapes: {len(jobs)} theta values on {n} processes")
+    with mp.get_context("fork").Pool(n) as pool:
+        outs = pool.map(landscape_job, jobs, chunksize=1)
+    res["landscapes"] = {o["j"]: o for o in outs}
+    log(f"  {len(outs)} landscapes, {sum(o['n_points'] for o in outs)} constrained states, "
+        f"{sum(o['n_fail'] for o in outs)} failed points (dropped), "
+        f"{sum(o['seconds'] for o in outs):.0f} s CPU; done in {time.time() - t0:.0f} s")
+    return res
+
+
+def load_or_compute_v2(cfg, force=False, workers=None):
+    spec = physics_spec_v2(cfg)
+    path = CACHE_DIR / f"rss_teaser_loop_obstacle_v2_{spec_hash(spec)}.pkl"
+    if path.exists() and not force:
+        log(f"cached computation: {path}")
+        with open(path, "rb") as f:
+            return pickle.load(f)
+    res = compute_v2(cfg, load_or_compute(cfg)["free"], workers)
+    res["_hash"], res["_spec"] = path.stem.rsplit("_", 1)[-1], spec
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(path, "wb") as f:
+        pickle.dump(res, f)
+    log(f"cached to {path}")
+    return res
 
 
 def cache_path(cfg):

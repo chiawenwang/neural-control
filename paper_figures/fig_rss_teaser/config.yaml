@@ -63,6 +63,30 @@ obstacle:                       # the circle above the arch (T-RO fig_teaser val
   radius: 0.12                  # [L]
   k_contact: 1.0e+4             # [N/m] per node
 
+# ---------------------------------------------------- v2: obstacle placement
+# python -m paper_figures.fig_rss_teaser.sweep --workers 4 -> data/obstacle_sweep.csv
+# One circle; rod model, homotopy and contact model as above (theta_max of the
+# free arch). Only the loop is rolled out per candidate.
+obstacle_sweep:
+  depth: 0.85                   # the circle reaches 0.85 x the free theta = 0 arch height at
+                                # its x (above: lowest point; below: highest point, mirrored)
+  k_contact: 1.0e+4             # [N/m] per node, as `obstacle`
+  candidates:                   # [side, x / clamp distance, radius / L]; off the symmetry axis
+    - [above, 0.35, 0.06]
+    - [above, 0.35, 0.12]
+    - [above, 0.65, 0.06]
+    - [above, 0.65, 0.12]
+    - [above, 0.80, 0.06]
+    - [below, 0.35, 0.06]
+    - [below, 0.35, 0.12]
+    - [below, 0.65, 0.06]
+    - [below, 0.65, 0.12]
+    - [below, 0.80, 0.06]
+  fold_window: 0.05             # [rad] contact within this of a fold counts as "at the fold"
+  closure_tol: 1.0e-6           # [L] loop closure, max node distance end vs start
+  distinct_shape_tol: 1.0e-4    # [L] two states with a larger node distance are different shapes
+  distinct_s_tol: 0.01          # [L] different shapes at one theta must differ this much in s
+
 # ------------------------------------------------------------------- drawing
 draw:
   scenario: obstacle            # main panel; `free` is the fallback
