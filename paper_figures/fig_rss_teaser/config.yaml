@@ -1,0 +1,120 @@
+# =============================================================================
+# RSS teaser (hysteresis loop): every numeric setting lives here.
+#
+#   python -m paper_figures.fig_rss_teaser.compute [--force] [--workers 4] [--rollout-only]
+#   python -m paper_figures.fig_rss_teaser.draw [--scenario obstacle|free]
+#
+# Run from ~/nc-teaser. The physics blocks (`sim2d`, `model`, `homotopy`,
+# `landscape`, `obstacle`) are hashed into the cache key together with
+# CACHE_VERSION ("rss-teaser-loop-v1"): change any of them and the computation
+# reruns. Cache: paper_figures/fig_rss_teaser/cache/ (never the T-RO cache).
+# =============================================================================
+
+figure:
+  name: fig_rss_teaser
+  size_in: [3.5, 2.3]           # IEEE single column
+
+# The 2D simulator was removed from main; it is imported read-only from a
+# worktree of the git tag before-remove-2d (src/ and
+# paper_figures/common/sim_adapters.py of that tag).
+sim2d:
+  repo: /home/sciarm20/nc-2d
+  tag: before-remove-2d
+
+# ------------------------------------------------------------------- physics
+model:                          # as the T-RO teaser (fig_teaser/config.yaml)
+  material: soft_strip          # results are normalized by L and EI/L
+  nv: 51
+  length: 1.0                   # L [m]
+  eps: 0.10                     # clamp-to-clamp distance (1 - eps) L -> bistable arch
+  gravity: [0.0, 0.0]
+  newton_max_iter: 200
+  kick_amp: 1.0e-3              # [m] nudge along an unstable mode
+  descent_max_iter: 500         # energy-descent fallback across a snap
+
+homotopy:
+  # theta(lambda): 0 -> +theta_max -> -theta_max -> 0, four legs of M/4 steps
+  # each, so |d theta| = 4 theta_max / M on every leg (M = 800: the T-RO step
+  # theta_max / 200).
+  steps: 800                    # M, divisible by 4
+  theta_max_factor: 1.3         # theta_max = 1.3 theta_c (free arch, forward fold);
+                                # shared by both scenarios, as in the T-RO teaser
+  sweep_step: 0.01              # [rad] coarse search for each fold
+  sweep_limit: 1.5708           # [rad]
+  jump_tol: 0.02                # [L] |s_k - s_(k-1)| above this is a jump
+  bisection_tol: 1.0e-6         # [rad] on each critical angle
+  snap_ratio: 20.0              # snap: |ds| > ratio * median |ds| ...
+  snap_min_jump: 0.02           # ... and > this [L]; or Newton iterations > ratio * median
+  n_snaps: 2                    # expected: A->B on the way out, B->A on the way back
+
+landscape:
+  n_theta: 41                   # rows of E(s; theta) on [-theta_max, theta_max] (on the
+                                # step grid; the states next to both snaps and theta* added)
+  n_s: 200                      # s grid on [-s_max, s_max]
+  s_max_factor: 1.2             # s_max = 1.2 x free arch amplitude (theta = 0)
+  max_iter: 80                  # Newton per constrained point
+  min_match_tol: [0.004, 0.002] # validation: |ds| [L], |dE| [EI/L] of minima vs equilibria
+  workers: 4                    # processes (keep <= 4: an experiment shares the machine)
+
+obstacle:                       # the circle above the arch (T-RO fig_teaser values)
+  enabled: true
+  center_x: 0.5                 # fraction of the clamp distance
+  bottom: 0.85                  # lowest point of the circle, x the theta = 0 free arch amplitude
+  radius: 0.12                  # [L]
+  k_contact: 1.0e+4             # [N/m] per node
+
+# ------------------------------------------------------------------- drawing
+draw:
+  scenario: obstacle            # main panel; `free` is the fallback
+  theta_star_factor: 0.5        # theta* = this x theta_c(forward), rounded to the step grid;
+                                # both valleys exist there (O1)
+  energy_clip: 1.5              # surface: drop E more than this x (theta = 0 barrier)
+                                # above the theta = 0 wells
+  panel_a:
+    axes_rect_in: [0.0, 0.0, 2.45, 2.12]   # 3D axes box on the canvas
+    elev: 30.0
+    azim: -100.0                # theta runs left -> right, s into the page
+    zoom: 1.30
+    box_aspect: [2.6, 1.3, 0.9]  # theta, s, E
+    n_s_plot: 120
+    ball_size_pt: 4.2
+    link_lw_pt: 0.75
+    link_dash_pt: [1.4, 1.0]
+    head_in: [0.045, 0.034]     # arrowhead [length, width]
+    beside_offset_in: 0.06      # arrows beside each branch, right of the direction of travel
+    beside_trim: [0.10, 0.08]   # fractions left out at the tail and head
+    beside_smooth_in: 0.03
+    snap_gap_in: 0.012          # between a snap arrow's ends and the balls
+    snap_fwd: {depart_deg: 10, arrive_deg: 0, height_in: 0.22}     # cubic from the fold
+    snap_rev: {depart_deg: 170, arrive_deg: 180, height_in: 0.22}  # ball to the landing ball
+    theta_star_lw_pt: 0.5       # cross-section E(s; theta*)
+    labels:                     # offsets [in] from their anchors (omit a key: no label)
+      start: [-0.06, 0.0]
+      fold_fwd: [0.0, 0.07]
+      fold_rev: [0.0, 0.07]
+      snap_fwd: [0.03, 0.0]
+      snap_rev: [-0.03, 0.0]
+      same_theta: [0.0, 0.0]
+    smooth_segment: A_back      # O2 label along this branch segment ...
+    smooth_at: 0.5              # ... at this fraction of its length ...
+    smooth_offset_in: 0.09      # ... this far left of the direction of travel
+    axis_labels:                # offsets [in] from the middle of each axis
+      theta: [0.0, -0.22]
+      s: [0.08, 0.0]
+      energy: [-0.07, 0.0]
+    tick_in: 0.028
+    ticklabel_gap_in: 0.02
+  panel_b:
+    rect_in: [2.45, 0.35, 1.05, 1.75]   # [left, bottom, width, height] of the rod column
+    scale_in_per_m: 0.95        # shared physical scale of both sketches
+    clamp_in: [0.035, 0.07]
+    header_in: 0.14             # "both at theta = theta*" line
+    title_in: 0.13              # name line above each sketch
+    gap_in: 0.10                # vertical space between the two sketches
+  colorbar:
+    bar_in: [0.75, 0.07]
+    origin_in: [2.62, 0.12]     # lower-left of the bar on the canvas
+    n_patches: 128
+  panel_labels:
+    "(a)": [0.02, 2.22]
+    "(b)": [2.47, 2.22]
