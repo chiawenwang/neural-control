@@ -110,22 +110,25 @@ def last_change(labels):
     return ch[-1] - 1 if ch else None
 
 
-def replay(env, cp, U, target_shape, nodes):
+def replay(env, cp, U, target_shape, nodes, schur=False):
     """One fine rollout of a candidate: RMS, descriptor sequence, snaps, smallest margin, and the
     last step at which the descriptor (``last_change``) and the peg sides (``last_change_sides``)
     change."""
     env.kappa_track = True
+    env.margin_schur = bool(schur)
     try:
         t = time.time()
         r = S.T.rollout(env, cp, U, keep_J="none")
     finally:
         env.kappa_track = False
+        env.margin_schur = False
     out = {"ok": bool(r["ok"]), "reason": r["reason"], "snaps": int(r["snaps"]), "snap_steps": r["snap_steps"],
            "time": time.time() - t}
     if r["ok"]:
         L = S.T.terminal_loss(env, r["q_list"][-1], target_shape, nodes)[0]
         labels = [BD.label(BD.descriptor(env, q)) for q in [cp["q"], *r["q_list"]]]
         out.update(rms=float(np.sqrt(L)), kappa_min=float(r["min_kappa"]),
+                   kappa_schur_min=float(r["min_kappa_schur"]) if schur else None,
                    desc_seq=[x for i, x in enumerate(labels) if i == 0 or x != labels[i - 1]],
                    final_desc=labels[-1], last_change=last_change(labels),
                    last_change_sides=last_change([x.lower() for x in labels]))
@@ -157,7 +160,7 @@ def cmd_refine(a):
     t_query = time.time() - t0
     rows = []
     for c in cands:
-        rep = replay(env, cp, c["U"], target_shape, nodes)
+        rep = replay(env, cp, c["U"], target_shape, nodes, schur=a.margin_schur)
         rep["desc_match"] = rep.get("desc_seq") == c["desc_labels"]
         rows.append({"node": c["node"], "coarse_rms": c["rms"], "coarse_desc_seq": c["desc_labels"],
                      "coarse_target_sides": bool(c["target_sides"]),
@@ -170,7 +173,8 @@ def cmd_refine(a):
            "refiner": a.refiner, "seed": a.seed, "tag": a.tag, "roadmap": str(a.roadmap),
            "target_sides": list(tsides), "target_label": BD.label(tdesc),
            "query": "loss only" if a.loss_only else "target sides first", "freeze_rule": a.freeze_rule,
-           "greedy_workspace": bool(a.enforce_workspace),
+           "greedy_workspace": bool(a.enforce_workspace), "lbfgs_workspace": a.lbfgs_workspace,
+           "workspace_hull": bool(a.workspace_hull),
            "build": {k: build.get(k) for k in ("nodes", "extends", "coarse_steps", "wall", "descriptors",
                                                "first_found", "first_found_sides", "snap_arcs", "nv")},
            "query_time": t_query, "replay_time": t_global - t_query, "fine_replays": n_replays,
@@ -215,6 +219,12 @@ def cmd_refine(a):
                                 "--max-rollouts", str(budget), "--tag", tag]
         if freeze is not None:
             cmd += ["--freeze-before", str(freeze)]
+        if a.lbfgs_workspace:
+            cmd += ["--workspace", a.lbfgs_workspace]
+        if a.workspace_hull:
+            cmd += ["--workspace-hull"]
+        if a.margin_schur:
+            cmd += ["--margin-schur"]
         if a.kappa_min is not None:
             kmin = 0.5 * ch["replay"]["kappa_min"] if a.kappa_min == "auto" else float(a.kappa_min)
             cmd += ["--kappa-min", repr(kmin)]
@@ -224,6 +234,10 @@ def cmd_refine(a):
         cmd = S_cmd("greedy") + [*common, "--seed", str(a.seed), "--cap", str(a.greedy_cap), "--tag", tag]
         if a.enforce_workspace:
             cmd += ["--enforce-workspace"]
+        if a.workspace_hull:
+            cmd += ["--workspace-hull"]
+        if a.margin_schur:
+            cmd += ["--margin-schur"]
         name = f"{a.target}_greedy_state_greedy{tag}_s{a.seed}"
     rec["local"] = {"command": cmd, "name": name, "budget": budget}
     print(f"[{stem}] {n_replays} candidates, best replay {ch['replay']['rms'] * 1e3:.2f} mm "
@@ -277,6 +291,12 @@ def main():
                              "the last change of its descriptor")
         ap.add_argument("--enforce-workspace", dest="enforce_workspace", action="store_true",
                         help="greedy: reject trials outside the workspace box (widened to the start pose)")
+        ap.add_argument("--lbfgs-workspace", dest="lbfgs_workspace", choices=("record", "reject"), default=None,
+                        help="train.workspace of the L-BFGS refinement (default: the config's)")
+        ap.add_argument("--workspace-hull", dest="workspace_hull", action="store_true",
+                        help="widen the workspace box to the start pose and the candidate's commands")
+        ap.add_argument("--margin-schur", dest="margin_schur", action="store_true",
+                        help="record the fold margin (Schur complement on the positions) in replays and runs")
         ap.add_argument("--loss-only", dest="loss_only", action="store_true",
                         help="rank candidates by loss alone (no preference for the target's peg sides)")
         ap.add_argument("--greedy-cap", dest="greedy_cap", type=float, default=0.005)

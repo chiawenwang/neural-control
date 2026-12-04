@@ -103,6 +103,19 @@ def stiffness_margin(env, J):
     return float(np.linalg.eigvalsh(0.5 * (G + G.T))[0]) / (env.EI / env.deltaL ** 3)
 
 
+def schur_margin(env, J):
+    """Smallest eigenvalue of the Schur complement of the free block of ``J`` on the node
+    positions (the twist angles condensed out), over ``EI / deltaL^3``.  Unlike
+    :func:`stiffness_margin`, whose minimum is the rod's lowest torsional mode (twist angles in
+    rad against positions in m), this one goes to zero at a fold of the shape."""
+    f = env.free_index
+    G = J[np.ix_(f, f)]
+    G = 0.5 * (G + G.T)
+    ip, it = np.flatnonzero(f < env.n_pos), np.flatnonzero(f >= env.n_pos)
+    S = G[np.ix_(ip, ip)] - G[np.ix_(ip, it)] @ np.linalg.solve(G[np.ix_(it, it)], G[np.ix_(it, ip)])
+    return float(np.linalg.eigvalsh(0.5 * (S + S.T))[0]) / (env.EI / env.deltaL ** 3)
+
+
 def margin(env, q, u):
     """The stability margin of the equilibrium ``q`` under the pose ``u``: smallest eigenvalue
     of the free-DOF Hessian ``G_x`` (relative to ``EI / deltaL^3``, as
@@ -129,13 +142,16 @@ class TrackingEvaluator(T.Evaluator):
         super().__init__(*args, **kwargs)
         self.log["desc_seq"] = []
         self.log["kappa_min"] = []
+        self.log["kappa_schur_min"] = []
 
     def _record(self, ev):
         res = ev["res"]
-        seq, kmin = None, None
+        seq, kmin, ksch = None, None, None
         if res.get("ok") and res.get("q_list"):
             seq = [label(d) for d in motion_sequence(self.env, res["q_list"], self.checkpoint["q"])]
             kmin = res.get("min_kappa")
+            ksch = res.get("min_kappa_schur")
         self.log["desc_seq"].append(seq)
         self.log["kappa_min"].append(kmin)
+        self.log["kappa_schur_min"].append(ksch)
         super()._record(ev)

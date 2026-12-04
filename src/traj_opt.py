@@ -535,10 +535,20 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     if kappa_track:
         from branch_descriptor import stiffness_margin
         out.update(kappa=[], min_kappa=np.inf)
+    # optional fold margin (branch_descriptor.schur_margin) with env.margin_schur: per step the
+    # minimum over the step's accepted continuation substeps and its committed state
+    schur = bool(getattr(env, "margin_schur", False))
+    if schur:
+        from branch_descriptor import schur_margin
+        out.update(kappa_schur=[], min_kappa_schur=np.inf)
+        sub_vals = []
+        env.substep_hook = lambda J: sub_vals.append(schur_margin(env, J))
     penetration_limit = getattr(env, "penetration_limit", None)
     penetration_pegs = getattr(env, "penetration_pegs", pegs)
     for k in range(M):
         u_k = U[k]
+        if schur:
+            sub_vals.clear()
         try:
             _, _, info = env.step(u_k)
         except (ValueError, FloatingPointError, np.linalg.LinAlgError, RuntimeError) as exc:
@@ -586,6 +596,10 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
             if reject_snap:
                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
                 break
+        if schur:
+            ks = min(sub_vals + [schur_margin(env, info["J"])])
+            out["kappa_schur"].append(ks)
+            out["min_kappa_schur"] = min(out["min_kappa_schur"], ks)
         if kappa_track:
             kap = stiffness_margin(env, info["J"])
             out["kappa"].append(kap)
@@ -646,6 +660,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
                 _energies(env, q)
             rec["strain"][k] = strain
             rec["self_clearance"][k] = clear
+    if schur:
+        env.substep_hook = None
     if out["ok"] and pegs:
         reps = [p.report(out["q_list"][-1]) for p in pegs]
         out["final_touching"] = [bool(r["touching_edges"].any()) for r in reps]

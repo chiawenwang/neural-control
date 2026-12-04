@@ -186,6 +186,9 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
         q = q_new
         st_prev = env.energy.get_frame_state()
         last = (q, J, ninfo, factor)
+        hook = getattr(env, "substep_hook", None)       # optional observer of accepted substeps
+        if hook is not None:
+            hook(J)
     q, J, ninfo, factor = last
     return {"ok": True, "q": q, "J": J, "newton": ninfo, "iterations": iterations,
             "snaps": snaps, "reason": "", "factor": factor}
