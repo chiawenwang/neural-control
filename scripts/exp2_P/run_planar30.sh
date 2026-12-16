@@ -1,82 +1,126 @@
 #!/usr/bin/env bash
-# Planar 30 cm path scenes P1 / P2 (configs/task_path_P*_planar30.yaml): designed motions,
-# greedy, our runs with their ablations, the free-rod comparison of P1, figures and tables.
+# Planar 30 cm path scenes P1 / P2 (configs/task_path_P*_planar30.yaml): designed motions, greedy, ours
+# and its ablations (scripts/exp2_P/planar30_batch.py). Batch runs/exp2_P/planar30_<YYYYMMDD-HHMM>, tmux
+# session exp2_planar30; the session stays open at the end until Enter is pressed.
 #
-#   bash scripts/exp2_P/run_planar30.sh [OUT] [--plan]
+#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2]                 start a new batch
+#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --plan [DIR]    list the jobs, run nothing
+#   bash scripts/exp2_P/run_planar30.sh --resume DIR                     continue a stopped batch (done jobs skipped)
+#   bash scripts/exp2_P/run_planar30.sh --trial DIR                      one short job (P1 targets + P1 hold s0,
+#                                                                        3 rollouts) in DIR
+#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --init-check DIR
+#                                       targets, then the initializations of ours (P1 hold; P2 thread and
+#                                       hold) as training starts from them: numbers and figures, no training
 #
-# OUT defaults to runs/exp2_P/planar30_<stamp>; P1 and P2 go to OUT/P1, OUT/P2.
-# Greedy: the reference tracker on x, z, phi with cap 0.01 (the planar design's).
-# Ours: state gradient, L-BFGS, network, from the common (perturbed designed) initialization;
-#   P1: planar penalty on / off, seeds 0-2;
-#   P2: seeds 0-2 with both penalties, and on seed 0 the planar / buffer penalty off, both off,
-#       and the initializations hold and polyline.
+# Workers: $PLANAR30_WORKERS (default 6). Python: $PYTHON, else the conda env neural-control.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-python_bin=${PYTHON:-python}
-out=${1:-runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)}
-plan=false
-[[ "${2:-}" == "--plan" || "${1:-}" == "--plan" ]] && plan=true
-jobs_max=${JOBS:-6}
-export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
-
-run() {   # run LOG CMD...
-  local log=$1; shift
-  if $plan; then echo "$* > $log"; else "$@" > "$log" 2>&1; fi
+workers=${PLANAR30_WORKERS:-6}
+session=exp2_planar30
+batch_py=scripts/exp2_P/planar30_batch.py
+usage() {
+    printf 'Usage: bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] [--plan [DIR] | --resume DIR | --trial DIR | --init-check DIR]\n' >&2
+    exit 2
 }
-wait_slot() { while (( $(jobs -rp | wc -l) >= jobs_max )); do wait -n; done; }
-
-P1=configs/task_path_P1_planar30.yaml
-P2=configs/task_path_P2_planar30.yaml
-mkdir -p "$out/P1" "$out/P2" "$out/logs"
-TP="$python_bin scripts/train_path.py"
-PL="$python_bin scripts/exp2_P/planar30.py"
-
-# designed motions and the common initializations (cached, before the parallel jobs)
-run "$out/logs/P1_targets.log" $TP targets --config $P1 --out "$out/P1" &
-run "$out/logs/P2_targets.log" $TP targets --config $P2 --out "$out/P2" &
-wait
-run "$out/logs/P1_inits.log" $TP inits --config $P1 --out "$out/P1" --target P1 --seeds 0 1 2 &
-run "$out/logs/P2_inits.log" $TP inits --config $P2 --out "$out/P2" --target P2 --seeds 0 1 2 &
-run "$out/logs/P1_free.log" $PL free --config $P1 --out "$out/P1" --target P1 &
-wait
-
-train() {   # train SCENE CONFIG SEED TAG [extra args]
-  local s=$1 c=$2 seed=$3 tag=$4; shift 4
-  wait_slot
-  run "$out/logs/${s}_train${tag}_s${seed}.log" $TP train --config "$c" --out "$out/$s" --target "$s" \
-      --seed "$seed" --tag "$tag" --batch-output "$@" &
+find_python() {
+    if [[ -n ${PYTHON:-} ]]; then
+        [[ -x $PYTHON ]] || command -v "$PYTHON" >/dev/null 2>&1 || { printf 'PYTHON=%s not found.\n' "$PYTHON" >&2; exit 1; }
+        printf '%s\n' "$PYTHON"
+        return
+    fi
+    local candidates=()
+    if command -v conda >/dev/null 2>&1; then
+        candidates+=("$(conda info --base 2>/dev/null)/envs/neural-control/bin/python")
+    fi
+    candidates+=("$HOME/miniconda3/envs/neural-control/bin/python" "$HOME/anaconda3/envs/neural-control/bin/python")
+    local p
+    for p in "${candidates[@]}"; do
+        if [[ -x $p ]]; then
+            printf '%s\n' "$p"
+            return
+        fi
+    done
+    printf 'No python of the conda env neural-control found (tried: %s); set PYTHON=...\n' "${candidates[*]}" >&2
+    exit 1
 }
-for seed in 0 1 2; do
-  train P1 $P1 $seed ""
-  train P1 $P1 $seed _noplane --no-planar-penalty
-  train P2 $P2 $seed ""
-done
-train P2 $P2 0 _noplane --no-planar-penalty
-train P2 $P2 0 _nonear --no-near-penalty
-train P2 $P2 0 _nopen --no-planar-penalty --no-near-penalty
-train P2 $P2 0 _hold --init hold
-train P2 $P2 0 _polyline --init polyline
-wait_slot
-run "$out/logs/P1_greedy.log" $TP greedy --config $P1 --out "$out/P1" --target P1 --cap 0.01 --no-gif &
-wait_slot
-run "$out/logs/P2_greedy.log" $TP greedy --config $P2 --out "$out/P2" --target P2 --cap 0.01 --no-gif &
-wait
-$plan && exit 0
+# exp* experiment processes and tmux sessions other than this one
+other_experiments() {
+    tmux ls -F '#S' 2>/dev/null | grep -E '^exp' | grep -vx "$session" | sed 's/^/tmux session: /' || true
+    ps -eo pid=,pcpu=,etime=,args= | grep -E 'scripts/(exp[0-9]|run_exp|train_(path|shape)\.py)' \
+        | grep -vE "grep|planar30" | sed 's/^/process: /' || true
+}
 
-# figures and tables
-d=$out/P1
-runs1=(ours="$d/P1_net_state_lbfgs_s0.npz" greedy="$d/P1_greedy_state_greedy_s0.npz"
-       free_replay="$d/P1_replay.npz" ours_noplane="$d/P1_net_state_lbfgs_noplane_s0.npz")
-$PL figure --config $P1 --out "$d" --target P1 --runs "${runs1[@]:0:3}"
-$PL table --config $P1 --out "$d" --target P1 --runs designed="$d/targets/P1.npz" "${runs1[@]}" \
-    ours_s1="$d/P1_net_state_lbfgs_s1.npz" ours_s2="$d/P1_net_state_lbfgs_s2.npz" \
-    ours_noplane_s1="$d/P1_net_state_lbfgs_noplane_s1.npz" ours_noplane_s2="$d/P1_net_state_lbfgs_noplane_s2.npz"
-d=$out/P2
-runs2=(ours="$d/P2_net_state_lbfgs_s0.npz" greedy="$d/P2_greedy_state_greedy_s0.npz" ffb="$d/targets/P2.npz")
-$PL figure --config $P2 --out "$d" --target P2 --runs "${runs2[@]}"
-$PL table --config $P2 --out "$d" --target P2 --runs "${runs2[@]}" \
-    ours_s1="$d/P2_net_state_lbfgs_s1.npz" ours_s2="$d/P2_net_state_lbfgs_s2.npz" \
-    ours_noplane="$d/P2_net_state_lbfgs_noplane_s0.npz" ours_nonear="$d/P2_net_state_lbfgs_nonear_s0.npz" \
-    ours_nopen="$d/P2_net_state_lbfgs_nopen_s0.npz" ours_hold="$d/P2_net_state_lbfgs_hold_s0.npz" \
-    ours_polyline="$d/P2_net_state_lbfgs_polyline_s0.npz"
-echo "done -> $out"
+scenes=()
+if [[ ${1:-} == --scenes ]]; then
+    [[ ${2:-} == P1 || ${2:-} == P2 ]] || usage
+    scenes=(--scenes "$2")
+    shift 2
+fi
+python_bin=$(find_python)
+"$python_bin" -c 'import numpy, scipy, yaml, matplotlib' || { printf '%s cannot import numpy/scipy/yaml/matplotlib.\n' "$python_bin" >&2; exit 1; }
+
+case ${1:-} in
+    --plan)
+        [[ $# -le 2 ]] || usage
+        dir=${2:-runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)}
+        exec "$python_bin" "$batch_py" plan --workers "$workers" --directory "$dir" "${scenes[@]}" ;;
+    --init-check)
+        [[ $# -eq 2 ]] || usage
+        exec "$python_bin" "$batch_py" init-check --directory "$2" "${scenes[@]}" ;;
+esac
+
+trial=0
+if [[ $# -eq 0 ]]; then
+    batch="runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)"
+    new=1
+elif [[ $# -eq 2 && $1 == --resume ]]; then
+    [[ -d $2/logs && -f $2/scenes.json ]] || { printf '%s is not a planar30 batch.\n' "$2" >&2; exit 1; }
+    batch=$2
+    new=0
+elif [[ $# -eq 2 && $1 == --trial ]]; then
+    batch=$2
+    new=1
+    trial=1
+else
+    usage
+fi
+command -v tmux >/dev/null 2>&1 || { printf 'tmux is required to start the planar30 batch.\n' >&2; exit 1; }
+if tmux has-session -t "=$session" 2>/dev/null; then
+    printf 'tmux session %s already exists (attach: tmux attach -t %s); not starting another batch.\n' "$session" "$session" >&2
+    exit 1
+fi
+if [[ $new -eq 1 && -e $batch/config ]]; then
+    printf '%s is already prepared; use --resume %s\n' "$batch" "$batch" >&2
+    exit 1
+fi
+dirty=$(git status --porcelain -- src scripts configs)
+if [[ -n $dirty && $trial -eq 0 && -z ${PLANAR30_ALLOW_DIRTY:-} ]]; then
+    printf 'src/, scripts/ or configs/ have uncommitted changes (recorded in DIR/config/git.diff):\n%s\n' "$dirty"
+    printf 'Continue with this worktree? [y/N] '
+    read -r reply
+    [[ $reply == y ]] || exit 1
+fi
+others=$(other_experiments)
+if [[ -n $others ]]; then
+    printf 'Other experiments running now (check that the CPUs suffice for %s more workers; %s cores, load %s):\n%s\n' \
+        "$workers" "$(nproc)" "$(cut -d' ' -f1-3 /proc/loadavg)" "$others"
+else
+    printf 'No other exp* experiment running (%s cores, load %s).\n' "$(nproc)" "$(cut -d' ' -f1-3 /proc/loadavg)"
+fi
+root=$PWD
+if [[ $new -eq 1 ]]; then
+    prep=()
+    [[ $trial -eq 1 ]] && prep=(--trial)
+    "$python_bin" "$batch_py" prepare --directory "$batch" "${scenes[@]}" "${prep[@]}"
+fi
+printf -v command '%q ' "$python_bin" "$root/$batch_py" run --workers "$workers" --directory "$batch" "${scenes[@]}"
+tmux new-session -d -s "$session" -c "$root" \
+    "$command; rc=\$?; printf '\\nBatch supervisor ended (exit %s). Summary: %s/summary.md\\nPress Enter to close this tmux session.\\n' \$rc $(printf '%q' "$batch"); read -r _"
+printf 'Experiment: %s\n' "$batch"
+printf 'Python:     %s (workers %s)\n' "$python_bin" "$workers"
+printf 'Progress:   watch -n 10 bash scripts/exp2_P/planar30_status.sh %q\n' "$batch"
+printf 'Attach:     tmux attach -t %s   (detach: Ctrl-b d)\n' "$session"
+printf 'Stop:       tmux send-keys -t %s C-c   (running jobs end within 30 s; completed ones are kept)\n' "$session"
+printf 'Resume:     bash scripts/exp2_P/run_planar30.sh --resume %q\n' "$batch"
+printf 'Summary:    %s/summary.md   (written at the end; again: %s %s summary --directory %q)\n' \
+    "$batch" "$python_bin" "$batch_py" "$batch"

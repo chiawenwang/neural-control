@@ -747,7 +747,8 @@ def setup(args, cfg):
         U_init, rec = calib
         # a frozen designed motion may have rate jumps: the network is first fitted with
         # jump features, exactly when it can (as for the frozen targets of S)
-        piecewise = trec.get("build") == "frozen" and param.kind == "net"
+        # (and the plain initializations, which it fits exactly: a hold to zero, a polyline's corners)
+        piecewise = (trec.get("build") == "frozen" or init in ("hold", "polyline")) and param.kind == "net"
         xi0, fit = (param.from_piecewise_rates if piecewise else param.from_rates)(rates_of(U_init, u0, k_end, M))
         init_info = {"init": init, **fit,
                      "calibration": {kk: rec.get(kk) for kk in ("attempt", "scale", "rms", "rms_band")}}
@@ -766,7 +767,8 @@ def plain_init(kind, cfg, target, U_ref, u0, M):
     designed motion itself, unperturbed; ``polyline``: the gripper along the
     straight segments through the target spec's ``init_polyline`` (rows over
     ``task.path_tracker.dofs``, from the start pose), uniform in their length
-    over lambda.
+    over lambda up to ``init_polyline_until`` (default 1) and held at the last
+    point after it.
     """
     k_end = len(u0) // 2
     if kind == "hold":
@@ -783,11 +785,12 @@ def plain_init(kind, cfg, target, U_ref, u0, M):
         if np.abs(P[0] - np.asarray(u0)[k_end:][mask]).max() > 1e-9:
             raise SystemExit("init_polyline must start at start.u_right")
         d = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))])
-        lam = np.arange(1, M + 1) / M
+        until = float(spec.get("init_polyline_until", 1.0))
+        s = np.clip(np.arange(1, M + 1) / M / until, 0.0, 1.0)
         U = np.repeat(np.asarray(u0, float)[None, :], M, axis=0)
-        U[:, k_end + np.flatnonzero(mask)] = np.column_stack([np.interp(lam, d / d[-1], P[:, c])
+        U[:, k_end + np.flatnonzero(mask)] = np.column_stack([np.interp(s, d / d[-1], P[:, c])
                                                              for c in range(P.shape[1])])
-        return U, {"init": "polyline", "points": P.tolist()}
+        return U, {"init": "polyline", "points": P.tolist(), "until": until}
     raise SystemExit(f"unknown init {kind!r}")
 
 

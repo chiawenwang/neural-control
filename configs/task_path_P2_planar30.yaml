@@ -44,11 +44,15 @@ task:
         - [0.128, 0.0, 1.45]
         - [0.128, 0.07, 1.45]
         - [0.17, 0.06, 1.2]
-      init_polyline:                # train --init polyline: straight segments from the start to the end
+      # train --init polyline, the main initialization of ours: the gripper threads the gap along
+      # straight segments in the first half of lambda and then holds -- it ends where the design
+      # does, but far off the target (initial mid-node error about 30 mm RMS, 62 mm max)
+      init_polyline:
         - [0.16, -0.08, 1.2]
         - [0.128, 0.0, 1.45]
         - [0.128, 0.07, 1.45]
         - [0.17, 0.06, 1.2]
+      init_polyline_until: 0.5
       touch: [0]                    # A from lambda 0.75; B is passed, not touched
       gripper_keepout: 0.0
       description: "P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A"

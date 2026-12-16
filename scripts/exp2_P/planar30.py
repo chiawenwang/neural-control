@@ -72,35 +72,58 @@ def report_penalty(env, cfg):
                               float(near.get("weight", 1e-5)), 1.0 / env.Nsteps, samples=samples)})
 
 
-def measure(cfg, env, cp, U, ref):
-    """Roll ``U`` out with the pegs and measure it (module docstring)."""
+def _crosses(P, a, b):
+    """Whether the x-z polyline ``P`` (n, 2) crosses the segment ``a``-``b``."""
+    def orient(p, q, r):
+        return np.sign((q[..., 0] - p[..., 0]) * (r[..., 1] - p[..., 1]) - (q[..., 1] - p[..., 1]) * (r[..., 0] - p[..., 0]))
+    p, q = P[:-1], P[1:]
+    return bool(np.any((orient(p, q, a) * orient(p, q, b) < 0) & (orient(a, b, p) * orient(a, b, q) < 0)))
+
+
+def measure(cfg, env, cp, U, ref, peg_env=None):
+    """Roll ``U`` out in ``env`` and measure it (module docstring); the gripper's distances
+    from the pegs and the gap checks use ``peg_env``'s pegs (default ``env``'s), so a
+    run without the pegs is measured against the same geometry.
+
+    ``gripper_crosses_gap`` / ``rod_crosses_gap_end``: the gripper path, or the
+    final rod, crosses the segment between the first two peg centers; ``side_end``:
+    per peg, whether the rod's nearest node at the end is below or above its center.
+    """
+    peg_env = env if peg_env is None else peg_env
+    pegs = T.pegs_of(peg_env)
     res = T.rollout(env, cp, U, keep_J="none", record=True, reject_snap=False)
     n = len(res["q_list"])
     S = np.array([env.positions(q) for q in res["q_list"]])
     mids = S[:, env.mid_node] if n else np.zeros((0, 3))
     err = np.linalg.norm(mids - ref[:n], axis=1)
     F = res["rec"]["force"][:n]
-    W = rod_weight(cfg)
-    on = F > CONTACT_SHARE * W
+    on = F > CONTACT_SHARE * rod_weight(cfg)
     M = len(U)
-    k_end = U.shape[1] // 2
-    pen = report_penalty(env, cfg)
-    V = np.asarray(U)[:, k_end:]
-    near = pen.terms["near"].report(V)
-    strain = RT.strain_history(S, env.R_outer) if n else {"max": np.nan}
-    return {"ok": bool(res["ok"]), "reason": res["reason"], "steps": n, "rms": float(np.sqrt(np.mean(err ** 2))),
-            "max": float(err.max()), "end": float(err[-1]), "snaps": int(res["snaps"]),
-            "contact": [[round((int(np.flatnonzero(c)[0]) + 1) / M, 2), round((int(np.flatnonzero(c)[-1]) + 1) / M, 2)]
-                        if c.any() else None for c in on.T],
-            "final_force": F[-1].tolist(), "max_out_of_plane": float(res["max_out_of_plane"]),
-            "max_stretch": float(res["max_stretch"]), "max_bend_strain": float(strain["max"]),
-            "max_penetration": float(res["max_penetration"]),
-            "phi": [float(V[:, 4].min()), float(V[:, 4].max())],
-            "min_center_distance": near["min_center_distance"], "near_fraction": near["near_fraction"],
-            "loss_parts": pen.parts(V),
-            "min_collision_clearance": float(np.min(np.array(near["min_center_distance"])
-                                                    - np.array([p.radius + env.R_outer for p in T.pegs_of(env)]))),
-            "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
+    V = np.asarray(U)[:, U.shape[1] // 2:]
+    out = {"ok": bool(res["ok"]), "reason": res["reason"], "steps": n, "rms": float(np.sqrt(np.mean(err ** 2))),
+           "max": float(err.max()), "end": float(err[-1]), "snaps": int(res["snaps"]),
+           "contact": [[round((int(np.flatnonzero(c)[0]) + 1) / M, 2), round((int(np.flatnonzero(c)[-1]) + 1) / M, 2)]
+                       if c.any() else None for c in on.T],
+           "final_force": F[-1].tolist(), "max_out_of_plane": float(res["max_out_of_plane"]),
+           "max_stretch": float(res["max_stretch"]),
+           "max_bend_strain": float(RT.strain_history(S, env.R_outer)["max"]) if n else np.nan,
+           "max_penetration": float(res["max_penetration"]), "phi": [float(V[:, 4].min()), float(V[:, 4].max())],
+           "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
+    if pegs:
+        pen = report_penalty(peg_env, cfg)
+        near = pen.terms["near"].report(V)
+        X = S[-1]
+        out.update(min_center_distance=near["min_center_distance"], near_fraction=near["near_fraction"],
+                   loss_parts=pen.parts(V),
+                   min_collision_clearance=float(np.min(np.array(near["min_center_distance"])
+                                                        - np.array([p.radius + env.R_outer for p in pegs]))),
+                   side_end=["below" if X[np.argmin(np.hypot(X[:, 0] - p.cx, X[:, 2] - p.cz)), 2] < p.cz else "above"
+                             for p in pegs])
+        if len(pegs) >= 2:
+            a, b = np.array([pegs[0].cx, pegs[0].cz]), np.array([pegs[1].cx, pegs[1].cz])
+            out.update(gripper_crosses_gap=_crosses(V[:, [0, 2]], a, b),
+                       rod_crosses_gap_end=_crosses(X[:, [0, 2]], a, b))
+    return out
 
 
 def load_run(path):
@@ -196,16 +219,22 @@ def cmd_table(args):
 
 def cmd_figure(args):
     cfg, env, cp, ref = scene(args)
-    runs = parse_runs(args.runs)
+    data = [(label, measure(cfg, env, cp, load_run(path)[0], ref)) for label, path in parse_runs(args.runs)]
+    draw(cfg, env, cp, ref, data, Path(args.out) / f"{args.target}_planar30", f"{args.target}: x-z plane",
+         args.snapshots)
+
+
+def draw(cfg, env, cp, ref, data, stem, title, snapshots=4):
+    """The x-z figure of a scene (TRO style): (a) the pegs and their buffer circles, the
+    target, the start rod, rod snapshots and the final rod of the first run, every run's
+    mid-node path (solid) and gripper path (dotted); (b) the mid-node error and (c) each
+    peg's contact force over lambda.  ``data``: ``(label, measure(...))`` pairs."""
     pegs = T.pegs_of(env)
     f_near = float(((cfg.train.get("keepout_penalty") or {}).get("near") or {}).get("radius_factor", 2.0))
-    data = []
-    for label, path in runs:
-        U, _ = load_run(path)
-        data.append((label, measure(cfg, env, cp, U, ref)))
     X0 = env.positions(cp["q"])
     lam = np.arange(1, len(ref) + 1) / len(ref)
-    colors = [ts.VERMILION, ts.BLUE, ts.GREEN, ts.PURPLE, ts.ORANGE, ts.SKY]
+    colors = [ts.VERMILION, ts.GREEN, ts.PURPLE, ts.ORANGE, ts.SKY]       # blue is the final rod's
+    dashes = ("-", (0, (4, 2)), ":")
     with ts.style():
         fig = plt.figure(figsize=(ts.DBL_W, 3.0))
         gs = fig.add_gridspec(2, 2, width_ratios=[1.25, 1.0], hspace=0.55, wspace=0.28)
@@ -215,29 +244,29 @@ def cmd_figure(args):
             ax.add_patch(Circle((p.cx, p.cz), f_near * p.radius, fill=False, **ts.ROLE["workspace"]))
         a0 = data[0][1]["arrays"]
         n = len(a0["S"])
-        ax.plot(X0[:, 0], X0[:, 2], **ts.ROLE["rod_init"], label="Start")
-        idx = np.linspace(0, n - 1, args.snapshots + 2).round().astype(int)[1:-1]
+        ax.plot(X0[:, 0], X0[:, 2], **ts.ROLE["rod_init"], label="Start rod")
+        idx = np.linspace(0, n - 1, snapshots + 2).round().astype(int)[1:-1]
         for c, k in zip(ts.snapshot_colors(len(idx)), idx):
             ax.plot(a0["S"][k, :, 0], a0["S"][k, :, 2], color=c, linewidth=0.8)
-        ax.plot(a0["S"][-1, :, 0], a0["S"][-1, :, 2], **ts.ROLE["rod"], label=f"Rod, {data[0][0]}")
+        ax.plot(a0["S"][-1, :, 0], a0["S"][-1, :, 2], **ts.ROLE["rod"], label=f"Final rod, {data[0][0]}")
         ax.plot(ref[:, 0], ref[:, 2], **ts.ROLE["reference"], label="Target")
         for (label, m), c in zip(data, colors):
             A = m["arrays"]
             ax.plot(A["mids"][:, 0], A["mids"][:, 2], color=c, linewidth=1.0, label=f"Mid node, {label}")
             ax.plot(A["U"][:, -6], A["U"][:, -4], color=c, linestyle=(0, (1, 1.2)), linewidth=0.9)
-        ax.plot([], [], color=ts.GRAY, linestyle=(0, (1, 1.2)), linewidth=0.9, label="Gripper")
+        ax.plot([], [], color=ts.GRAY, linestyle=(0, (1, 1.2)), linewidth=0.9, label="Gripper (dotted)")
         ax.plot(*X0[env.mid_node, [0, 2]], **ts.ROLE["start"])
         ax.plot(*ref[-1, [0, 2]], **ts.ROLE["goal"])
         ax.set_aspect("equal")
         ax.set_xlabel(r"$x$ (m)")
         ax.set_ylabel(r"$z$ (m)")
         ts.style_2d(ax, nticks=5)
-        ts.panel_title(ax, "(a)", f"{args.target}: x-z plane")
+        ts.panel_title(ax, "(a)", title)
         ax.legend(loc="best", fontsize=ts.FS_TICK, frameon=False)
         ae = fig.add_subplot(gs[0, 1])
         for (label, m), c in zip(data, colors):
             e = m["arrays"]["err"]
-            ae.plot(lam[:len(e)], e * 1e3, color=c, linewidth=1.0, label=label)
+            ae.plot(lam[:len(e)], np.maximum(e, 1e-6) * 1e3, color=c, linewidth=1.0, label=label)
         ae.set_yscale("log")
         ae.set_ylabel("Mid-node error (mm)")
         ts.style_2d(ae)
@@ -246,9 +275,9 @@ def cmd_figure(args):
         af = fig.add_subplot(gs[1, 1], sharex=ae)
         for (label, m), c in zip(data, colors):
             F = m["arrays"]["F"]
-            for j, ls in zip(range(F.shape[1]), ("-", (0, (4, 2)), ":")):
+            for j, ls in zip(range(F.shape[1]), dashes):
                 af.plot(lam[:len(F)], F[:, j], color=c, linestyle=ls, linewidth=1.0)
-        for j, ls in zip(range(len(pegs)), ("-", (0, (4, 2)), ":")):
+        for j, ls in zip(range(len(pegs)), dashes):
             af.plot([], [], color=ts.GRAY, linestyle=ls, linewidth=1.0, label=f"Peg {'ABC'[j]}")
         af.axhline(CONTACT_SHARE * rod_weight(cfg), color=ts.LIGHT_GRAY, linewidth=0.5)
         af.set_xlabel(r"$\lambda$")
@@ -256,7 +285,7 @@ def cmd_figure(args):
         ts.style_2d(af)
         ts.panel_title(af, "(c)")
         af.legend(loc="best", fontsize=ts.FS_TICK, frameon=False)
-        ts.save(fig, str(Path(args.out) / f"{args.target}_planar30"), width=ts.DBL_W)
+        ts.save(fig, str(stem), width=ts.DBL_W)
     plt.close(fig)
 
 
