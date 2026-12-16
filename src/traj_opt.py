@@ -368,6 +368,88 @@ class BoundaryPenalty:
         return L, B, dmin
 
 
+class NearPenalty(BoundaryPenalty):
+    """The buffer layer of the keepout (``train.keepout_penalty.near``), per step k::
+
+        l_near(u_k) = w_near dlam sum_o mean_s ((f r_o - d_so) / r_o)^2,  d_so < f r_o
+
+    (contact.keepout_near_penalty; ``radii`` are the peg radii r_o themselves).
+    The interface of :class:`BoundaryPenalty`; its ``dmin`` is inf (the
+    collision layer's clearance is the one reported).
+    """
+
+    def __init__(self, centers, radii, deltaL, factor, weight, dlam, samples=(0.0, 0.5, 1.0)):
+        super().__init__(centers, radii, deltaL, 1.0, weight, dlam, samples)
+        self.factor = float(factor)
+
+    def __call__(self, u6):
+        from contact import keepout_near_penalty
+        v, g, _ = keepout_near_penalty(u6, self.centers, self.radii, self.deltaL, self.factor, self.samples)
+        c = self.weight * self.dlam
+        return c * v, c * g, np.inf
+
+    def report(self, V):
+        """Per peg over the gripper commands ``V`` (M, 6): the smallest edge-sample distance
+        from the axis [m] and the fraction of steps with a sample inside ``f r_o``."""
+        from contact import keepout_near_penalty
+        dist = np.array([keepout_near_penalty(v, self.centers, self.radii, self.deltaL, self.factor,
+                                              self.samples)[2] for v in np.asarray(V)])
+        inside = dist < self.factor * self.radii[None, :]
+        return {"min_center_distance": dist.min(axis=0).tolist(),
+                "near_fraction": inside.mean(axis=0).tolist()}
+
+
+class PlanarPenalty:
+    """Soft planarity of the active gripper (``train.planar_penalty``), per step k::
+
+        l_plane(u_k) = dlam [w_y (y_k - y_0)^2 + w_tilt ((th_k - th_0)^2 + (psi_k - psi_0)^2)
+                             + w_phi (phi_k - phi_0)^2]
+
+    about its start pose ``u_ref`` (6,); commands only, so the gradient
+    ``2 dlam w (u_k - u_ref)`` joins dL/du_k directly (no adjoint).  The
+    interface of :class:`BoundaryPenalty` (``dmin`` inf).
+    """
+
+    def __init__(self, u_ref, w_y, w_tilt, w_phi, dlam):
+        self.u_ref = np.asarray(u_ref, dtype=float).reshape(6)
+        self.w = np.array([0.0, float(w_y), 0.0, float(w_tilt), float(w_phi), float(w_tilt)])
+        self.dlam = float(dlam)
+
+    def __call__(self, u6):
+        d = np.asarray(u6, dtype=float) - self.u_ref
+        return float(self.dlam * np.sum(self.w * d * d)), 2.0 * self.dlam * self.w * d, np.inf
+
+    sequence = BoundaryPenalty.sequence
+
+
+class CommandPenalty:
+    """A sum of command-only losses, ``L_add = sum of terms`` (paper eq. 14), with the
+    interface of :class:`BoundaryPenalty`: the keepout's collision layer, its
+    buffer layer and the planarity (``terms`` a dict name -> term; None entries are
+    dropped).  ``dmin`` is the collision layer's.  ``parts(V)`` gives each term's
+    share over the commands ``V``."""
+
+    def __init__(self, terms):
+        self.terms = {k: t for k, t in terms.items() if t is not None}
+
+    def __call__(self, u6):
+        L, g, dmin = 0.0, np.zeros(6), np.inf
+        for t in self.terms.values():
+            lt, gt, dt = t(u6)
+            L, g, dmin = L + lt, g + gt, min(dmin, dt)
+        return L, g, dmin
+
+    sequence = BoundaryPenalty.sequence
+
+    def parts(self, V):
+        return {k: float(t.sequence(np.asarray(V))[0]) for k, t in self.terms.items()}
+
+
+def edge_stretch(X, deltaL):
+    """Largest edge elongation ``|e| / deltaL - 1`` of the node array ``X`` (n, 3)."""
+    return float(np.max(np.linalg.norm(np.diff(X, axis=0), axis=1)) / deltaL - 1.0)
+
+
 def workspace_violation(U, k_end, bounds):
     """Largest amount by which a gripper command leaves the box (0 inside; None: no box)."""
     if bounds is None:
@@ -447,7 +529,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     out = {"ok": True, "reason": "", "steps": 0, "J_list": [] if keep_J == "none" else [None] * M,
            "snaps": 0, "snap_steps": [],
            "max_substeps": 0, "newton_iterations": 0, "unstable": 0, "max_penetration": 0.0,
-           "max_strain": 0.0, "max_abs_twist": 0.0, "end_contact": False,
+           "max_strain": 0.0, "max_stretch": 0.0, "max_out_of_plane": 0.0,
+           "max_abs_twist": 0.0, "end_contact": False,
            "min_self_clearance": np.inf,
            "onset": [None] * len(pegs), "q_list": []}
     out.update(max_dalpha_ref=0.0, max_drefTwist=0.0, descents=0, descent_failed=0, step_reason="")
@@ -550,6 +633,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         X = env.positions(q)
         strain = np.abs(np.linalg.norm(np.diff(X, axis=0), axis=1) / env.deltaL - 1.0).max()
         out["max_strain"] = max(out["max_strain"], float(strain))
+        out["max_stretch"] = max(out["max_stretch"], edge_stretch(X, env.deltaL))
+        out["max_out_of_plane"] = max(out["max_out_of_plane"], float(np.abs(X[:, 1]).max()))
         clear = self_clearance(X, getattr(env, "R_outer", 0.0))
         out["min_self_clearance"] = min(out["min_self_clearance"], clear)
         Phi = float(env.energy.total_twist(q))       # theta^{ne-1} - theta^0 + sum refTwist
@@ -872,7 +957,7 @@ class Evaluator:
 
     LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "min_keepout_edge", "gnorm", "ok",
                 "reason", "time", "rollouts", "snaps", "max_substeps", "newton_iterations", "max_penetration",
-                "max_strain",
+                "max_strain", "max_stretch", "max_out_of_plane",
                 "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
                 "final_touching",
                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
@@ -1074,6 +1159,7 @@ class Evaluator:
         lg["time"].append(time.time() - self.t0)
         lg["rollouts"].append(self.n_rollouts)
         for k in ("snaps", "max_substeps", "newton_iterations", "max_penetration", "max_strain",
+                  "max_stretch", "max_out_of_plane",
                   "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact"):
             lg[k].append(res.get(k, np.nan))
         lg["onset"].append([(-1 if o is None else o) for o in res.get("onset", [])])

@@ -126,12 +126,19 @@ def make_env(cfg, pegs=True):
     P starts from the state its targets were designed from, reference frames
     included.  With the pegs, the gripper keepout and penetration limit are
     set as in S (train_shape.install_peg_rules), so the designs, greedy and
-    training of P reject the same commands as the replay.
+    training of P reject the same commands as the replay.  With
+    ``start.approach_steps`` the start is built by planar continuation
+    instead (:func:`approach_start`).
     """
     from env_factory import settle_initial
     task = cfg.get("task") or {}
     # a path target's own spec first (keepout margin), then the scene's shape target's
     specs = [*((task.get("path_targets") or {}).values()), *((task.get("shape_targets") or {}).values())]
+    if cfg["start"].get("approach_steps"):
+        env, checkpoint = approach_start(cfg, pegs)
+        if pegs:
+            install_peg_rules(env, cfg, specs)
+        return env, checkpoint
     if task.get("start_as_shape") or any(spec.get("initial_approach") for spec in specs):
         import copy
         c = copy.deepcopy(cfg)
@@ -159,6 +166,42 @@ def make_env(cfg, pegs=True):
     return env, env.get_state()
 
 
+def approach_start(cfg, pegs=True):
+    """The start by planar continuation: ``(env, checkpoint)``.
+
+    The rod is first settled straight along the left end's tangent (the
+    gripper at ``u_left + L t``, same angles), then the gripper moves linearly
+    to ``start.u_right`` in ``start.approach_steps`` quasi-static steps
+    (``env.settle``, the step counter untouched); the pegs are added only
+    then (env_factory.attach_peg checks the settled rod) and the start is
+    solved once more with them.  Every step must converge to a stable state.
+    """
+    import copy
+    from env_factory import attach_peg
+    n = int(cfg["start"]["approach_steps"])
+    left = np.asarray(cfg["start"]["u_left"], dtype=float)
+    th, ph = left[3], left[4]
+    straight = left.copy()
+    straight[:3] += float(cfg["rod"]["rod_length"]) * np.array([np.cos(th) * np.cos(ph),
+                                                               np.sin(th) * np.cos(ph), np.sin(ph)])
+    c = copy.deepcopy(cfg)
+    c["start"]["u_right"] = straight.tolist()
+    c["peg"]["enabled"] = False
+    env = build_env(c)
+    reset_env(env, c)
+    ua, ub = initial_control(c), initial_control(cfg)
+    for t in np.concatenate([[0.0], np.linspace(0.0, 1.0, n + 1)[1:]]):
+        info = env.settle(ua + t * (ub - ua))
+        if not info["converged"] or info.get("stable") is False:
+            raise RuntimeError(f"the planar approach to the start is lost at t = {t:.3f}")
+    if pegs and (cfg.get("peg") or {}).get("enabled", False):
+        attach_peg(env, cfg, X=env.positions(info["q"]))
+        info = env.settle(ub)
+        if not info["converged"] or info.get("stable") is False:
+            raise RuntimeError("the start equilibrium is lost when the pegs are added")
+    return env, env.get_state()
+
+
 def path_specs(cfg):
     named = (cfg.get("task") or {}).get("path_targets") or {}
     if not named:
@@ -174,9 +217,52 @@ def check_names(names, specs):
 
 
 def tracker_opts(cfg):
+    """``task.path_tracker``, with the trial limits of ``train.max_stretch`` / ``max_out_of_plane``."""
     o = dict((cfg.get("task") or {}).get("path_tracker") or {})
+    tr = cfg.get("train") or {}
+    opt = lambda v: None if v is None else float(v)  # noqa: E731
     return {"damping": float(o.get("damping", 0.03)), "angle_scale": float(o.get("angle_scale", 0.2)),
-            "max_step": float(o.get("max_step", 0.03)), "alphas": tuple(o.get("alphas", (1.0, 0.5, 0.25)))}
+            "max_step": float(o.get("max_step", 0.03)), "alphas": tuple(o.get("alphas", (1.0, 0.5, 0.25))),
+            "dofs": o.get("dofs"), "ffb_cap": float(o.get("ffb_cap", 0.003)),
+            "max_stretch": opt(tr.get("max_stretch")), "max_out_of_plane": opt(tr.get("max_out_of_plane"))}
+
+
+def tracker_limits(to):
+    """The keyword arguments of the trackers' trial rule from :func:`tracker_opts`."""
+    return {k: to[k] for k in ("dofs", "max_stretch", "max_out_of_plane")}
+
+
+def keepout_report(env, cfg, U):
+    """The gripper against the pegs over the commands ``U`` (M, n_u): per peg the smallest
+    edge-sample distance from the axis and the share of steps inside the buffer layer
+    (``train.keepout_penalty.near.radius_factor`` peg radii; reported whether or not it is
+    a loss), and, when the env has one, each term of the command loss (L_collision, L_near,
+    L_plane).  Empty without pegs."""
+    pegs = T.pegs_of(env)
+    if not pegs or not len(U):
+        return {}
+    kp = cfg.train.get("keepout_penalty") or {}
+    near = T.NearPenalty([[p.cx, p.cz] for p in pegs], [p.radius for p in pegs], env.deltaL,
+                         factor=float((kp.get("near") or {}).get("radius_factor", 2.0)), weight=0.0,
+                         dlam=1.0 / env.Nsteps, samples=kp.get("samples", (0.0, 0.5, 1.0)))
+    V = np.asarray(U)[:, len(U[0]) // 2:]
+    out = near.report(V)
+    pen = getattr(env, "command_penalty", None) or getattr(env, "keepout_penalty", None)
+    if pen is not None and hasattr(pen, "parts"):
+        out["loss_parts"] = pen.parts(V)
+    return out
+
+
+def command_penalty(env, cfg, u0):
+    """The command-only loss of training (``L_add``), or None: the keepout's layers of
+    ``env.keepout_penalty`` (``train.keepout: penalty``) plus the gripper's planarity
+    (``train.planar_penalty``) about its start pose."""
+    terms = dict(getattr(getattr(env, "keepout_penalty", None), "terms", {}) or {})
+    pp = cfg.train.get("planar_penalty") or {}
+    if pp.get("enabled"):
+        terms["plane"] = T.PlanarPenalty(np.asarray(u0)[len(u0) // 2:], pp.get("w_y", 1.0), pp.get("w_tilt", 0.04),
+                                         pp.get("w_phi", 0.0), 1.0 / env.Nsteps)
+    return T.CommandPenalty(terms) if terms else None
 
 
 def mid_traj(env, q_list, node):
@@ -215,6 +301,7 @@ def cmd_targets(args):
     q0 = cp["q"]
     m0 = env.positions(q0)[node]
     start_clear = [p.report(q0)["min_clearance"] for p in pegs]
+    start_oop = float(np.abs(env.positions(q0)[:, 1]).max())
     print(f"Rod: {material_summary(cfg)}\nHorizon: {M} steps, nv = {env.nv}, mid node {node} at "
           f"{np.round(m0, 4).tolist()}, {len(pegs)} peg(s), contact model {cfg.peg.get('model', 'smooth')}")
     print(f"Start rod: clearance to the pegs {[round(c * 1e3, 1) for c in start_clear]} mm (rod surface), "
@@ -239,6 +326,17 @@ def cmd_targets(args):
             sine = (mid_traj(env_free, free_d["q_list"], node) if free_d["ok"]
                     else np.full((M, 3), np.nan))
             tr = {"rms": 0.0, "max": 0.0, "held": 0, "rejected": {}, "time": 0.0}
+        elif build == "ffb":
+            # the designed motion: the given gripper path (feedforward) plus the per-step correction
+            sine = PT.reference_path(spec, m0, M)
+            U_des = designed_gripper_path(spec, u0, M, to["dofs"])
+            tr = PT.ffb_track(env, cp, u0, sine, node, U_des, cap=to["ffb_cap"], damping=to["damping"],
+                              angle_scale=to["angle_scale"], alphas=to["alphas"], ws_bounds=ws,
+                              reject_snap=True, pegs=pegs, **tracker_limits(to),
+                              log=lambda m: print(m, flush=True))
+            if not tr["ok"]:
+                raise RuntimeError(f"target {name}: the ffb design stopped at step {tr['steps']}")
+            U = tr["U"]
         else:
             sine = PT.reference_path(spec, m0, M)
             # the designed motion: the tracker on the free rod (build: contact) or with the pegs (build: path)
@@ -246,7 +344,8 @@ def cmd_targets(args):
             angles = PT.angle_schedule(spec["angles"], M) if spec.get("angles") else None
             tr = PT.track_reference(e_tr, c_tr, u0, sine, node, cap=to["max_step"], damping=to["damping"],
                                     angle_scale=to["angle_scale"], alphas=to["alphas"], ws_bounds=ws,
-                                    reject_snap=True, pegs=T.pegs_of(e_tr), angles=angles)
+                                    reject_snap=True, pegs=T.pegs_of(e_tr), angles=angles,
+                                    **tracker_limits(to))
             if not tr["ok"]:
                 raise RuntimeError(f"target {name}: the reference tracker stopped at step {tr['steps']}")
             U = tr["U"]
@@ -255,7 +354,7 @@ def cmd_targets(args):
             raise RuntimeError(f"target {name}: the designed motion fails with the pegs ({res['reason']})")
         mids = mid_traj(env, res["q_list"], node)
         # the reference: the regular path fitted to the designed mid-node trajectory, or
-        # (no `regular`) that trajectory itself (build: contact) or the nominal path (build: path)
+        # (no `regular`) that trajectory itself (build: contact) or the nominal path (build: path, ffb)
         reg = spec.get("regular")
         fit = RT.fit_path(reg, mids) if reg else None
         ref = fit["ref"] if fit else (mids if build == "contact" else sine)
@@ -267,6 +366,7 @@ def cmd_targets(args):
         mids_free = mid_traj(env_free, free["q_list"], node) if free["ok"] else None
         rec = res["rec"]
         cs = contact_stats(rec, req)
+        keepout = {**keepout_record(env, U, len(u0) // 2), **keepout_report(env, cfg, U)}
         onset = [None if o is None else int(o) for o in res["onset"]]
         mid_clear = min(_point_clearance(p, mids) for p in pegs) if pegs else np.inf
         dev_contact = (float(np.sqrt(np.mean(np.sum((mids_free - ref) ** 2, axis=1))))
@@ -291,8 +391,18 @@ def cmd_targets(args):
             "in_workspace": (ws_rep["violation"], 0.0, ws_rep["violation"] <= 1e-9),
             "e_fit": (e_fit, crit["e_fit_ratio"] * solve, (e_fit <= crit["e_fit_ratio"] * solve) if reg else True),
             "designed_tracks_ref": (e_fit, solve, e_fit < solve),
-            "max_bend_strain": (strain["max"], crit["max_bend_strain"], strain["max"] <= crit["max_bend_strain"]),
+            "max_bend_strain": (strain["max"], crit.get("max_bend_strain"),
+                                crit.get("max_bend_strain") is None or strain["max"] <= crit["max_bend_strain"]),
+            "max_stretch": (res["max_stretch"], crit.get("max_stretch"),
+                            crit.get("max_stretch") is None or res["max_stretch"] <= crit["max_stretch"]),
+            "max_out_of_plane": (res["max_out_of_plane"], crit.get("max_out_of_plane"),
+                                 crit.get("max_out_of_plane") is None
+                                 or res["max_out_of_plane"] <= crit["max_out_of_plane"]),
+            "gripper_keepout_clear": (keepout["min_keepout"], 0.0,
+                                      keepout["min_keepout"] is None or keepout["min_keepout"] > 0.0),
         }
+        if cfg["start"].get("approach_steps"):     # the planar continuation must give a planar start
+            checks["start_in_plane"] = (start_oop, 1e-9, start_oop < 1e-9)
         criteria = {k: bool(v[2]) for k, v in checks.items()}
         rec_json = {"name": name, "description": spec.get("description", PT.describe(spec)),
                     "spec": spec, "build": build, "require_touch": req, "N": M, "nv": int(env.nv),
@@ -317,6 +427,11 @@ def cmd_targets(args):
                     "e_fit_max": float(err.max()), "designed_error": e_fit,
                     "max_bend_strain": strain["max"], "max_bend_strain_step": strain["step"],
                     "max_bend_strain_node": strain["at_node"], "workspace": ws_rep["text"],
+                    "max_stretch": res["max_stretch"], "max_out_of_plane": res["max_out_of_plane"],
+                    "start_out_of_plane": start_oop, "contact_interval": contact_interval(rec),
+                    "keepout": keepout, "phi_range": [float(U[:, -2].min()), float(U[:, -2].max())],
+                    "max_gripper_step": float(np.linalg.norm(np.diff(np.vstack([u0, U])[:, [-6, -4]], axis=0),
+                                                             axis=1).max()),
                     "criteria_values": {k: {"value": v[0], "limit": v[1]} for k, v in checks.items()},
                     "criteria": criteria, "criteria_ok": bool(all(criteria.values()))}
         if not rec_json["criteria_ok"]:
@@ -341,11 +456,39 @@ def cmd_targets(args):
               f"reference\n   regular path {reg}: e_fit {e_fit * 1e3:.4f} mm (limit {crit['e_fit_ratio'] * solve * 1e3:.2f}), "
               f"max {err.max() * 1e3:.3f} mm; max bending strain {strain['max'] * 100:.2f} % at step {strain['step']}, "
               f"node {strain['at_node']}; workspace: {ws_rep['text'] if ws_rep['violation'] > 1e-9 else 'inside'}"
+              f"\n   stretch {res['max_stretch'] * 100:.3f} %, max |y| {res['max_out_of_plane'] * 1e3:.3g} mm, "
+              f"phi {np.round(rec_json['phi_range'], 3).tolist()}, contact intervals (lambda) "
+              f"{rec_json['contact_interval']}, gripper to the peg axes "
+              f"{[round(d * 1e3, 1) for d in keepout.get('min_center_distance', [])]} mm, in the buffer "
+              f"{keepout.get('near_fraction')}"
               f"\n   criteria: {'all OK' if rec_json['criteria_ok'] else criteria_failures(checks)}",
               flush=True)
     plot_targets(out, names, env)
     if failed:
         print(f"criteria NOT met: {failed} (config {args.config}); see targets/<name>.json criteria_values")
+
+
+def designed_gripper_path(spec, u0, M, dofs):
+    """The gripper commands (M, k) of ``spec["gripper_path"]`` (rows over ``dofs``, e.g.
+    x, z, phi): path_tracking.gripper_path; the components not in ``dofs`` stay at u0."""
+    k_end = len(u0) // 2
+    mask = PT.dof_mask(dofs or PT.POSE_NAMES, len(u0) - k_end)
+    pts = np.asarray(spec["gripper_path"], dtype=float)
+    if pts.shape[1] != mask.sum():
+        raise SystemExit(f"gripper_path rows have {pts.shape[1]} entries; dofs {dofs} needs {mask.sum()}")
+    if np.abs(pts[0] - np.asarray(u0)[k_end:][mask]).max() > 1e-9:
+        raise SystemExit(f"gripper_path starts at {pts[0].tolist()}, not at start.u_right {np.asarray(u0)[k_end:][mask]}")
+    U = np.repeat(np.asarray(u0, dtype=float)[None, k_end:], M, axis=0)
+    U[:, mask] = PT.gripper_path(pts, M)
+    return U
+
+
+def contact_interval(rec):
+    """Per peg the [first, last] lambda at which the rod touches it (None: never)."""
+    tch = rec["touching"].any(axis=2)
+    M = len(tch)
+    return [[round((int(np.flatnonzero(c)[0]) + 1) / M, 3), round((int(np.flatnonzero(c)[-1]) + 1) / M, 3)]
+            if c.any() else None for c in tch.T]
 
 
 def _point_clearance(peg, pts):
@@ -395,8 +538,14 @@ def load_target(out, name, cfg, env):
 def initial_commands(cfg, U_ref, seed):
     """Designed motion + ``lambda e + sin(pi lambda) b`` (``task.path_init``), as in S."""
     si = (cfg.get("task") or {}).get("path_init") or {}
-    sc_e = np.array([si.get("end_pos", 0.02)] * 3 + [si.get("end_ang", 0.05)] * 2 + [si.get("end_yaw", 0.05)])
-    sc_b = np.array([si.get("bump_pos", 0.02)] * 3 + [si.get("bump_ang", 0.05)] * 2 + [si.get("bump_yaw", 0.05)])
+
+    def scales(kind):        # a number per group, or one per component (pos: x, y, z; ang: theta, phi)
+        out = []
+        for key, n in (("pos", 3), ("ang", 2), ("yaw", 1)):
+            v = np.atleast_1d(np.asarray(si.get(f"{kind}_{key}", 0.02 if key == "pos" else 0.05), dtype=float))
+            out.append(np.broadcast_to(v, (n,)) if v.size == 1 else v.reshape(n))
+        return np.concatenate(out)
+    sc_e, sc_b = scales("end"), scales("bump")
     rng = np.random.default_rng(int(si.get("seed_base", 2000)) + int(seed))
     e = rng.standard_normal(6) * sc_e
     b = rng.standard_normal(6) * sc_b
@@ -578,7 +727,11 @@ def setup(args, cfg):
     k = END_CONTROL_DIM
     M = env.Nsteps
     seed = getattr(args, "seed", 0)
-    calib = calibrated_init(cfg, args.out, args.target, seed, env, cp, U_ref, ref, trec, u0)
+    init = getattr(args, "init", None) or "designed"
+    if init == "designed":
+        calib = calibrated_init(cfg, args.out, args.target, seed, env, cp, U_ref, ref, trec, u0)
+    else:
+        calib = plain_init(init, cfg, args.target, U_ref, u0, M)
     if cfg.train.param == "endpose":
         window = int(getattr(args, "window", 20) or 20)
         param = T.EndPose(M, k, calib[0], u0, window)
@@ -596,13 +749,46 @@ def setup(args, cfg):
         # jump features, exactly when it can (as for the frozen targets of S)
         piecewise = trec.get("build") == "frozen" and param.kind == "net"
         xi0, fit = (param.from_piecewise_rates if piecewise else param.from_rates)(rates_of(U_init, u0, k_end, M))
-        init_info = {"init": "designed",
-                     "calibration": {kk: rec[kk] for kk in ("attempt", "scale", "rms", "rms_band")}, **fit}
+        init_info = {"init": init, **fit,
+                     "calibration": {kk: rec.get(kk) for kk in ("attempt", "scale", "rms", "rms_band")}}
         label = cfg.train.param
-    return dict(env=env, checkpoint=cp, ref=ref, U_ref=U_ref, target_rec=trec, u0=u0, k_end=k_end, k=k,
+    env.command_penalty = command_penalty(env, cfg, u0)
+    return dict(env=env, checkpoint=cp, ref=ref, U_ref=U_ref, target_rec=trec, u0=u0, k_end=k_end, k=k, cfg=cfg,
                 M=M, param=param, xi0=xi0, init_info=init_info, node=env.mid_node,
                 objective=T.MidTracking(ref, env.mid_node), ws=workspace_bounds(cfg, k), label=label,
                 req=trec.get("require_touch"), grad_impl=str(cfg.train.get("grad_impl", "reverse")))
+
+
+def plain_init(kind, cfg, target, U_ref, u0, M):
+    """An initialization that is not the perturbed designed motion: ``(U, record)``.
+
+    ``hold``: the gripper stays at its start pose (zero rates); ``exact``: the
+    designed motion itself, unperturbed; ``polyline``: the gripper along the
+    straight segments through the target spec's ``init_polyline`` (rows over
+    ``task.path_tracker.dofs``, from the start pose), uniform in their length
+    over lambda.
+    """
+    k_end = len(u0) // 2
+    if kind == "hold":
+        return np.repeat(np.asarray(u0, float)[None, :], M, axis=0), {"init": "hold"}
+    if kind == "exact":
+        return np.asarray(U_ref, float).copy(), {"init": "exact"}
+    if kind == "polyline":
+        spec = path_specs(cfg)[target]
+        if "init_polyline" not in spec:
+            raise SystemExit(f"--init polyline: target {target} has no init_polyline")
+        dofs = tracker_opts(cfg)["dofs"] or PT.POSE_NAMES
+        mask = PT.dof_mask(dofs, len(u0) - k_end)
+        P = np.asarray(spec["init_polyline"], dtype=float)
+        if np.abs(P[0] - np.asarray(u0)[k_end:][mask]).max() > 1e-9:
+            raise SystemExit("init_polyline must start at start.u_right")
+        d = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))])
+        lam = np.arange(1, M + 1) / M
+        U = np.repeat(np.asarray(u0, float)[None, :], M, axis=0)
+        U[:, k_end + np.flatnonzero(mask)] = np.column_stack([np.interp(lam, d / d[-1], P[:, c])
+                                                             for c in range(P.shape[1])])
+        return U, {"init": "polyline", "points": P.tolist()}
+    raise SystemExit(f"unknown init {kind!r}")
 
 
 def evaluation(S, U, reject_snap=False):
@@ -613,7 +799,8 @@ def evaluation(S, U, reject_snap=False):
     env = S["env"]
     res = T.rollout(env, S["checkpoint"], U, keep_J="last", record=True, reject_snap=reject_snap)
     res["ws_violation"] = T.workspace_violation(U, S["k_end"], S["ws"])
-    out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"])}
+    out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"]),
+           "keepout_report": keepout_report(env, S["cfg"], U) if "cfg" in S else {}}
     if res["ok"]:
         L, _, extra = S["objective"](env, res, 1.0 / S["M"])
         out.update(loss=L, rms=float(np.sqrt(L)), mids=extra["mids"], err=extra["err"],
@@ -624,7 +811,9 @@ def evaluation(S, U, reject_snap=False):
 
 def admissible(ev, cfg, env=None):
     """Paper Sec. VII-A: as for S (with ``env``, the clamp edge clear of the gripper
-    keepout, ``keepout_clear``), plus no step flagged as a snap-through (P)."""
+    keepout, ``keepout_clear``), plus no step flagged as a snap-through (P), and,
+    when set, no edge stretched beyond ``train.max_stretch`` and no node farther
+    than ``train.max_out_of_plane`` from the plane y = 0."""
     r = ev["res"]
     checks = {"all_steps_stable": bool(r["ok"]),
               "in_workspace": cfg.train.workspace != "reject" or r.get("ws_violation", 0.0) <= 1e-9,
@@ -632,6 +821,9 @@ def admissible(ev, cfg, env=None):
               "penetration_le_max": r["max_penetration"] <= float(cfg.train.max_penetration),
               "no_cap_contact": not r["end_contact"],
               "no_snap": r["snaps"] == 0}
+    for key, name in (("max_stretch", "stretch_le_max"), ("max_out_of_plane", "in_plane")):
+        if cfg.train.get(key) is not None:
+            checks[name] = r.get(key, 0.0) <= float(cfg.train[key])
     if env is not None and getattr(env, "gripper_keepout", None) is not None and ev.get("U") is not None:
         from contact import gripper_keepout
         checks["keepout_clear"] = gripper_keepout(env, ev["U"]) is None
@@ -705,6 +897,7 @@ def tracking_summary(prefix, ev):
             f"{prefix}_touching_at_end": ev["contact"]["touching_at_end"],
             f"{prefix}_onset": r["onset"], f"{prefix}_snaps": r["snaps"], f"{prefix}_snap_steps": r["snap_steps"],
             f"{prefix}_max_penetration": r["max_penetration"], f"{prefix}_max_strain": r["max_strain"],
+            f"{prefix}_max_stretch": r.get("max_stretch"), f"{prefix}_max_out_of_plane": r.get("max_out_of_plane"),
             f"{prefix}_max_abs_twist": r["max_abs_twist"], f"{prefix}_ws_violation": r["ws_violation"],
             f"{prefix}_min_self_clearance": r["min_self_clearance"],
             f"{prefix}_final_touching": r.get("final_touching"), f"{prefix}_final_force": r.get("final_force")}
@@ -725,6 +918,10 @@ def cmd_train(args):
     if args.lr is not None:
         tr.setdefault("adam", {})
         tr["adam"]["lr"] = args.lr
+    if args.no_planar_penalty:
+        tr.setdefault("planar_penalty", {})["enabled"] = False
+    if args.no_near_penalty:
+        tr.setdefault("keepout_penalty", {}).setdefault("near", {})["enabled"] = False
     tr = cfg.train
     optimizer, gm = tr.optimizer, tr.grad_method
     if gm not in GRAD_METHODS:
@@ -762,7 +959,7 @@ def cmd_train(args):
                         ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
                         grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
-                        boundary=getattr(env, "keepout_penalty", None))
+                        boundary=env.command_penalty)
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -802,6 +999,10 @@ def cmd_train(args):
         "best_final_rms": best.get("rms"), "best_is_final": best is fin,
         "keepout_mode": tr.get("keepout", "reject"),
         "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
+        "final_keepout_report": fin["keepout_report"], "init_keepout_report": init_eval["keepout_report"],
+        "planar_penalty": bool((tr.get("planar_penalty") or {}).get("enabled")),
+        "near_penalty": bool(((tr.get("keepout_penalty") or {}).get("near") or {}).get("enabled")),
+        "init_kind": args.init,
         **rob, "final_replay_loss_diff": replay_loss_diff(fin, final_ev),
         "evaluation": evaluations(cfg, (("init", init_eval), ("final", fin), ("best", best)), env,
                                   robust=rob["robust"]),
@@ -873,13 +1074,14 @@ def cmd_greedy(args):
     trk = PT.track_reference(env, cp, u0, ref, env.mid_node, cap=cap, damping=to["damping"],
                              angle_scale=to["angle_scale"], alphas=to["alphas"], ws_bounds=ws,
                              reject_snap=bool(cfg.train.reject_snap), pegs=T.pegs_of(env),
-                             log=lambda m: print(m, flush=True), log_every=args.log_every)
+                             log=lambda m: print(m, flush=True), log_every=args.log_every,
+                             **tracker_limits(to))
     t_run = time.time() - t0
     counters_greedy = end_record(start)["counters_total"]
     U = trk["U"]
     if len(U) == 0:
         raise SystemExit(f"[{name}] no step taken")
-    S = dict(env=env, checkpoint=cp, ref=ref, U_ref=U_ref, k_end=k_end, M=env.Nsteps, ws=ws,
+    S = dict(env=env, checkpoint=cp, ref=ref, U_ref=U_ref, k_end=k_end, M=env.Nsteps, ws=ws, cfg=cfg,
              objective=T.MidTracking(ref, env.mid_node), req=trec.get("require_touch"), node=env.mid_node)
     if len(U) < env.Nsteps:                 # the tracker stopped: hold the last pose (the replay fails there)
         print(f"[{name}] the tracker stopped at step {len(U)}")
@@ -907,6 +1109,7 @@ def cmd_greedy(args):
         "iterates": [{"eval": 0, "rms": fin.get("rms", np.nan)}], "evals": {},
         "target": {kk: trec.get(kk) for kk in ("description", "build", "onset_step", "criteria_ok")},
         "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
+        "final_keepout_report": fin["keepout_report"], "greedy_rms": trk["rms"], "greedy_max": trk["max"],
         "evaluation": evaluations(cfg, (("final", fin),), env),
         "counters_greedy": counters_greedy,
         "rollout_time_mean": t_run / max(summary_rollouts, 1e-12),
@@ -1351,6 +1554,13 @@ def main():
         ap.add_argument("--no-gif", dest="no_gif", action="store_true")
         ap.add_argument("--batch-output", action="store_true",
                         help="results directly in --out, no run log or GIF (batch runs)")
+        ap.add_argument("--init", choices=("designed", "exact", "hold", "polyline"), default="designed",
+                        help="designed: the common (perturbed, calibrated) initialization; exact: the designed "
+                             "motion itself; hold: the start pose throughout; polyline: the target's init_polyline")
+        ap.add_argument("--no-planar-penalty", dest="no_planar_penalty", action="store_true",
+                        help="train.planar_penalty off")
+        ap.add_argument("--no-near-penalty", dest="no_near_penalty", action="store_true",
+                        help="the keepout's buffer layer off (train.keepout_penalty.near)")
     if cmd == "greedy":
         ap.add_argument("--target", required=True)
         ap.add_argument("--cap", type=float, default=None,

@@ -136,6 +136,9 @@ def install_peg_rules(env, cfg, specs):
     ``train.keepout_penalty``), and the rollout rejects only
     ``env.gripper_collision`` (peg + rod radius + ``hard_margin``; None when
     null); ``env.gripper_keepout`` stays the evaluation's (and greedy's) rule.
+    ``env.keepout_penalty`` is a traj_opt.CommandPenalty: that collision layer,
+    plus the buffer layer (traj_opt.NearPenalty on the peg radii) when
+    ``train.keepout_penalty.near.enabled``.
     """
     margin = next((spec["gripper_keepout"] for spec in specs
                    if spec.get("gripper_keepout") is not None), None)
@@ -151,10 +154,17 @@ def install_peg_rules(env, cfg, specs):
                                    np.array([p.radius + env.R_outer + float(margin) for p in obstacles]))
             if cfg.train.get("keepout", "reject") == "penalty":
                 kp = cfg.train.get("keepout_penalty") or {}
-                env.keepout_penalty = T.BoundaryPenalty(
-                    centers, env.gripper_keepout[1], env.deltaL, eps=float(kp["smoothing"]),
-                    weight=float(kp["weight"]), dlam=1.0 / env.Nsteps,
-                    samples=kp.get("samples", (0.0, 0.5, 1.0)), offset=float(kp.get("offset", 0.0)))
+                samples = kp.get("samples", (0.0, 0.5, 1.0))
+                near = kp.get("near") or {}
+                env.keepout_penalty = T.CommandPenalty({
+                    "collision": T.BoundaryPenalty(
+                        centers, env.gripper_keepout[1], env.deltaL, eps=float(kp["smoothing"]),
+                        weight=float(kp["weight"]), dlam=1.0 / env.Nsteps,
+                        samples=samples, offset=float(kp.get("offset", 0.0))),
+                    "near": T.NearPenalty(
+                        centers, [p.radius for p in obstacles], env.deltaL,
+                        factor=float(near.get("radius_factor", 2.0)), weight=float(near.get("weight", 0.0)),
+                        dlam=1.0 / env.Nsteps, samples=samples) if near.get("enabled") else None})
                 hard = kp.get("hard_margin")
                 env.gripper_collision = None if hard is None else (
                     centers, np.array([p.radius + env.R_outer + float(hard) for p in obstacles]))
@@ -430,7 +440,8 @@ def cmd_targets(args):
                              cfg.train.workspace != "reject" or ws_rep["violation"] <= 1e-9),
             "e_fit": (e_fit, crit["e_fit_ratio"] * solve, e_fit <= crit["e_fit_ratio"] * solve),
             "designed_error_below_solve": (designed_error, solve, designed_error < solve),
-            "max_bend_strain": (strain["max"], crit["max_bend_strain"], strain["max"] <= crit["max_bend_strain"]),
+            "max_bend_strain": (strain["max"], crit["max_bend_strain"],
+                                crit["max_bend_strain"] is None or strain["max"] <= crit["max_bend_strain"]),
         }
         if spec.get("start_policy"):
             policy = spec["start_policy"]
@@ -541,8 +552,10 @@ def stop_tolerance(tr, target_rec):
 
 
 def target_criteria(cfg):
-    """``task.target_criteria`` as floats (paper Appendix C; distances in metres)."""
-    return {k: float(v) for k, v in dict((cfg.get("task") or {}).get("target_criteria") or {}).items()}
+    """``task.target_criteria`` as floats (paper Appendix C; distances in metres); None stays
+    None (that criterion is reported only)."""
+    return {k: None if v is None else float(v)
+            for k, v in dict((cfg.get("task") or {}).get("target_criteria") or {}).items()}
 
 
 def workspace_report(U, k_end, bounds):
