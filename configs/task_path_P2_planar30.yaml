@@ -1,0 +1,156 @@
+# =============================================================================
+# Scene P2, planar 30 cm (paper Sec. VII): path tracking, the gripper must thread
+# between two pegs to their other side while the mid node follows a circular arc;
+# trajectory objective, snap-through rejected. The one-step tracker (greedy)
+# gets stuck: the mid node barely moves while the gripper has to take a long
+# detour, which no one-step move towards the next target point does.
+#
+#   python scripts/train_path.py targets --config configs/task_path_P2_planar30.yaml --out DIR
+#
+# Rod as P1 (2 mm cord, L = 0.30 m, nv = 31, M = 200, planar start, pegs after).
+# Start: the gripper below B, the rod hanging in a U, m0 = (0.0485, -0.1386).
+# Designed motion (build: ffb): the gripper path (x, z, phi) below B, up through
+# the A-B gap at x = 0.128 (34 mm from B's center, outside 2 r_p), over B,
+# plus a per-step correction onto the target. Target: the arc through m0 about
+# (-0.0745, 0.0201), R = 0.2008, +24.5 deg, 86 mm, ending at (0.1032, -0.0732),
+# with dwell + minimum jerk (the mid node holds while the gripper threads and
+# passes B). Arc parameters: the circle and timing fitted to the feedforward
+# motion (docs/planar30, p2_v2.py), unrounded.
+# =============================================================================
+rod:
+  material: cord_2mm            # EI = 7.85e-5 N*m^2, mu g L^3 / EI = 12.7 (E, rho assumed; TODO calibrate EI)
+  nv: 31
+  dt: 0.01
+  total_time: 2.0               # -> M = 200 control steps
+  rod_length: 0.30
+  max_newton_iter: 200
+  gravity: [0.0, 0.0, -9.81]
+start:
+  u_left:  [0.0, 0.0, 0.0, 0.0, -1.2, 0.0]     # (x, y, z, theta, phi, yaw): tangent 69 deg below +x
+  u_right: [0.16, 0.0, -0.08, 0.0, 1.2, 0.0]   # below B, the rod hangs in a U, m0 = (0.0485, -0.1386)
+  approach_steps: 60
+task:
+  path_targets:
+    P2:
+      kind: arc
+      center: [-0.074478, 0.020122]
+      sweep_deg: 24.5125
+      timing: dwell_minjerk
+      dwell: [0.097782, 0.917402]   # [la, lb]
+      build: ffb
+      gripper_path:                 # (x, z, phi) over path_tracker.dofs, from start.u_right
+        - [0.16, -0.08, 1.2]
+        - [0.14, -0.05, 1.35]
+        - [0.128, 0.0, 1.45]
+        - [0.128, 0.07, 1.45]
+        - [0.17, 0.06, 1.2]
+      init_polyline:                # train --init polyline: straight segments from the start to the end
+        - [0.16, -0.08, 1.2]
+        - [0.128, 0.0, 1.45]
+        - [0.128, 0.07, 1.45]
+        - [0.17, 0.06, 1.2]
+      touch: [0]                    # A from lambda 0.75; B is passed, not touched
+      gripper_keepout: 0.0
+      description: "P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A"
+  target_criteria:
+    start_clearance: 0.005
+    free_fraction: 0.25
+    max_penetration: 2.5e-4
+    mid_clearance: 0.005       # the arc ends 7.4 mm from A's surface
+    min_contact_fraction: 0.20 # A is touched from lambda 0.75 on (25 %)
+    e_fit_ratio: 0.2
+    max_bend_strain: null       # reported only (about 3.2 %)
+    max_stretch: 0.005
+    max_out_of_plane: 0.015
+  path_init:
+    seed_base: 2000
+    rms_band: [0.005, 0.01]
+    require_contact: true
+    end_pos: [0.01, 0.0, 0.01]  # x, y, z: no out-of-plane perturbation
+    end_ang: [0.0, 0.05]        # theta, phi
+    end_yaw: 0.0
+    bump_pos: [0.01, 0.0, 0.01]
+    bump_ang: [0.0, 0.05]
+    bump_yaw: 0.0
+  path_tracker:
+    damping: 0.03
+    angle_scale: 0.1
+    max_step: 0.01
+    alphas: [1.0, 0.5, 0.25]
+    dofs: [x, z, phi]
+    ffb_cap: 0.003
+peg:
+  enabled: true
+  center_xz: [0.080, -0.069]    # A
+  center_y: 0.0
+  half_length_y: 0.06
+  radius: 0.015
+  k_contact: 7.6214e+5          # [N/m^2] = 7.86e7 EI / L^4, as the other scenes
+  model: smooth
+  smoothing: 5.0e-5
+  samples_per_edge: 4
+  extra:
+    - center_xz: [0.165, -0.010]   # B
+      center_y: 0.0
+workspace:
+  enabled: true
+  position_min_3d: [-0.30, -0.20, -0.30]
+  position_max_3d: [0.40, 0.20, 0.40]
+  orientation_limits_3d: [[-1.0, 1.0], [-1.5, 1.5]]   # theta, phi: the Euler chart is singular at |phi| = pi/2
+newton:
+  continuation: true
+  max_substeps: 64
+  stability_check: true
+  snap_rule: true
+  predictor: tangent
+  max_node_step: 0.01
+  snap_kick: 5.0e-4
+train:
+  grad_method: state
+  optimizer: lbfgs
+  param: net
+  init: designed
+  jac_reg: 0.0
+  reject_snap: true
+  stop_rms: null
+  stop_margin: 5.0e-5
+  epochs: 500
+  max_rollouts: 500
+  max_failures: 20
+  solve_rms: 1.0e-3
+  max_penetration: 2.5e-4
+  workspace: reject
+  max_stretch: 0.005
+  max_out_of_plane: 0.015
+  keepout: penalty
+  keepout_penalty:
+    weight: 1.0e3
+    smoothing: 1.0e-3
+    samples: [0.0, 0.5, 1.0]
+    offset: 0.0
+    hard_margin: 0.0
+    near:
+      enabled: true
+      radius_factor: 2.0
+      weight: 1.0e-5
+  planar_penalty:
+    enabled: true
+    w_y: 1.0
+    w_tilt: 0.04
+    w_phi: 0.0
+  adam:
+    lr: 3.0e-4
+  lbfgs:
+    history: 10
+    c1: 1.0e-4
+    c2: 0.9
+    max_ls: 20
+    first_step: 0.1
+greedy:
+  step_cap: 0.005
+  angle_scale: 0.05
+  step_min: 5.0e-5
+  advance_tol: 0.01
+output:
+  experiment_name: path_P2_planar30
+  save_gif: true

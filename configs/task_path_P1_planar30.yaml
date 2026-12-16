@@ -1,0 +1,143 @@
+# =============================================================================
+# Scene P1, planar 30 cm (paper Sec. VII): path tracking, the mid node along a
+# circular arc about the fixed end while the rod is pressed onto two pegs and
+# stays on them to the end; trajectory objective, snap-through rejected. Shows
+# what taking the contact into account changes; the one-step tracker (greedy)
+# still works here.
+#
+#   python scripts/train_path.py targets --config configs/task_path_P1_planar30.yaml --out DIR
+#   (then inits / train / greedy; scripts/exp2_P/planar30.py: the free-rod and replay comparisons,
+#   the figure and the table)
+#
+# Rod: 2 mm cord (materials.cord_2mm: E, rho assumed), L = 0.30 m, nv = 31 (node
+# spacing 10 mm, below the peg radius 15 mm), M = 200. The start: the straight rod
+# along the left tangent, the gripper moved there in 60 planar steps, then the pegs.
+# Target: the arc about the fixed end (0, 0) through m0 = (0.110, -0.087),
+# R = |m0| = 0.140, -25 deg (down and left), 61 mm, constant speed. The designed
+# motion (build: path) is the tracker on x, z, phi with the pegs.
+# =============================================================================
+rod:
+  material: cord_2mm            # EI = 7.85e-5 N*m^2, mu g L^3 / EI = 12.7 (E, rho assumed; TODO calibrate EI)
+  nv: 31
+  dt: 0.01
+  total_time: 2.0               # -> M = 200 control steps
+  rod_length: 0.30
+  max_newton_iter: 200
+  gravity: [0.0, 0.0, -9.81]
+start:
+  u_left:  [0.0, 0.0, 0.0, 0.0, -1.2, 0.0]     # (x, y, z, theta, phi, yaw): tangent 69 deg below +x
+  u_right: [0.22, 0.0, 0.0, 0.0, 1.2, 0.0]     # the rod hangs in a U, m0 = (0.110, -0.087)
+  approach_steps: 60
+task:
+  path_targets:
+    P1:
+      kind: arc
+      center: [0.0, 0.0]        # the fixed end; R = |m0 - center|
+      sweep_deg: -25.0
+      timing: const
+      build: path               # the tracker follows the arc with the pegs (the designed motion)
+      touch: [0, 1]
+      gripper_keepout: 0.0      # [m] collision layer: clamp edge within peg + rod radius
+      description: "P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end"
+  target_criteria:
+    start_clearance: 0.005
+    free_fraction: 0.25
+    max_penetration: 2.5e-4
+    mid_clearance: 0.0075
+    min_contact_fraction: 0.30
+    e_fit_ratio: 0.2
+    max_bend_strain: null       # reported only (about 2.6 %)
+    max_stretch: 0.005
+    max_out_of_plane: 0.015
+  path_init:
+    seed_base: 2000
+    rms_band: [0.005, 0.01]
+    require_contact: true
+    end_pos: [0.01, 0.0, 0.01]  # x, y, z: no out-of-plane perturbation
+    end_ang: [0.0, 0.05]        # theta, phi
+    end_yaw: 0.0
+    bump_pos: [0.01, 0.0, 0.01]
+    bump_ang: [0.0, 0.05]
+    bump_yaw: 0.0
+  path_tracker:
+    damping: 0.03
+    angle_scale: 0.1
+    max_step: 0.01
+    alphas: [1.0, 0.5, 0.25]
+    dofs: [x, z, phi]
+    ffb_cap: 0.003
+peg:
+  enabled: true
+  center_xz: [0.004, -0.056]    # A
+  center_y: 0.0
+  half_length_y: 0.06
+  radius: 0.015
+  k_contact: 7.6214e+5          # [N/m^2] = 7.86e7 EI / L^4, as the other scenes
+  model: smooth
+  smoothing: 5.0e-5
+  samples_per_edge: 4
+  extra:
+    - center_xz: [0.120, -0.116]   # B
+      center_y: 0.0
+workspace:
+  enabled: true
+  position_min_3d: [-0.30, -0.20, -0.30]
+  position_max_3d: [0.40, 0.20, 0.40]
+  orientation_limits_3d: [[-1.0, 1.0], [-1.5, 1.5]]   # theta, phi: the Euler chart is singular at |phi| = pi/2
+newton:
+  continuation: true
+  max_substeps: 64
+  stability_check: true
+  snap_rule: true
+  predictor: tangent
+  max_node_step: 0.01
+  snap_kick: 5.0e-4
+train:
+  grad_method: state
+  optimizer: lbfgs
+  param: net
+  init: designed
+  jac_reg: 0.0
+  reject_snap: true
+  stop_rms: 1.0e-4               # [m] explicit: the designed motion here is the greedy (0.9 mm), not a floor
+  stop_margin: 5.0e-5
+  epochs: 500
+  max_rollouts: 500
+  max_failures: 20
+  solve_rms: 1.0e-3
+  max_penetration: 2.5e-4
+  workspace: reject
+  max_stretch: 0.005
+  max_out_of_plane: 0.015
+  keepout: penalty
+  keepout_penalty:
+    weight: 1.0e3
+    smoothing: 1.0e-3
+    samples: [0.0, 0.5, 1.0]
+    offset: 0.0
+    hard_margin: 0.0
+    near:
+      enabled: true
+      radius_factor: 2.0
+      weight: 1.0e-5
+  planar_penalty:
+    enabled: true
+    w_y: 1.0
+    w_tilt: 0.04
+    w_phi: 0.0
+  adam:
+    lr: 3.0e-4
+  lbfgs:
+    history: 10
+    c1: 1.0e-4
+    c2: 0.9
+    max_ls: 20
+    first_step: 0.1
+greedy:
+  step_cap: 0.005
+  angle_scale: 0.05
+  step_min: 5.0e-5
+  advance_tol: 0.01
+output:
+  experiment_name: path_P1_planar30
+  save_gif: true
