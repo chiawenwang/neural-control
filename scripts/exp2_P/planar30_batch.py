@@ -3,6 +3,7 @@
     python scripts/exp2_P/planar30_batch.py prepare    --directory DIR [--scenes P1 P2] [--check | --trial]
     python scripts/exp2_P/planar30_batch.py plan|status|run|summary --directory DIR [--workers 6]
     python scripts/exp2_P/planar30_batch.py init-check --directory DIR [--scenes P1 P2]
+    python scripts/exp2_P/planar30_batch.py merge --directory NEW --from DIR_P1 DIR_P2
 
 Jobs per scene (train_path.py / planar30.py; ``ours`` = state gradient, L-BFGS, network with the
 angle rates x10, train.rate_scale):
@@ -1025,10 +1026,52 @@ def prepare(scenes, mode="full"):
                                                                    in all_scenes(scenes)]})
 
 
+def merge(sources):
+    """Copy batches of disjoint scenes (e.g. a ``--scenes P1 --paper`` and a ``--scenes P2 --paper``
+    batch) into the new batch directory BASE, as if prepared together: the scenes' directories
+    (with the ones that come with them, P1n61), their configs, H1 checks and job records; the
+    sources' master logs and git records side by side.  The summary is then written by ``summary``.
+    The sources are left as they are."""
+    if BASE.exists():
+        raise SystemExit(f"{BASE} exists; merge writes a new directory")
+    metas = [(Path(src).resolve(), read_json(Path(src) / "scenes.json")) for src in sources]
+    scenes = [sc for _, m in metas for sc in m.get("scenes", [])]
+    if any(not m for _, m in metas) or len(set(scenes)) != len(scenes):
+        raise SystemExit(f"merge needs prepared batches of disjoint scenes; got {[m.get('scenes') for _, m in metas]}")
+    if len({m.get("mode") for _, m in metas}) != 1:
+        raise SystemExit(f"the batches differ in mode: {[m.get('mode') for _, m in metas]}")
+    for src, m in metas:
+        if not (src / "summary.md").is_file():
+            raise SystemExit(f"{src}: no summary.md -- has it finished?")
+    for name in ("config", "checks", "figures", "logs/jobs", "logs/sources"):
+        (BASE / name).mkdir(parents=True, exist_ok=True)
+    for src, m in metas:
+        for sc in all_scenes(m["scenes"]):
+            shutil.copytree(src / sc, BASE / sc)
+            shutil.copy2(src / "config" / CONFIGS[sc], BASE / "config" / CONFIGS[sc])
+        for sc in m["scenes"]:
+            if (src / "checks" / sc).is_dir():
+                shutil.copytree(src / "checks" / sc, BASE / "checks" / sc)
+        for f in (src / "logs" / "jobs").glob("*.json"):
+            shutil.copy2(f, BASE / "logs" / "jobs" / f.name)
+        for f in (src / "logs").glob("*.log"):
+            if f.name != "master.log":
+                shutil.copy2(f, BASE / "logs" / f.name)
+        tag = src.name
+        for f in ("logs/master.log", "logs/supervisor.json", "config/git.txt", "config/git.diff", "summary.md"):
+            if (src / f).is_file():
+                shutil.copy2(src / f, BASE / "logs" / "sources" / f"{tag}_{Path(f).name}")
+    starts = [read_json(src / "logs" / "supervisor.json").get("start") for src, _ in metas]
+    write_json(BASE / "logs" / "supervisor.json", {"start": min(x for x in starts if x), "merged": True})
+    write_json(BASE / "scenes.json", {"scenes": [sc for sc in SCENES if sc in scenes], "mode": metas[0][1].get("mode"),
+                                      "merged_from": [str(src) for src, _ in metas], "prepared": now()})
+
+
 def main():
     global BASE, CONTROL
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("action", choices=("plan", "status", "run", "prepare", "summary", "init-check"))
+    ap.add_argument("action", choices=("plan", "status", "run", "prepare", "summary", "init-check", "merge"))
+    ap.add_argument("--from", dest="sources", nargs="+", type=Path, help="merge: the batches to merge")
     ap.add_argument("--directory", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--hours", type=float, default=24.0, help="hard deadline of the supervisor")
@@ -1045,6 +1088,12 @@ def main():
     if saved and args.scenes and set(saved) != set(args.scenes):
         ap.error(f"scene selection differs from the prepared batch ({saved})")
     scenes = tuple(args.scenes or saved or SCENES)
+    if args.action == "merge":
+        if not args.sources:
+            ap.error("merge needs --from DIR [DIR ...]")
+        merge(args.sources)
+        print(f"merged into {BASE}; write the summary with: summary --directory {BASE}")
+        return
     if args.action == "prepare":
         prepare(scenes, "trial" if args.trial else "check" if args.check else "paper" if args.paper else "full")
         return
