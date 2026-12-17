@@ -1295,6 +1295,9 @@ def cmd_greedy(args):
                   f"greedy.step_cap = {cap:g}; run greedy after the main runs for the paper's bound")
     o["step_cap"] = cap
     cols = np.arange(k_end, len(u0))
+    if cfg.train.workspace in ("project", "reject"):     # greedy stays in the box the learned methods have
+        lo, hi = workspace_bounds(cfg, len(cols))
+        o["bounds"] = [np.asarray(lo, float).tolist(), np.asarray(hi, float).tolist()]
     print(f"Greedy on {args.target}: step cap {cap:.4g} (from {cap_src}), max steps {o['max_steps']}, "
           f"alphas {o['alphas']}")
     name = f"{args.target}_greedy_state_greedy{args.tag}_s0"

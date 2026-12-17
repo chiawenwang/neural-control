@@ -55,7 +55,7 @@ DEFAULTS = {
     "schedule": "homotopy", "dlam": 0.01, "advance_tol": 0.02, "step_cap": 0.01,
     "step_min": 1.0e-4, "angle_scale": 0.1, "alphas": [1.0, 0.5, 0.25], "damping": 1.0e-4,
     "reg": None, "ref_final": None, "max_steps": 800, "patience": 50, "rel_tol": 1.0e-3,
-    "time_limit": None, "max_retreats": 0, "retreat": 0.05,
+    "time_limit": None, "max_retreats": 0, "retreat": 0.05, "bounds": None,
 }
 SCHEDULES = ("homotopy", "direct")
 
@@ -82,8 +82,12 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
     ``target_fn(lam)`` returns the ``(nv, 3)`` target at schedule value
     ``lam``; ``cols`` are the control entries the greedy may move (the right
     gripper), ``angle_cols`` the subset that are angles.  ``opts`` overrides
-    :data:`DEFAULTS`.  Returns a dict of per-step records (index 0 = start)
-    and the reason it stopped; the environment is left in the final state.
+    :data:`DEFAULTS`; its ``bounds`` (``(lo, hi)`` over ``cols``, e.g. the
+    workspace box) keep the commands in the box: a component on its bound
+    whose direction points out of the box is held (the LM direction solved on
+    the others), and every trial is clipped to the box.  Returns a dict of
+    per-step records (index 0 = start) and the reason it stopped; the
+    environment is left in the final state.
     """
     o = dict(DEFAULTS, **(opts or {}))
     if o["schedule"] not in SCHEDULES:
@@ -120,6 +124,10 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
         return float(np.sqrt(np.mean(np.sum((X[sel] - tgt[sel]) ** 2, axis=1))))
 
     u = np.asarray(u0, dtype=float).copy()
+    if o["bounds"] is not None:
+        lo_b, hi_b = (np.asarray(b, dtype=float) for b in o["bounds"])
+        if lo_b.shape != (nc,) or hi_b.shape != (nc,):
+            raise ValueError(f"greedy bounds need {nc} entries each (one per controlled DOF)")
     J = J0
     lam = 0.0 if homotopy else 1.0
     cap = float(o["step_cap"])
@@ -182,7 +190,19 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
         A = A + float(o["damping"]) * np.trace(A) / nc * np.eye(nc) + np.diag(R)
         g = G.T @ r + n * reg * scale * (u[cols] - u_ref_at(lam))
         d = -np.linalg.solve(A, g)
+        if o["bounds"] is not None:              # hold the components pushing out of the box
+            uc = u[cols]
+            held = ((uc >= hi_b - 1e-12) & (d > 0)) | ((uc <= lo_b + 1e-12) & (d < 0))
+            if held.all():
+                d = np.zeros(nc)
+            elif held.any():
+                free = ~held
+                d = np.zeros(nc)
+                d[free] = -np.linalg.solve(A[np.ix_(free, free)], g[free])
         big = np.max(np.abs(d))
+        if big == 0.0:                           # every component on its bound: nothing to try
+            stop = "every control on its workspace bound"
+            break
         if big > cap:
             d *= cap / big
 
@@ -193,6 +213,8 @@ def greedy_shape_control(env, u0, J0, target_fn, cols, angle_cols=(), opts=None,
             env.set_state(state)
             un = u.copy()
             un[cols] += a * d * scale
+            if o["bounds"] is not None:
+                un[cols] = np.clip(un[cols], lo_b, hi_b)
             if gripper_keepout(env, un[None, :]) is not None:
                 rejected["gripper_keepout"] = rejected.get("gripper_keepout", 0) + 1
                 continue

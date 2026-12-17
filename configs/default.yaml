@@ -348,6 +348,9 @@ greedy:
   time_limit: null          # [s] stop a run after this wall time (null: no limit)
   max_retreats: 0           # homotopy: on a stall before lam = 1, step lam back by
   retreat: 0.05             #   `retreat`, halve dlam and retry, at most max_retreats times
+  bounds: null              # [lo, hi] over the gripper's controls: held in that box (components
+                            #   pushing out of it are held, trials clipped). train_shape greedy sets
+                            #   it to the workspace box when train.workspace is project or reject
 
 # Equilibrium (Newton-Raphson) solver.
 #
