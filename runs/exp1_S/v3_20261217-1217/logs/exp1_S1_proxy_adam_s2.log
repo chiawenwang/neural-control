@@ -1,0 +1,36 @@
+Task: 3D shape formation, target S1 -- S1, 30 cm: one straight move from between the pegs onto both (the target shared with S2)
+Trajectory: net (P = 4678), init designed (fit rms 1.84e-16)
+Gradient: proxy   Optimizer: adam {'lr': 3e-05}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Scene: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Snaps: rejected;  state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000);  stability penalty (onset 2.2e-05, weight 0.0001)
+Initial trajectory: rms 11.90 mm, pegs touched at the end [True, True], onset [11, 22]
+[S1_net_proxy_adam_s2 it 010] rms=   3.949 mm  rollouts=11  snaps=0  pen=0.030 mm  t=   17.1s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0.0021 (5 trials)  L_bnd=0 keepout=+53.59 mm (edge +53.59 mm)  
+[S1_net_proxy_adam_s2 it 020] rms=   6.111 mm  rollouts=21  snaps=0  pen=0.029 mm  t=   32.1s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0.004 (15 trials)  L_bnd=0 keepout=+57.54 mm (edge +57.54 mm)  
+[S1_net_proxy_adam_s2 it 030] rms=   2.385 mm  rollouts=31  snaps=0  pen=0.029 mm  t=   47.5s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0.0026 (25 trials)  L_bnd=0 keepout=+54.25 mm (edge +54.25 mm)  
+[S1_net_proxy_adam_s2 it 040] rms=   2.797 mm  rollouts=41  snaps=0  pen=0.028 mm  t=   62.9s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0.00071 (35 trials)  L_bnd=0 keepout=+52.22 mm (edge +52.22 mm)  
+[S1_net_proxy_adam_s2 it 050] rms=   1.595 mm  rollouts=51  snaps=0  pen=0.028 mm  t=   78.2s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0.00021 (45 trials)  L_bnd=0 keepout=+54.08 mm (edge +54.08 mm)  
+[S1_net_proxy_adam_s2 it 060] rms=   1.608 mm  rollouts=61  snaps=0  pen=0.028 mm  t=   93.8s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0.00012 (55 trials)  L_bnd=0 keepout=+55.65 mm (edge +55.65 mm)  
+[S1_net_proxy_adam_s2 it 070] rms=   1.500 mm  rollouts=71  snaps=0  pen=0.028 mm  t=  109.0s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (58 trials)  L_bnd=0 keepout=+55.26 mm (edge +55.26 mm)  
+[S1_net_proxy_adam_s2 it 080] rms=   1.395 mm  rollouts=81  snaps=0  pen=0.029 mm  t=  124.1s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (58 trials)  L_bnd=0 keepout=+55.11 mm (edge +55.11 mm)  
+[S1_net_proxy_adam_s2 it 090] rms=   1.266 mm  rollouts=91  snaps=0  pen=0.029 mm  t=  139.3s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +3.1e-05 (64 trials)  L_bnd=0 keepout=+55.17 mm (edge +55.17 mm)  
+[S1_net_proxy_adam_s2 it 100] rms=   1.099 mm  rollouts=101  snaps=0  pen=0.029 mm  t=  154.8s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.09 mm (edge +55.09 mm)  
+[S1_net_proxy_adam_s2 it 110] rms=   1.015 mm  rollouts=111  snaps=0  pen=0.029 mm  t=  170.3s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.26 mm (edge +55.26 mm)  
+[S1_net_proxy_adam_s2 it 120] rms=   0.946 mm  rollouts=121  snaps=0  pen=0.029 mm  t=  185.8s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.38 mm (edge +55.38 mm)  
+[S1_net_proxy_adam_s2 it 130] rms=   0.853 mm  rollouts=131  snaps=0  pen=0.029 mm  t=  201.4s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.41 mm (edge +55.41 mm)  
+[S1_net_proxy_adam_s2 it 140] rms=   0.760 mm  rollouts=141  snaps=0  pen=0.030 mm  t=  216.8s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.48 mm (edge +55.48 mm)  
+[S1_net_proxy_adam_s2 it 150] rms=   0.665 mm  rollouts=151  snaps=0  pen=0.030 mm  t=  232.2s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.53 mm (edge +55.53 mm)  
+[S1_net_proxy_adam_s2 it 160] rms=   0.585 mm  rollouts=161  snaps=0  pen=0.030 mm  t=  247.6s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.60 mm (edge +55.60 mm)  
+[S1_net_proxy_adam_s2 it 170] rms=   0.512 mm  rollouts=171  snaps=0  pen=0.030 mm  t=  263.0s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.66 mm (edge +55.66 mm)  
+[S1_net_proxy_adam_s2 it 180] rms=   0.441 mm  rollouts=181  snaps=0  pen=0.030 mm  t=  278.6s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.70 mm (edge +55.70 mm)  
+[S1_net_proxy_adam_s2 it 190] rms=   0.379 mm  rollouts=191  snaps=0  pen=0.030 mm  t=  294.3s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.74 mm (edge +55.74 mm)  
+[S1_net_proxy_adam_s2 it 200] rms=   0.323 mm  rollouts=201  snaps=0  pen=0.030 mm  t=  309.9s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.78 mm (edge +55.78 mm)  
+[S1_net_proxy_adam_s2 it 210] rms=   0.274 mm  rollouts=211  snaps=0  pen=0.030 mm  t=  325.7s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.81 mm (edge +55.81 mm)  
+[S1_net_proxy_adam_s2 it 220] rms=   0.231 mm  rollouts=221  snaps=0  pen=0.030 mm  t=  341.2s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.84 mm (edge +55.84 mm)  
+[S1_net_proxy_adam_s2 it 230] rms=   0.195 mm  rollouts=231  snaps=0  pen=0.030 mm  t=  356.6s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.86 mm (edge +55.86 mm)  
+[S1_net_proxy_adam_s2 it 240] rms=   0.164 mm  rollouts=241  snaps=0  pen=0.031 mm  t=  372.0s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (66 trials)  L_bnd=0 keepout=+55.88 mm (edge +55.88 mm)  
+[S1_net_proxy_adam_s2] stopped: rollout budget (250) used
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1/S1_net_proxy_adam_s2_shape.{pdf,svg}  3.50 x 2.49 in (88.9 x 63.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1/S1_net_proxy_adam_s2_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1/S1_net_proxy_adam_s2_rms.{pdf,svg}  3.50 x 1.80 in (88.9 x 45.8 mm), font: Times New Roman
+[S1_net_proxy_adam_s2] final rms 0.140 mm (best 0.140 mm), solved True, 249 updates, 250 rollouts, 0 failed, max penetration 0.031 mm, 386s -> /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1

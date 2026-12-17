@@ -1,0 +1,17 @@
+Task: 3D shape formation, target S1 -- S1, 30 cm: one straight move from between the pegs onto both (the target shared with S2)
+Trajectory: net (P = 4678), init designed (fit rms 1.78e-16)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Scene: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Snaps: rejected;  state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000);  stability penalty (onset 2.2e-05, weight 0.0001)
+Initial trajectory: rms 11.40 mm, pegs touched at the end [True, True], onset [14, 28]
+[S1_net_proxy_lbfgs_s3 it 001] rms=   5.726 mm  rollouts=7  snaps=0  pen=0.030 mm  t=    8.6s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (3 trials)  L_bnd=0 keepout=+46.94 mm (edge +46.94 mm)  alpha=0.0312 ls=6
+[S1_net_proxy_lbfgs_s3 it 002] rms=   3.978 mm  rollouts=9  snaps=0  pen=0.030 mm  t=   11.7s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (3 trials)  L_bnd=0 keepout=+49.92 mm (edge +49.92 mm)  alpha=0.5 ls=2
+[S1_net_proxy_lbfgs_s3 it 003] rms=   3.658 mm  rollouts=12  snaps=0  pen=0.030 mm  t=   16.4s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (3 trials)  L_bnd=0 keepout=+50.72 mm (edge +50.72 mm)  alpha=0.25 ls=3
+[S1_net_proxy_lbfgs_s3 it 004] rms=   3.475 mm  rollouts=32  snaps=0  pen=0.030 mm  t=   51.3s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (3 trials)  L_bnd=0 keepout=+51.24 mm (edge +51.24 mm)  alpha=0.112 ls=20
+[S1_net_proxy_lbfgs_s3 it 005] rms=   3.470 mm  rollouts=52  snaps=0  pen=0.030 mm  t=   84.2s  L_pen=0 L_stretch=0 stretch=0.05 %  L_stab=0  box: projected +0 (3 trials)  L_bnd=0 keepout=+51.25 mm (edge +51.25 mm)  alpha=0.00201 ls=20
+[S1_net_proxy_lbfgs_s3] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1/S1_net_proxy_lbfgs_s3_shape.{pdf,svg}  3.50 x 2.48 in (88.9 x 63.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1/S1_net_proxy_lbfgs_s3_error.{pdf,svg}  3.50 x 1.52 in (88.9 x 38.5 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1/S1_net_proxy_lbfgs_s3_rms.{pdf,svg}  3.50 x 1.81 in (88.9 x 45.9 mm), font: Times New Roman
+[S1_net_proxy_lbfgs_s3] final rms 3.470 mm (best 3.470 mm), solved False, 5 updates, 92 rollouts, 0 failed, max penetration 0.030 mm, 152s -> /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S1
