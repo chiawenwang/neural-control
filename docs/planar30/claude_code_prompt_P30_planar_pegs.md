@@ -160,6 +160,14 @@
   - greedy 也不再因为自由节点离开平面而拒绝试探。
 - P1、P2 全部按新规则重跑。
 
+## 4d. 论文数据 v3（2026-12-17）
+
+`runs/exp2_P/v3_20261217-0214`：新 P1 / P2 场景上的实验 2，替代论文原来的 P 数据（v1、v2）。按场景分开跑（`--scenes P1 --paper`、`--scenes P2 --paper`），再用 `planar30_batch.py merge` 合并，共 76 个任务，汇总在 `summary.md`。
+
+- P1：ours 4/5 solved，0.579 / 1.11 mm；greedy 0.92 / 4.53 mm；直接速率 0.46 / 1.13 mm（消融）；proxy、Adam、末端位姿都没有 solved。s2 走上了侧向屈曲的分支（杆离开平面 6.6 mm），2.37 mm，被 20 次 snap 截停。
+- P2：ours 5/5 solved，0.42 / 0.83 mm；greedy 39.8 mm；proxy 和 Adam 约 10 mm；末端位姿 30 mm（没有改进）；直接速率 0.21 / 2.07 mm；消融：去掉缓冲层惩罚 0.33 mm，hold 初始化 2.51 mm。
+- H1（训练后的运动上）：state 1e-9 到 3e-7。P1 的 s2 运动里有 slip，s4 正好在稳定裕度惩罚的 onset 上，这两行偏大，约 1e-2。proxy 差 0.7–37 倍，并有符号错误。
+
 ## 5. 输出
 
 1. 两个新 config 和 `cord_2mm` 预设。

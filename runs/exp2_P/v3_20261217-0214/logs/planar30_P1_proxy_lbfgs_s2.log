@@ -1,0 +1,12 @@
+Task: 3D path tracking, target P1 -- P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end
+Trajectory: net (P = 4678), init hold (fit rms 0.00e+00)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial); state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1};  stability penalty (onset 4e-06, weight 0.0001)
+Stop: rms <= 0.1 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Initial trajectory: rms 35.37 mm, max 60.84 mm, contact 0 % of the steps, snaps 0
+[P1_net_proxy_lbfgs_s2 it 001] rms=  26.115 mm  rollouts=21  snaps=0  pen=0.050 mm  t=  115.6s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=1.56e-07  box: projected +0 (0 trials)  L_bnd=0 keepout=+45.59 mm (edge +45.59 mm)  alpha=0.163 ls=20
+[P1_net_proxy_lbfgs_s2] stopped: line search found no admissible decrease
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_lbfgs_s2_path.{pdf,svg}  3.50 x 3.01 in (88.9 x 76.4 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_lbfgs_s2_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_lbfgs_s2_rms.{pdf,svg}  3.50 x 1.79 in (88.9 x 45.5 mm), font: Times New Roman
+[P1_net_proxy_lbfgs_s2] final rms 26.115 mm (best 26.115 mm), solved False, 1 updates, 41 rollouts, 16 failed (16 by the snap rule), 199s -> /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1

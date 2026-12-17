@@ -1,0 +1,27 @@
+Task: 3D path tracking, target P1 -- P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end
+Trajectory: endpose20 (P = 6), init hold + end pose offset 0
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial); state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1};  stability penalty (onset 4e-06, weight 0.0001)
+Stop: rms <= 0.1 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Initial trajectory: rms 35.37 mm, max 60.84 mm, contact 0 % of the steps, snaps 0
+[P1_endpose20_state_lbfgs_s0 it 001] rms=  34.487 mm  rollouts=3  snaps=0  pen=0.000 mm  t=    3.4s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+116.62 mm (edge +116.62 mm)  alpha=2 ls=2
+[P1_endpose20_state_lbfgs_s0 it 002] rms=  33.408 mm  rollouts=14  snaps=0  pen=0.022 mm  t=   28.7s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=8.27e-09  box: projected +0 (0 trials)  L_bnd=0 keepout=+101.12 mm (edge +101.12 mm)  alpha=0.224 ls=11
+[P1_endpose20_state_lbfgs_s0 it 003] rms=  33.408 mm  rollouts=24  snaps=0  pen=0.022 mm  t=   56.0s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=3.61e-08  box: projected +0 (0 trials)  L_bnd=0 keepout=+101.11 mm (edge +101.11 mm)  alpha=0.000682 ls=10
+[P1_endpose20_state_lbfgs_s0 it 004] rms=  33.278 mm  rollouts=27  snaps=0  pen=0.016 mm  t=   59.8s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+101.09 mm (edge +101.09 mm)  alpha=4 ls=3
+[P1_endpose20_state_lbfgs_s0 it 005] rms=  32.971 mm  rollouts=28  snaps=0  pen=0.000 mm  t=   61.1s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+106.55 mm (edge +106.55 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 006] rms=  32.887 mm  rollouts=29  snaps=0  pen=0.000 mm  t=   62.4s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+114.80 mm (edge +114.80 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 007] rms=  32.885 mm  rollouts=30  snaps=0  pen=0.000 mm  t=   63.7s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+115.19 mm (edge +115.19 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 008] rms=  32.873 mm  rollouts=31  snaps=0  pen=0.000 mm  t=   65.0s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+116.33 mm (edge +116.33 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 009] rms=  32.851 mm  rollouts=32  snaps=0  pen=0.004 mm  t=   66.2s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+117.25 mm (edge +117.25 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 010] rms=  32.788 mm  rollouts=33  snaps=0  pen=0.015 mm  t=   67.5s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+118.49 mm (edge +118.49 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 011] rms=  32.696 mm  rollouts=34  snaps=0  pen=0.020 mm  t=   68.8s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+118.73 mm (edge +118.73 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 012] rms=  32.569 mm  rollouts=35  snaps=0  pen=0.022 mm  t=   70.1s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+117.67 mm (edge +117.67 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 013] rms=  32.519 mm  rollouts=36  snaps=0  pen=0.022 mm  t=   71.4s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+115.57 mm (edge +115.57 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 014] rms=  31.171 mm  rollouts=39  snaps=0  pen=0.050 mm  t=   79.8s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+65.38 mm (edge +65.38 mm)  alpha=0.25 ls=3
+[P1_endpose20_state_lbfgs_s0 it 015] rms=  31.131 mm  rollouts=40  snaps=0  pen=0.052 mm  t=   81.2s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+75.33 mm (edge +75.33 mm)  alpha=1 ls=1
+[P1_endpose20_state_lbfgs_s0 it 016] rms=  31.092 mm  rollouts=42  snaps=0  pen=0.055 mm  t=   84.0s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+75.99 mm (edge +75.99 mm)  alpha=2 ls=2
+[P1_endpose20_state_lbfgs_s0] stopped: 20 failed rollouts (last: snap at step 199 (descent))
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_endpose20_state_lbfgs_s0_path.{pdf,svg}  3.50 x 2.93 in (88.9 x 74.4 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_endpose20_state_lbfgs_s0_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_endpose20_state_lbfgs_s0_rms.{pdf,svg}  3.50 x 1.80 in (88.9 x 45.7 mm), font: Times New Roman
+[P1_endpose20_state_lbfgs_s0] final rms 31.092 mm (best 31.092 mm), solved False, 16 updates, 46 rollouts, 20 failed (20 by the snap rule), 99s -> /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1

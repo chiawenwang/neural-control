@@ -1,0 +1,20 @@
+Rod: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2
+Horizon: 200 steps, nv = 31, mid node 15 at [0.0485, 0.0, -0.1386], 2 peg(s), contact model smooth
+Start rod: clearance to the pegs [48.0, 54.2] mm (rod surface), total twist +0.000 rad
+  ffb step   25/200  error  0.009 mm  alpha 1.00  u [ 0.153  0.    -0.074  0.     1.357  0.   ]  0s
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 80.309 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+  ffb step   50/200  error  0.006 mm  alpha 1.00  u [ 0.142  0.    -0.054  0.     1.494  0.   ]  1s
+  ffb step   75/200  error  0.008 mm  alpha 1.00  u [ 0.131  0.    -0.015  0.     1.462  0.   ]  1s
+  ffb step  100/200  error  0.005 mm  alpha 1.00  u [0.12  0.    0.02  0.    1.462 0.   ]  2s
+  ffb step  125/200  error  0.039 mm  alpha 1.00  u [0.117 0.    0.047 0.    1.5   0.   ]  2s
+  ffb step  150/200  error  0.000 mm  alpha 1.00  u [0.124 0.    0.063 0.    1.465 0.   ]  3s
+  ffb step  175/200  error  0.004 mm  alpha 1.00  u [0.156 0.    0.066 0.    1.333 0.   ]  3s
+  ffb step  200/200  error  0.000 mm  alpha 1.00  u [0.161 0.    0.064 0.    1.162 0.   ]  4s
+[P2] P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A
+   build ffb: tracker on the sine rms 0.018 mm (0 held steps); designed motion vs reference 0.018 mm; reference vs sine rms 0.0 mm (max 0.0)
+   path length 86 mm; contact from step [150, None] (25 % of the steps, 1 transitions, at the end [True, False]), final force [0.17, 0.0] N, max penetration 0.095 mm, mid node >= 7 mm from the pegs, snaps none, self clearance 17.7 mm
+   the same motion without the pegs: mid node 2.3 mm (rms) from the reference
+   regular path None: e_fit 0.0182 mm (limit 0.20), max 0.095 mm; max bending strain 3.23 % at step 199, node 13; workspace: inside
+   stretch 0.032 %, max |y| 0 mm, phi [1.162, 1.5], contact intervals (lambda) [[0.755, 1.0], None], gripper to the peg axes [60.1, 34.1] mm, in the buffer [0.0, 0.0]
+   criteria: all OK

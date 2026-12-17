@@ -1,0 +1,34 @@
+Task: 3D path tracking, target P1 -- P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end
+Trajectory: net (P = 4678), init hold (fit rms 0.00e+00)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial); state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Gradient: proxy   Optimizer: adam {'lr': '3e-05'};  stability penalty (onset 4e-06, weight 0.0001)
+Stop: rms <= 0.1 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Initial trajectory: rms 35.37 mm, max 60.84 mm, contact 0 % of the steps, snaps 0
+[P1_net_proxy_adam_s1 it 010] rms=  28.604 mm  rollouts=11  snaps=0  pen=0.000 mm  t=   16.0s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+117.24 mm (edge +117.24 mm)  
+[P1_net_proxy_adam_s1 it 020] rms=  21.833 mm  rollouts=21  snaps=0  pen=0.000 mm  t=   32.1s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+106.79 mm (edge +106.79 mm)  
+[P1_net_proxy_adam_s1 it 030] rms=  15.497 mm  rollouts=31  snaps=0  pen=0.027 mm  t=   58.1s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=1.86e-07  box: projected +0 (0 trials)  L_bnd=0 keepout=+97.00 mm (edge +97.00 mm)  
+[P1_net_proxy_adam_s1 it 034] FAILED rollout (snap at step 134 (descent)); failures 1/20, rollouts 36, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 037] FAILED rollout (snap at step 123 (descent)); failures 2/20, rollouts 40, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 037] FAILED rollout (snap at step 123 (descent)); failures 3/20, rollouts 41, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 039] FAILED rollout (snap at step 117 (descent)); failures 4/20, rollouts 44, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 039] FAILED rollout (snap at step 118 (descent)); failures 5/20, rollouts 45, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 039] FAILED rollout (snap at step 118 (descent)); failures 6/20, rollouts 46, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 039] FAILED rollout (snap at step 118 (descent)); failures 7/20, rollouts 47, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 040] rms=  17.083 mm  rollouts=48  snaps=0  pen=0.028 mm  t=  112.5s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+87.69 mm (edge +87.69 mm)  
+[P1_net_proxy_adam_s1 it 040] FAILED rollout (snap at step 117 (descent)); failures 8/20, rollouts 49, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 040] FAILED rollout (snap at step 117 (descent)); failures 9/20, rollouts 50, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 042] FAILED rollout (snap at step 115 (descent)); failures 10/20, rollouts 53, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 042] FAILED rollout (snap at step 115 (descent)); failures 11/20, rollouts 54, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 043] FAILED rollout (snap at step 112 (descent)); failures 12/20, rollouts 56, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 045] FAILED rollout (snap at step 107 (descent)); failures 13/20, rollouts 59, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 045] FAILED rollout (snap at step 107 (descent)); failures 14/20, rollouts 60, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 045] FAILED rollout (snap at step 107 (descent)); failures 15/20, rollouts 61, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 045] FAILED rollout (snap at step 108 (descent)); failures 16/20, rollouts 62, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 045] FAILED rollout (snap at step 108 (descent)); failures 17/20, rollouts 63, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 045] FAILED rollout (snap at step 108 (descent)); failures 18/20, rollouts 64, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1 it 045] FAILED rollout (snap at step 108 (descent)); failures 19/20, rollouts 65, out of the box 0 (not counted), gripper collision 0 (not counted)
+[P1_net_proxy_adam_s1] stopped: 20 failed rollouts (last: snap at step 107 (descent))
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_adam_s1_path.{pdf,svg}  3.50 x 2.93 in (88.9 x 74.3 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_adam_s1_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_adam_s1_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[P1_net_proxy_adam_s1] final rms 18.041 mm (best 15.220 mm), solved False, 46 updates, 67 rollouts, 20 failed (20 by the snap rule), 169s -> /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1

@@ -1,0 +1,10 @@
+Rod: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2
+Horizon: 200 steps, nv = 31, mid node 15 at [0.11, 0.0, -0.0875], 2 peg(s), contact model smooth
+Start rod: clearance to the pegs [7.3, 13.0] mm (rod surface), total twist +0.000 rad
+[P1] P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end
+   build path: tracker on the sine rms 0.919 mm (15 held steps); designed motion vs reference 0.919 mm; reference vs sine rms 0.0 mm (max 0.0)
+   path length 61 mm; contact from step [86, 65] (62 % of the steps, 21 transitions, at the end [True, True]), final force [0.06, 0.05] N, max penetration 0.041 mm, mid node >= 11 mm from the pegs, snaps none, self clearance 17.8 mm
+   the same motion without the pegs: mid node 4.0 mm (rms) from the reference
+   regular path None: e_fit 0.9186 mm (limit 0.20), max 4.530 mm; max bending strain 2.59 % at step 185, node 14; workspace: inside
+   stretch 0.001 %, max |y| 0 mm, phi [1.062, 1.199], contact intervals (lambda) [[0.435, 1.0], [0.33, 1.0]], gripper to the peg axes [150.7, 95.3] mm, in the buffer [0.0, 0.0]
+   criteria: all OK
