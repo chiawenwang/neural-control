@@ -43,7 +43,15 @@ penalties)::
    against eigvalsh, a margin just below it passes and just above fails at
    the first step below; ``train.robust_command_step``: the replay step
    moves the gripper commands by the asked amount.
-Relative errors are printed and asserted below 1e-6.
+11. ``train.stability_penalty`` (traj_opt.StabilityPenalty): on a synthetic
+   Hessian J(q) (not symmetric, not a Jacobian), the gradient of the spectral sum
+   against central differences with two low eigenvalues separated, nearly
+   crossing, degenerate, and one at the onset; on the P1 rollout of 6c (onset
+   1.5 x its smallest eigenvalue) L_stab against the full spectrum, and the
+   state gradient of the penalty alone, reverse and online, against central
+   differences (asserted below 1e-3: the eigenvalues' rounding limits the
+   reference; online and reverse agree below 1e-6).
+Relative errors are printed and asserted below 1e-6 unless said otherwise.
 """
 import sys
 from pathlib import Path
@@ -264,7 +272,7 @@ def fd_rollout(ev, xi0, base, loss, h=1e-6, n=4):
     on = T.Evaluator(ev.env, ev.checkpoint, ev.param, ev.u0, ev.k_end, objective=ev.objective,
                      grad_method="state", grad_impl="online", ws_bounds=ev.ws_bounds, workspace=ev.workspace,
                      reject_snap=True, stop_rms=-1, max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False,
-                     state_penalty=ev.state_penalty)
+                     state_penalty=ev.state_penalty, stability_penalty=ev.stability_penalty)
     e_o = on(xi0)
     if ev.workspace == "project":                  # the online commands are the projected ones too
         assert np.abs(e_o["U"] - base["U"]).max() < 1e-12
@@ -402,6 +410,66 @@ def check_margin_and_robust_step():
           f"{moved * 1e6:.4f} um / urad for 10 (eps {eps:.3g})")
 
 
+def check_stability_penalty():
+    # (a) a synthetic Hessian J(q) = M + C q, not symmetric and not the Jacobian of anything (as the
+    # rod's assembled J), the eigenvalues those of sym(J_ff); cases: separated, near-crossing,
+    # degenerate, one at the onset
+    n, onset = 7, 4e-6
+    free = np.arange(1, n)                                  # DOF 0 plays a clamped one
+    r = np.random.default_rng(5)
+    Q = np.linalg.qr(r.normal(size=(n - 1, n - 1)))[0]
+    C = 2e-7 * r.normal(size=(n, n, n))
+    asym = 1e-8 * r.normal(size=(n, n))
+    sp = T.StabilityPenalty(onset, 1.0)
+    errs = {}
+    for case, low in (("separated", (1e-6, 2.5e-6)), ("near-crossing", (2e-6, 2.000002e-6)),
+                      ("degenerate", (2e-6, 2e-6)), ("at the onset", (2e-6, onset))):
+        M = np.zeros((n, n))
+        M[np.ix_(free, free)] = Q @ np.diag([*low, 1e-5, 2e-5, 4e-5, 8e-5]) @ Q.T
+        M[0, 0] = 1e-3
+        M = M + asym - np.diag(np.diag(asym))
+
+        def hess(x):
+            return M + C @ x
+        q = np.zeros(n)
+        val, grad, lam = sp.terms(hess(q), q, free, hess)
+        f = lambda x: sp.value(hess(x)[np.ix_(free, free)])  # noqa: E731
+        fd = fd_grad(f, q, h=1e-6)
+        errs[case] = rel(grad, fd) if np.any(fd) else float(np.abs(grad).max())
+    assert max(errs.values()) < 1e-6, errs
+    # (b) the screening: no eigenvalue below the onset, nothing computed; the eigenpairs below it otherwise
+    env, cp, u0, param, xi0, res, _ = p1_rollout()
+    fi = env.free_index
+    lam = []
+    T.rollout(env, cp, T.commands(u0, param.rates(xi0), 6, 1.0 / env.Nsteps), keep_J="none",
+              on_step=lambda k, info, u: lam.append(np.linalg.eigvalsh(
+                  0.5 * (info["J"][np.ix_(fi, fi)] + info["J"][np.ix_(fi, fi)].T))))
+    lam = np.array(lam)
+    on = 1.5 * lam[:, 0].min()                              # a few steps and modes below it
+    sp = T.StabilityPenalty(on, 1e-4)
+    n_act = int((lam < on).sum())
+    # (c) through the network, the penalty alone (the target the rollout's own mid node path), reverse and online
+    mids = np.array([env.positions(q)[env.mid_node] for q in res["q_list"]])
+    ev = T.Evaluator(env, cp, param, u0, 6, objective=T.MidTracking(mids, env.mid_node), grad_method="state",
+                     ws_bounds=None, reject_snap=True, stop_rms=-1, max_rollouts=10 ** 6, max_failures=10 ** 6,
+                     verbose=False, stability_penalty=sp)
+    base = ev(xi0)
+    assert base["ok"] and base["loss_stab"] > 0, base["reason"]
+    v_direct = 1e-4 / env.Nsteps * float(np.sum(((on - lam[lam < on]) / on) ** 2))
+    assert abs(base["loss_stab"] - v_direct) <= 1e-6 * v_direct, (base["loss_stab"], v_direct)  # eig precision
+    # the reference is the limit here: the eigenvalues of J (entries to 6e4 N/m) carry ~1e-10 of rounding,
+    # so a central difference of L_stab through rollouts is good to ~1e-3 at best (h = 1e-5; 1e-6 and 1e-7
+    # scatter by 1 and 10 %; a 100x tighter Newton tolerance does not change that) -- (a) is the 1e-6 test
+    worst, gap = fd_rollout(ev, xi0, base, lambda r: ev.objective(env, r, ev.dlam)[0] + r["stab"]["L"], h=1e-5)
+    assert worst < 1e-3 and gap < 1e-6, (worst, gap)
+    print("11. stability penalty: synthetic J (not symmetric, not a Jacobian), d sum h / dq vs central differences: "
+          + ", ".join(f"{k} {v:.1e}" for k, v in errs.items())
+          + f"; P1 rollout (onset {on:.3g}, {n_act} eigenvalues below it over the steps, L_stab "
+          f"{base['loss_stab']:.3g} = the full spectrum's): state gradient, reverse and online, vs central "
+          f"differences (h 1e-5, the reference good to ~1e-3): max |g.d - fd| / |g| = {worst:.1e}; "
+          f"|g_online - g_reverse| / |g| = {gap:.1e}")
+
+
 def check_slip_rule():
     from continuation import split_slips
 
@@ -442,4 +510,5 @@ if __name__ == "__main__":
     check_state_penalty()
     check_projection()
     check_margin_and_robust_step()
+    check_stability_penalty()
     print("all checks passed")

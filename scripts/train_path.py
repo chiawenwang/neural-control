@@ -770,7 +770,7 @@ def setup(args, cfg):
                 M=M, param=param, xi0=xi0, init_info=init_info, node=env.mid_node,
                 objective=T.MidTracking(ref, env.mid_node), ws=workspace_bounds(cfg, k), label=label,
                 req=trec.get("require_touch"), grad_impl=str(cfg.train.get("grad_impl", "reverse")),
-                state_penalty=T.state_penalty(env, cfg.train))
+                state_penalty=T.state_penalty(env, cfg.train), stability_penalty=T.stability_penalty(cfg.train))
 
 
 def plain_init(kind, cfg, target, U_ref, u0, M):
@@ -813,7 +813,13 @@ def evaluation(S, U, reject_snap=False):
     ``reject_snap=False`` here so that a final rollout with a snap is still
     measured; admissibility then reports it."""
     env = S["env"]
-    res = T.rollout(env, S["checkpoint"], U, keep_J="last", record=True, reject_snap=reject_snap, min_eig=True)
+    sp, stab = S.get("stability_penalty"), [0.0]
+    fi = env.free_index
+
+    def on_step(k, info, u):                   # L_stab of the motion (value only)
+        stab[0] += sp.value(info["J"][np.ix_(fi, fi)])
+    res = T.rollout(env, S["checkpoint"], U, keep_J="last", record=True, reject_snap=reject_snap, min_eig=True,
+                    on_step=None if sp is None else on_step)
     res["ws_violation"] = T.workspace_violation(U, S["k_end"], S["ws"])
     out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"]),
            "keepout_report": keepout_report(env, S["cfg"], U) if "cfg" in S else {}}
@@ -825,6 +831,8 @@ def evaluation(S, U, reject_snap=False):
         if S.get("state_penalty") is not None:
             parts = S["state_penalty"](env, res["q_list"], 1.0 / S["M"])[0]
             out.update(loss_pen=parts.get("pen"), loss_stretch=parts.get("stretch"))
+        if sp is not None:
+            out["loss_stab"] = sp.weight / S["M"] * stab[0]
     return out
 
 
@@ -1008,7 +1016,9 @@ def cmd_train(args):
              "; state penalties " + ", ".join(f"{n} (onset {g0:g}, weight {w:g})"
                                              for n, (g0, w) in S["state_penalty"].terms.items())))
     print(f"Gradient: {gm}   Optimizer: {optimizer} {ocfg}"
-          + (f";  stability margin {tr.stability_margin:g}" if tr.get("stability_margin") else ""))
+          + (f";  stability margin {tr.stability_margin:g}" if tr.get("stability_margin") else "")
+          + (f";  stability penalty (onset {S['stability_penalty'].onset:g}, weight "
+             f"{S['stability_penalty'].weight:g})" if S["stability_penalty"] is not None else ""))
     print(f"Stop: rms <= {stop * 1e3:g} mm{stop_note} | {tr.epochs} updates | {tr.max_rollouts} rollouts "
           f"| {tr.max_failures} failed rollouts;  workspace: {tr.workspace}")
     init_eval = evaluation(S, commands_of(S, S["xi0"]))
@@ -1024,7 +1034,7 @@ def cmd_train(args):
                         grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
                         boundary=env.command_penalty, state_penalty=S["state_penalty"],
                         count_ws_failures=bool(tr.get("count_workspace_failures", True)),
-                        stability_margin=tr.get("stability_margin"))
+                        stability_margin=tr.get("stability_margin"), stability_penalty=S["stability_penalty"])
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -1073,6 +1083,7 @@ def cmd_train(args):
         "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
         "final_keepout_report": fin["keepout_report"], "init_keepout_report": init_eval["keepout_report"],
         "final_loss_pen": fin.get("loss_pen"), "final_loss_stretch": fin.get("loss_stretch"),
+        "final_loss_stab": fin.get("loss_stab"), "stability_penalty": tr.get("stability_penalty"),
         "state_penalty": None if S["state_penalty"] is None else S["state_penalty"].terms,
         "planar_penalty": bool((tr.get("planar_penalty") or {}).get("enabled")),
         "near_penalty": bool(((tr.get("keepout_penalty") or {}).get("near") or {}).get("enabled")),
@@ -1228,7 +1239,7 @@ def cmd_check(args):
     def mk(gm, param=None):
         return T.Evaluator(env, S["checkpoint"], param or S["param"], S["u0"], S["k_end"],
                            objective=S["objective"], reject_snap=True, grad_method=gm, ws_bounds=None,
-                           state_penalty=S["state_penalty"],
+                           state_penalty=S["state_penalty"], stability_penalty=S["stability_penalty"],
                            workspace="off", stop_rms=-1, max_rollouts=10 ** 9, max_failures=10 ** 9,
                            verbose=False)
     evs = {}

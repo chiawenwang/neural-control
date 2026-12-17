@@ -390,7 +390,7 @@ def _row(label, m, js=None, wall=None):
     keys = ("rms", "max", "ok", "snaps", "contact", "final_force", "max_out_of_plane", "max_stretch",
             "max_bend_strain", "max_penetration", "slips", "max_slip_energy", "max_slip_mid_jump",
             "gripper_max_abs", "min_center_distance", "near_fraction", "loss_parts", "side_end",
-            "loss_pen", "loss_stretch", "end_pose", "phi", "min_stiffness_eig", "min_stiffness_step")
+            "loss_pen", "loss_stretch", "end_pose", "phi", "min_stiffness_eig", "min_stiffness_step", "loss_stab")
     return {"run": label, "init_rms": js.get("init_rms"), "init_max": js.get("init_max_err"),
             **{k: m.get(k) for k in keys},
             "stop": js.get("stop"), "solved": js.get("solved"), "trained": js.get("param") == "net",
@@ -440,7 +440,8 @@ def _md_physics(rows, mgL):
     import planar30 as P30
     tol = P30.PLANE_TOL
     head = ["run", "slips", "slip max ΔE (J) [/ mgL]", "slip max mid jump (mm)", "max penetration (mm)",
-            "max stretch (%)", "L_pen", "L_stretch", "min eig J_ff (step)", "max bend (%)", "rod max abs y (mm)",
+            "max stretch (%)", "L_pen", "L_stretch", "min eig J_ff (step)", "L_stab", "max bend (%)",
+            "rod max abs y (mm)",
             "gripper max abs y (mm)",
             "gripper max abs θ / yaw (rad)", f"in plane (≤ {tol * 1e3:g} mm)"]
     loss = lambda v: "—" if v is None else f"{v:.2e}"  # noqa: E731
@@ -454,7 +455,7 @@ def _md_physics(rows, mgL):
                     _mm(r["max_penetration"], 3), f"{r['max_stretch'] * 100:.3f}",
                     loss(r.get("loss_pen")), loss(r.get("loss_stretch")),
                     "—" if r.get("min_stiffness_step") is None
-                    else f"{r['min_stiffness_eig']:.2g} ({r['min_stiffness_step']})",
+                    else f"{r['min_stiffness_eig']:.2g} ({r['min_stiffness_step']})", loss(r.get("loss_stab")),
                     f"{r['max_bend_strain'] * 100:.1f}",
                     f"{r['max_out_of_plane'] * 1e3:.1e}", f"{g.get('y', 0.0) * 1e3:.1e}",
                     f"{g.get('theta', 0.0):.1e} / {g.get('yaw', 0.0):.1e}", "yes" if flat else "NO"])
@@ -621,9 +622,11 @@ def summarize(jobs):
            "commands clipped to the workspace box (train.workspace: project, the gradient through the clip); "
            "box: projected / rejected = trials whose unclipped commands left the box / trials rejected for it, "
            "neither counted toward max_failures.",
-           "- min eig J_ff: the smallest eigenvalue of the free Hessian over the steps (0 at a fold); ours "
-           "trains with train.stability_margin (a trial with a step below it is infeasible). Robust: the 4 "
-           "replays of the final motion, each moving the gripper commands by train.robust_command_step.",
+           "- min eig J_ff: the smallest eigenvalue of the free Hessian (symmetric part) over the steps (0 at a "
+           "fold). L_stab: the soft stability margin with the config's onset and weight, trained on or not "
+           "(train.stability_penalty: w dlam sum_k sum over the eigenvalues below the onset of "
+           "((onset - lambda) / onset)^2). Robust: the 4 replays of the final motion, each moving the gripper "
+           "commands by train.robust_command_step.",
            "- Slips: a descent after which (or at the end of its step) a node is beyond 1 mm of y = 0 is a snap "
            "(newton.slip_out_of_plane): the no-peg plan's slips start an out-of-plane instability.",
            "- L_pen / L_stretch: the soft state limits with the config's onsets and weights, trained on or not "

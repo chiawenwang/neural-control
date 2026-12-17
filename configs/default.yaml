@@ -500,6 +500,8 @@ train:
   count_workspace_failures: true   # a trial rejected for the box counts toward max_failures
   stability_margin: null     # P: a trial with a step whose free Hessian has an eigenvalue below
                               # this is infeasible (too close to a fold); null: off
+  stability_penalty: null    # P: {onset, weight}: w dlam sum_k sum over the free-Hessian eigenvalues
+                              # below the onset of ((onset - lambda) / onset)^2; null: off
   robust_command_step: null  # robustness replays: the step along each direction moves the
                               # gripper commands by this much (m / rad); null: 1e-6 |xi|
   reject_snap: false          # true: a rollout with a snap flag is infeasible (trajectory objectives)

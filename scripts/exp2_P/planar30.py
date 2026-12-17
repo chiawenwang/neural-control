@@ -92,7 +92,12 @@ def measure(cfg, env, cp, U, ref, peg_env=None):
     """
     peg_env = env if peg_env is None else peg_env
     pegs = T.pegs_of(peg_env)
-    res = T.rollout(env, cp, U, keep_J="none", record=True, reject_snap=False, min_eig=True)
+    stab, sp, fi = [0.0], T.stability_penalty(cfg.train), env.free_index
+
+    def on_step(k, info, u):                   # L_stab with the config's onset and weight
+        stab[0] += sp.value(info["J"][np.ix_(fi, fi)])
+    res = T.rollout(env, cp, U, keep_J="none", record=True, reject_snap=False, min_eig=True,
+                    on_step=None if sp is None else on_step)
     n = len(res["q_list"])
     S = np.array([env.positions(q) for q in res["q_list"]])
     mids = S[:, env.mid_node] if n else np.zeros((0, 3))
@@ -113,6 +118,7 @@ def measure(cfg, env, cp, U, ref, peg_env=None):
            "max_slip_mid_jump": float(res["max_slip_mid_jump"]),
            "end_pose": V[-1].tolist(),
            "min_stiffness_eig": res["min_stiffness_eig"], "min_stiffness_step": res["min_stiffness_step"],
+           "loss_stab": None if sp is None else sp.weight / len(U) * stab[0],
            "gripper_max_abs": {"y": float(np.abs(V[:, 1]).max()), "theta": float(np.abs(V[:, 3]).max()),
                                "yaw": float(np.abs(V[:, 5]).max())},
            "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
