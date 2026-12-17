@@ -558,6 +558,7 @@ class SimulatorEnv_3D:
             "snap": res["snap"],
             "snap_by": res.get("snap_by"),
             "snaps": res["snaps"],
+            "slips": res.get("slips", []),          # descents below newton.slip_* (accepted)
             "max_displacement": res.get("max_displacement", 0.0),
             "boundary_displacement": res.get("boundary_displacement", 0.0),
             "reason": res["reason"],

@@ -17,7 +17,8 @@ need and measures every run the same way.
         # strain, gripper distance from the pegs and share in the buffer, L_near / L_collision, time
 
 Every run is measured by rolling its commands out again with the pegs
-(traj_opt.rollout, snaps counted, not rejected); a run file is any npz with
+(traj_opt.rollout, snaps counted, not rejected; slips -- descents below
+newton.slip_* -- counted with their largest energy drop and mid-node jump); a run file is any npz with
 ``U_final`` (train, greedy), ``U`` (free, replay) or ``U_ref`` (targets/<name>.npz,
 the designed motion).  Contact: the normal force of a peg above 2 % of the
 rod's weight.
@@ -108,6 +109,10 @@ def measure(cfg, env, cp, U, ref, peg_env=None):
            "max_stretch": float(res["max_stretch"]),
            "max_bend_strain": float(RT.strain_history(S, env.R_outer)["max"]) if n else np.nan,
            "max_penetration": float(res["max_penetration"]), "phi": [float(V[:, 4].min()), float(V[:, 4].max())],
+           "slips": int(res["slips"]), "max_slip_energy": float(res["max_slip_energy"]),
+           "max_slip_mid_jump": float(res["max_slip_mid_jump"]),
+           "gripper_max_abs": {"y": float(np.abs(V[:, 1]).max()), "theta": float(np.abs(V[:, 3]).max()),
+                               "yaw": float(np.abs(V[:, 5]).max())},
            "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
     if pegs:
         pen = report_penalty(peg_env, cfg)
@@ -286,6 +291,88 @@ def draw(cfg, env, cp, ref, data, stem, title, snapshots=4):
         ts.panel_title(af, "(c)")
         af.legend(loc="best", fontsize=ts.FS_TICK, frameon=False)
         ts.save(fig, str(stem), width=ts.DBL_W)
+    plt.close(fig)
+
+
+PLANE_TOL = 1.0e-3       # [m] the acceptance limit on |y| (rod nodes and gripper)
+
+
+def draw_front(env, ref, data, stem, title, snapshots=4):
+    """The scene seen along the y axis in 3D (elev 0, azim -90): the pegs, the target, the
+    start rod, snapshots and the final rod of the first run, every run's mid-node path;
+    a motion in the plane y = 0 shows as in the x-z figure, with no depth."""
+    from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
+    pegs = T.pegs_of(env)
+    colors = [ts.VERMILION, ts.GREEN, ts.PURPLE, ts.ORANGE, ts.SKY]
+    a0 = data[0][1]["arrays"]
+    pts = np.concatenate([a0["S"].reshape(-1, 3), ref] + [np.array([[p.cx - p.radius, 0, p.cz - p.radius],
+                                                                     [p.cx + p.radius, 0, p.cz + p.radius]])
+                                                           for p in pegs])
+    lo, hi = pts.min(0), pts.max(0)
+    span = float((hi - lo)[[0, 2]].max())
+    box = (hi[0] - lo[0] + 0.1 * span, span, hi[2] - lo[2] + 0.1 * span)
+    legend_h = 0.55
+    height = 0.85 * ts.COL_W * box[2] / box[0] + legend_h
+    with ts.style():
+        fig = plt.figure(figsize=(ts.COL_W, height))
+        ax = fig.add_axes([0.0, legend_h / height, 1.0, 1.0 - legend_h / height], projection="3d")
+        th = np.linspace(0, 2 * np.pi, 49)
+        for p in pegs:
+            for y in (-p.half_length, p.half_length):
+                ax.plot(p.cx + p.radius * np.cos(th), np.full_like(th, p.cy + y), p.cz + p.radius * np.sin(th),
+                        color=ts.GRAY, linewidth=0.5)
+        X0 = a0["S"][0]
+        ax.plot(X0[:, 0], X0[:, 1], X0[:, 2], **ts.ROLE["rod_init"], label="Rod, step 1")
+        n = len(a0["S"])
+        idx = np.linspace(0, n - 1, snapshots + 2).round().astype(int)[1:-1]
+        for c, k in zip(ts.snapshot_colors(len(idx)), idx):
+            ax.plot(*a0["S"][k].T, color=c, linewidth=0.8)
+        ax.plot(*a0["S"][-1].T, **ts.ROLE["rod"], label=f"Final rod, {data[0][0]}")
+        ax.plot(ref[:, 0], ref[:, 1], ref[:, 2], **ts.ROLE["reference"], label="Target")
+        for (label, m), c in zip(data, colors):
+            A = m["arrays"]
+            ax.plot(A["mids"][:, 0], A["mids"][:, 1], A["mids"][:, 2], color=c, linewidth=1.0, label=f"Mid node, {label}")
+        ax.view_init(elev=0, azim=-90)
+        ax.set_proj_type("ortho")
+        ax.set_xlabel(r"$x$ (m)")
+        ax.set_zlabel(r"$z$ (m)")
+        ax.set_yticks([])
+        ax.set_xlim(lo[0] - 0.05 * span, hi[0] + 0.05 * span)
+        ax.set_zlim(lo[2] - 0.05 * span, hi[2] + 0.05 * span)
+        ax.set_ylim(-0.5 * span, 0.5 * span)
+        ax.set_box_aspect(box, zoom=1.25)
+        for pane in (ax.xaxis.pane, ax.yaxis.pane, ax.zaxis.pane):
+            pane.set_visible(False)
+        ax.set_title(title, fontsize=ts.FS_LABEL, pad=0)
+        fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2, fontsize=ts.FS_TICK - 1,
+                   frameon=False, handlelength=1.5, columnspacing=1.0)
+        ts.save(fig, str(stem), width=ts.COL_W)
+    plt.close(fig)
+
+
+def draw_out_of_plane(data, stem, title):
+    """y of every rod node (thin) and of the gripper (dotted) over lambda, per run, in mm,
+    with the acceptance band |y| <= PLANE_TOL."""
+    colors = [ts.VERMILION, ts.GREEN, ts.PURPLE, ts.ORANGE, ts.SKY, ts.BLUE]
+    with ts.style():
+        fig, ax = plt.subplots(figsize=(ts.COL_W, 1.9))
+        for (label, m), c in zip(data, colors):
+            A = m["arrays"]
+            lam = np.arange(1, len(A["S"]) + 1) / len(A["U"])
+            Y = A["S"][:, :, 1] * 1e3
+            ax.plot(lam, Y, color=c, linewidth=0.4, alpha=0.6)
+            ax.plot(lam, A["U"][:len(lam), -5] * 1e3, color=c, linestyle=(0, (1, 1.2)), linewidth=0.9)
+            ax.plot([], [], color=c, linewidth=1.0, label=f"{label} (max {np.abs(Y).max():.1e} mm)")
+        for y in (-PLANE_TOL, PLANE_TOL):
+            ax.axhline(y * 1e3, color=ts.LIGHT_GRAY, linestyle="--", linewidth=0.6)
+        ymax = max([1.5 * PLANE_TOL] + [1.1 * float(np.abs(m["arrays"]["S"][:, :, 1]).max()) for _, m in data])
+        ax.set_ylim(-ymax * 1e3, ymax * 1e3)
+        ax.set_xlabel(r"$\lambda$")
+        ax.set_ylabel(r"$y$ of all nodes (mm)")
+        ts.style_2d(ax)
+        ts.panel_title(ax, "", title)
+        ax.legend(loc="upper left", fontsize=ts.FS_TICK, frameon=False)
+        ts.save(fig, str(stem), width=ts.COL_W)
     plt.close(fig)
 
 

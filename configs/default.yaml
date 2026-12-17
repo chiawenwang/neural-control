@@ -439,6 +439,12 @@ newton:
                               # to a stable state. Same equilibrium, fewer iterations.
   snap_disp_ratio: 10.0       # kappa of eq. (23)
   snap_disp_eps: 0.05         # epsilon of eq. (23), as a fraction of rod_length
+  slip_energy: null           # a descent is a snap only if its energy drop exceeds this times
+                              # m g L (rod weight x length) or the mid node moves by more than
+  slip_mid_jump: null         # this many rod lengths during it; otherwise it is a slip: the step
+                              # is accepted and the slip counted (info["slips"]). null (both):
+                              # every descent is a snap. Used by the planar30 scenes, where the
+                              # polygonal rod hops a vertex over a peg (1e-7 J, 0.1 mm).
 
 # Optimization / training.
 train:
@@ -473,6 +479,9 @@ train:
   # scripts' --optimizer flag overrides it.
   optimizer: adam
   param: net                  # net (the policy network, float64) | rates (direct rates)
+  rate_scale: null            # net only (task P): the rate is rate_scale * network output, a
+                              # diagonal preconditioner (same commands, same problem):
+                              # {position: a, angle: b} or 6 numbers (x y z theta phi yaw); null = 1
   init: designed              # designed (task.shape_init) | random
   stop_margin: 5.0e-5         # [m] with stop_rms: null, stop at e_fit + stop_margin, e_fit the
                               # target's regular-fit residual (targets/<name>.json)

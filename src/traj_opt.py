@@ -99,12 +99,18 @@ class NetRates:
     ``numpy.random.default_rng(seed)``.  The input of the rate of step k
     (k = 0..M-1) is ``lambda = k / M``: the rate is integrated into the
     command before the step is solved (:func:`commands`).
+
+    ``scale`` (k,): the rate is ``scale * network(lambda)`` (``train.rate_scale``;
+    None = 1).  A rescaling of the output, i.e. a diagonal preconditioner of
+    the parameters: the commands it can represent and the problem are the
+    same, but a unit step in the last layer moves e.g. the angles 10x more.
     """
 
     kind = "net"
 
-    def __init__(self, M, k, hidden=64, seed=0):
+    def __init__(self, M, k, hidden=64, seed=0, scale=None):
         self.M, self.k, self.h = int(M), int(k), int(hidden)
+        self.scale = None if scale is None else np.asarray(scale, dtype=float).reshape(self.k)
         h = self.h
         self.shapes = [(h, 1), (h,), (h, h), (h,), (k, h), (k,)]
         self.sizes = [int(np.prod(s)) for s in self.shapes]
@@ -134,8 +140,11 @@ class NetRates:
         h2 = np.tanh(h1 @ W2.T + b2)
         return h1, h2, h2 @ W3.T + b3
 
+    def _scaled(self, r):
+        return r if self.scale is None else r * self.scale
+
     def rates(self, xi):
-        return self._forward(xi)[2]
+        return self._scaled(self._forward(xi)[2])
 
     def _forward_one(self, xi, k):
         W1, b1, W2, b2, W3, b3 = self.unpack(xi)
@@ -146,7 +155,7 @@ class NetRates:
 
     def rate_at(self, xi, k):
         """The rate of step k alone (input ``lambda = k / M``); O(P) work, no M-sized array."""
-        return self._forward_one(xi, k)[4]
+        return self._scaled(self._forward_one(xi, k)[4])
 
     def rate_jacobian(self, xi, k):
         """``d r(lambda_k) / d xi``, shape (k, P): the network's Jacobian at one input."""
@@ -163,13 +172,14 @@ class NetRates:
             (eye[:, :, None] * h2[None, None, :]).reshape(nk, nk * h),    # W3 (k, h)
             eye,                                                          # b3
         ]
-        return np.concatenate(parts, axis=1)
+        J = np.concatenate(parts, axis=1)
+        return J if self.scale is None else self.scale[:, None] * J
 
     def vjp(self, xi, G):
         """``dL/dxi`` from ``G = dL/d(rates)`` (M, k): backpropagation through the MLP."""
         W1, b1, W2, b2, W3, b3 = self.unpack(xi)
         h1, h2, _ = self._forward(xi)
-        G = np.asarray(G, dtype=float)
+        G = self._scaled(np.asarray(G, dtype=float))
         dW3, db3 = G.T @ h2, G.sum(0)
         dz2 = (G @ W3) * (1.0 - h2 * h2)
         dW2, db2 = dz2.T @ h1, dz2.sum(0)
@@ -235,7 +245,8 @@ class NetRates:
         W2[channels, channels] = 1
         b2[channels] = 0
         features = np.tanh(np.tanh(self.lam * gains - gains * centers))
-        coefficients = np.linalg.lstsq(np.c_[features, np.ones(self.M)], R, rcond=1e-13)[0]
+        coefficients = np.linalg.lstsq(np.c_[features, np.ones(self.M)],
+                                       R if self.scale is None else R / self.scale, rcond=1e-13)[0]
         W3[:] = 0
         W3[:, channels] = coefficients[:-1].T
         b3[:] = coefficients[-1]
@@ -295,14 +306,31 @@ class EndPose:
         return np.asarray(u_end, dtype=float)[self.k_end:] - self.U_base[-1, self.k_end:]
 
 
-def make_parameterization(kind, M, k, hidden=64, seed=0, U_base=None, u0=None, window=20):
+def make_parameterization(kind, M, k, hidden=64, seed=0, U_base=None, u0=None, window=20, rate_scale=None):
     if kind == "rates":
         return DirectRates(M, k)
     if kind == "net":
-        return NetRates(M, k, hidden=hidden, seed=seed)
+        return NetRates(M, k, hidden=hidden, seed=seed, scale=rate_scale_vector(rate_scale, k))
     if kind == "endpose":
         return EndPose(M, k, U_base, u0, window)
     raise ValueError(f"parameterization must be one of {PARAMETERIZATIONS}, got {kind!r}")
+
+
+def rate_scale_vector(spec, k):
+    """``train.rate_scale`` as a (k,) vector or None: null; a list of k numbers; or a
+    mapping ``{position: a, angle: b}`` (the end's x, y, z / theta, phi, yaw; default 1)."""
+    if spec is None:
+        return None
+    if isinstance(spec, dict):
+        bad = set(spec) - {"position", "angle"}
+        if bad:
+            raise ValueError(f"train.rate_scale takes position / angle, got {sorted(bad)}")
+        v = np.repeat([float(spec.get("position", 1.0)), float(spec.get("angle", 1.0))], 3)
+    else:
+        v = np.asarray(spec, dtype=float).reshape(-1)
+    if v.size != k or not np.all(v > 0):
+        raise ValueError(f"train.rate_scale must give {k} positive numbers, got {spec!r}")
+    return v
 
 
 # ===================================================================== rollout
@@ -527,7 +555,7 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     pegs = pegs_of(env)
     nseg = env.nv - 1
     out = {"ok": True, "reason": "", "steps": 0, "J_list": [] if keep_J == "none" else [None] * M,
-           "snaps": 0, "snap_steps": [],
+           "snaps": 0, "snap_steps": [], "slips": 0, "max_slip_energy": 0.0, "max_slip_mid_jump": 0.0,
            "max_substeps": 0, "newton_iterations": 0, "unstable": 0, "max_penetration": 0.0,
            "max_strain": 0.0, "max_stretch": 0.0, "max_out_of_plane": 0.0,
            "max_abs_twist": 0.0, "end_contact": False,
@@ -601,6 +629,10 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         frame_prev = frame_now
         descents = [s for s in (info.get("snaps") or []) if s.get("kind") == "descent"]
         out["descents"] += len(descents)
+        for s in info.get("slips") or []:          # descents below newton.slip_*: accepted, counted
+            out["slips"] += 1
+            out["max_slip_energy"] = max(out["max_slip_energy"], float(s.get("energy_drop", 0.0)))
+            out["max_slip_mid_jump"] = max(out["max_slip_mid_jump"], float(s.get("mid_jump", 0.0)))
         q = info["q"]
         q_prev = out["q_list"][-1] if out["q_list"] else checkpoint["q"]
         hit = [j for j, peg in enumerate(pegs) if tunneled(peg, q_prev, q)]
@@ -957,7 +989,7 @@ class Evaluator:
 
     LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "min_keepout_edge", "gnorm", "ok",
                 "reason", "time", "rollouts", "snaps", "max_substeps", "newton_iterations", "max_penetration",
-                "max_strain", "max_stretch", "max_out_of_plane",
+                "max_strain", "max_stretch", "max_out_of_plane", "slips",
                 "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
                 "final_touching",
                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
@@ -1159,7 +1191,7 @@ class Evaluator:
         lg["time"].append(time.time() - self.t0)
         lg["rollouts"].append(self.n_rollouts)
         for k in ("snaps", "max_substeps", "newton_iterations", "max_penetration", "max_strain",
-                  "max_stretch", "max_out_of_plane",
+                  "max_stretch", "max_out_of_plane", "slips",
                   "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact"):
             lg[k].append(res.get(k, np.nan))
         lg["onset"].append([(-1 if o is None else o) for o in res.get("onset", [])])

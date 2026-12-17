@@ -48,7 +48,7 @@ task:
     e_fit_ratio: 0.2
     max_bend_strain: null       # reported only (about 2.6 %)
     max_stretch: 0.005
-    max_out_of_plane: 0.015
+    max_out_of_plane: 0.001     # [m] any node's |y|: reported and checked, not a loss
   path_init:
     seed_base: 2000
     rms_band: [0.005, 0.01]
@@ -92,10 +92,13 @@ newton:
   predictor: tangent
   max_node_step: 0.01
   snap_kick: 5.0e-4
+  slip_energy: 1.0e-3           # a descent below 1e-3 m g L (3.3e-6 J) whose mid node moves
+  slip_mid_jump: 1.6667e-3      # <= 0.5 mm (1/600 L) is a slip (accepted, counted), not a snap
 train:
   grad_method: state
   optimizer: lbfgs
   param: net
+  rate_scale: {position: 1.0, angle: 10.0}   # angle rates x10 = 1 / path_tracker.angle_scale (preconditioner)
   init: designed
   jac_reg: 0.0
   reject_snap: true
@@ -108,7 +111,7 @@ train:
   max_penetration: 2.5e-4
   workspace: reject
   max_stretch: 0.005
-  max_out_of_plane: 0.015
+  max_out_of_plane: 0.001
   keepout: penalty
   keepout_penalty:
     weight: 1.0e3
@@ -121,7 +124,7 @@ train:
       radius_factor: 2.0
       weight: 1.0e-5
   planar_penalty:
-    enabled: true
+    enabled: false              # the motion stays in y = 0 by itself (the penalty is identically 0)
     w_y: 1.0
     w_tilt: 0.04
     w_phi: 0.0

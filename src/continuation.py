@@ -44,6 +44,14 @@ solve is the three assumptions the state-based gradient rests on:
    0.03 m per step, a flip of the arch 90-470 times and 0.4-0.6 m, with the
    same landing valley for 25 to 200 control steps.
 
+   **Slips.**  With ``newton.slip_energy`` / ``newton.slip_mid_jump`` set, a
+   descent counts as a snap only if its energy drop exceeds ``slip_energy``
+   times m g L (rod weight times length) or the mid node moves by more than
+   ``slip_mid_jump`` rod lengths during it; below both it is a *slip* (the
+   polygonal rod hopping a vertex over a peg, energy drops of 1e-7 J): the
+   step is accepted as it is and the slip reported in ``slips``.  Unset (the
+   default) every descent is a snap, as before.
+
 The three are switched by ``newton.continuation``, ``newton.stability_check``
 and ``newton.snap_rule``; with all of them off a step is the single Newton
 solve it used to be, bit for bit.  The returned ``J`` is always the Jacobian
@@ -82,6 +90,32 @@ def node_displacements(env, q_old, q_new):
     d_free = float(d[~clamped].max()) if (~clamped).any() else 0.0
     d_bound = float(d[clamped].max()) if clamped.any() else 0.0
     return d_free, d_bound
+
+
+def _mid_jump(env, q_from, q_to):
+    """Displacement of the mid node between two states."""
+    a = 3 * int(getattr(env, "mid_node", 0))
+    return float(np.linalg.norm(np.asarray(q_to, dtype=float)[a:a + 3] - np.asarray(q_from, dtype=float)[a:a + 3]))
+
+
+def split_slips(env, snaps):
+    """``(snaps, slips)``: the descents below both ``newton.slip_energy`` (x m g L) and
+    ``newton.slip_mid_jump`` (x rod length) are slips; the others, and every snap
+    when neither is set, stay snaps."""
+    cfg = env.newton_cfg
+    e_rel, m_rel = cfg.get("slip_energy"), cfg.get("slip_mid_jump")
+    if e_rel is None and m_rel is None:
+        return snaps, []
+    n_pos = int(getattr(env, "n_pos", None) or env.W.size)
+    mgL = float(np.linalg.norm(env.W[:n_pos].reshape(-1, 3).sum(axis=0))) * float(env.rod_length)
+    e_max = np.inf if e_rel is None else float(e_rel) * mgL
+    m_max = np.inf if m_rel is None else float(m_rel) * float(env.rod_length)
+    real, slips = [], []
+    for s in snaps:
+        small = (s.get("kind") == "descent" and s.get("energy_drop", np.inf) <= e_max
+                 and s.get("mid_jump", np.inf) <= m_max)
+        (slips if small else real).append(s)
+    return real, slips
 
 
 def _stability(flag, J, free_index, check):
@@ -175,7 +209,7 @@ def _follow_path(env, u_from, u_to, n, check, allow_snap):
             q_new, flag, J, dinfo = _descend(env, q, node_j, u_j)
             iterations += int(dinfo["iterations"])
             snaps.append({"kind": "descent", "substep": j, "of": n,
-                          "energy_drop": dinfo["energy_drop"],
+                          "energy_drop": dinfo["energy_drop"], "mid_jump": _mid_jump(env, q, q_new),
                           "max_displacement": dinfo["max_displacement"],
                           "iterations": dinfo["iterations"],
                           "kicks": dinfo["n_kicks"], "energy_trace": dinfo["energy_trace"]})
@@ -266,6 +300,7 @@ def quasistatic_step(env, control, use_inertia=False):
         d_free, d_bound = node_displacements(env, q_old, out["q"]) if out["flag"] > 0 else (0.0, 0.0)
         out["max_displacement"] = d_free
         out["boundary_displacement"] = d_bound
+        out["snaps"], out["slips"] = split_slips(env, out["snaps"])
         by = "descent" if out["snaps"] else None
         if snap and out["flag"] > 0 and out["stable"] is not False:
             kappa = float(cfg.get("snap_disp_ratio", 10.0))
@@ -372,6 +407,7 @@ def quasistatic_step(env, control, use_inertia=False):
         iterations += int(dinfo["iterations"])
         if flag > 0:
             s = {"kind": "descent", "substep": 1, "of": 1, "energy_drop": dinfo["energy_drop"],
+                 "mid_jump": _mid_jump(env, env.q, q),
                  "max_displacement": dinfo["max_displacement"],
                  "iterations": dinfo["iterations"], "kicks": dinfo["n_kicks"],
                  "energy_trace": dinfo["energy_trace"]}

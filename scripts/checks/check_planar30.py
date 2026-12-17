@@ -18,6 +18,15 @@ penalties)::
    (traj_opt.Evaluator.gradient) and the online accumulation
    (traj_opt.OnlineGradient) both against central differences in xi.
 5. Edge stretch and out-of-plane rejection (path_tracking.state_violation).
+6. ``train.rate_scale`` (NetRates ``scale``, angles x10): the rates, their
+   Jacobian and the vector-Jacobian product are the unscaled network's times
+   the scale, the vjp against central differences, the exact fit of a
+   piecewise rate profile; check 4 again through the scaled network; and a
+   whole P1 rollout (configs/task_path_P1_planar30.yaml, pegs touched): the
+   state gradient, reverse and online, along 4 random directions against
+   central differences of the trajectory loss (h = 1e-6, Newton tol x1e-3).
+7. The slip rule (continuation.split_slips): a descent below both
+   thresholds is a slip, above either a snap; no thresholds, all snaps.
 Relative errors are printed and asserted below 1e-6.
 """
 import sys
@@ -118,7 +127,7 @@ def check_keepout_layers():
           f"penetration / buffer at the surface = {col / 1e-5:.0f}")
 
 
-def check_command_penalty():
+def check_command_penalty(scale=None):
     M, k = 50, 6
     centers, rp, dL = np.array([[0.08, -0.069], [0.165, -0.01]]), np.array([0.015, 0.015]), 0.01
     u0 = np.array([0, 0, 0, 0, -1.2, 0, 0.16, 0.0, -0.035, 0.0, 1.2, 0.0])
@@ -130,7 +139,7 @@ def check_command_penalty():
     l, g, _ = pen(v)
     e = rel(g, fd_grad(lambda x: pen(x)[0], v))
     assert e < TOL and abs(l - sum(t(v)[0] for t in pen.terms.values())) < 1e-18, e
-    param = T.NetRates(M, k, hidden=8, seed=1)
+    param = T.NetRates(M, k, hidden=8, seed=1, scale=scale)
     xi = param.get() + 0.3 * rng.normal(size=param.P)
     dlam = 1.0 / M
 
@@ -150,8 +159,9 @@ def check_command_penalty():
         worst = max(worst, abs(g_rev @ dvec - fd) / max(abs(fd), 1e-300), abs(acc.zeta @ dvec - fd) / max(abs(fd), 1e-300))
     assert abs(acc.L_bnd - L(xi)) < 1e-15 * max(1.0, L(xi)) + 1e-18
     assert worst < 1e-5, worst
-    print(f"4. command loss (collision + near + plane): dl/du rel. err {e:.1e}; dL/dxi reverse and online "
-          f"against central differences: rel. err {worst:.1e}")
+    print(f"{'6b' if scale is not None else '4.'} command loss (collision + near + plane)"
+          f"{', rate_scale ' + str(np.asarray(scale).tolist()) if scale is not None else ''}: dl/du rel. err {e:.1e}; "
+          f"dL/dxi reverse and online against central differences: rel. err {worst:.1e}")
 
 
 def check_state_limits():
@@ -176,10 +186,112 @@ def check_state_limits():
     print("5. stretch / out-of-plane rejection and the dof mask: OK")
 
 
+SCALE = np.array([1.0, 1.0, 1.0, 10.0, 10.0, 10.0])
+
+
+def check_rate_scale_network():
+    M, k = 40, 6
+    assert np.array_equal(T.rate_scale_vector({"position": 1.0, "angle": 10.0}, k), SCALE)
+    assert T.rate_scale_vector(None, k) is None
+    plain, scaled = T.NetRates(M, k, hidden=8, seed=3), T.NetRates(M, k, hidden=8, seed=3, scale=SCALE)
+    xi = plain.get() + 0.3 * rng.normal(size=plain.P)
+    G = rng.normal(size=(M, k))
+    assert np.allclose(scaled.rates(xi), plain.rates(xi) * SCALE, rtol=1e-15, atol=0)
+    assert np.allclose(scaled.rate_at(xi, 7), plain.rate_at(xi, 7) * SCALE, rtol=1e-15, atol=0)
+    assert np.allclose(scaled.rate_jacobian(xi, 7), SCALE[:, None] * plain.rate_jacobian(xi, 7), rtol=1e-15, atol=0)
+    assert np.allclose(scaled.vjp(xi, G), plain.vjp(xi, G * SCALE), rtol=1e-13, atol=0)
+    g = scaled.vjp(xi, G)
+    e_vjp = rel(g, fd_grad(lambda x: float(np.sum(G * scaled.rates(x))), xi, h=1e-6))
+    Gk = np.zeros((M, k))
+    Gk[7] = G[7]
+    e_jac = rel(scaled.vjp(xi, Gk), G[7] @ scaled.rate_jacobian(xi, 7))
+    R = np.zeros((M, k))
+    R[: M // 2] = [0.02, 0.0, 0.05, 0.0, 0.4, 0.0]        # a polyline: rates, then a hold
+    wide = T.NetRates(M, k, hidden=64, seed=3, scale=SCALE)      # 64: room for the jump features
+    xi_fit, fit = wide.from_piecewise_rates(R)
+    e_fit = float(np.abs(np.cumsum(wide.rates(xi_fit) - R, axis=0) / M).max())
+    assert e_vjp < TOL and e_jac < 1e-12 and e_fit < 1e-8, (e_vjp, e_jac, e_fit)
+    print(f"6a. rate_scale {SCALE.tolist()}: rates / Jacobian / vjp = unscaled x scale; vjp vs central "
+          f"differences rel. err {e_vjp:.1e}; vjp vs Jacobian {e_jac:.1e}; piecewise fit {e_fit:.1e} m")
+
+
+def check_rate_scale_rollout():
+    import warnings
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import train_path as TP
+    warnings.simplefilter("ignore", UserWarning)
+    cfg = TP.experiment_config(Path(__file__).resolve().parents[2] / "configs" / "task_path_P1_planar30.yaml")
+    env, cp = TP.make_env(cfg)
+    env.tol *= 1e-3
+    u0 = TP.initial_control(cfg)
+    M = env.Nsteps
+    param = T.make_parameterization("net", M, 6, hidden=64, seed=0, rate_scale=cfg.train.rate_scale)
+    assert np.array_equal(param.scale, SCALE)
+    R = np.zeros((M, 6))
+    R[:, [0, 2, 4]] = [-0.04, -0.03, -0.12]             # left, down, turning: the rod onto the pegs
+    xi0, _ = param.from_piecewise_rates(R)
+    xi0 = xi0 + 1e-3 * rng.normal(size=param.P)
+    U = T.commands(u0, param.rates(xi0), 6, 1.0 / M)
+    res = T.rollout(env, cp, U, keep_J="none", keep_q="all")
+    assert res["ok"], res["reason"]
+    mids = np.array([env.positions(q)[env.mid_node] for q in res["q_list"]])
+    ref = mids + np.array([0.004, 0.0, -0.003])          # a target the rollout misses by 5 mm
+    obj = T.MidTracking(ref, env.mid_node)
+
+    def mk(impl):
+        return T.Evaluator(env, cp, param, u0, 6, objective=obj, grad_method="state", grad_impl=impl,
+                           ws_bounds=None, reject_snap=True, max_rollouts=10 ** 6, max_failures=10 ** 6,
+                           verbose=False)
+    ev = mk("reverse")
+    base = ev(xi0)
+    assert base["ok"], base["reason"]
+    g_r, g_o = base["g"], mk("online")(xi0)["g"]
+    touched = [o is not None for o in base["res"]["onset"]]
+    h, worst = 1e-6, 0.0
+    d_rng = np.random.default_rng(1)
+    for _ in range(4):
+        d = d_rng.normal(size=param.P)
+        d /= np.linalg.norm(d)
+        L = []
+        for sgn in (1, -1):
+            _, r = ev.rollout_xi(xi0 + sgn * h * d)
+            assert r["ok"] and r["snap_steps"] == base["res"]["snap_steps"], r["reason"]
+            L.append(ev.objective(env, r, ev.dlam)[0])
+        fd = (L[0] - L[1]) / (2 * h)
+        worst = max(worst, abs(g_r @ d - fd) / np.linalg.norm(g_r), abs(g_o @ d - fd) / np.linalg.norm(g_o))
+    assert worst < TOL, worst
+    print(f"6c. P1 rollout, rate_scale {SCALE.tolist()} (pegs touched {touched}, slips {base['res']['slips']}): "
+          f"state gradient, reverse and online, vs central differences: max |g.d - fd| / |g| = {worst:.1e}; "
+          f"|g_online - g_reverse| / |g| = {np.linalg.norm(g_o - g_r) / np.linalg.norm(g_r):.1e}")
+
+
+def check_slip_rule():
+    from continuation import split_slips
+
+    class Env:
+        newton_cfg = {"slip_energy": 1e-3, "slip_mid_jump": 0.5e-3 / 0.3}
+        rod_length = 0.3
+        n_pos = 6
+        W = np.array([0, 0, -1.0, 0, 0, -1.0])            # m g = 2 N: m g L = 0.6 J
+    small = {"kind": "descent", "energy_drop": 5e-4, "mid_jump": 4e-4}
+    big_e = {"kind": "descent", "energy_drop": 7e-4, "mid_jump": 1e-4}
+    big_m = {"kind": "descent", "energy_drop": 1e-6, "mid_jump": 6e-4}
+    jump = {"kind": "jump", "energy_drop": 0.0}
+    snaps, slips = split_slips(Env, [small, big_e, big_m, jump])
+    assert slips == [small] and snaps == [big_e, big_m, jump]
+    Env.newton_cfg = {}
+    assert split_slips(Env, [small]) == ([small], [])
+    print("7. slip rule: below both thresholds a slip, above either a snap, none set all snaps: OK")
+
+
 if __name__ == "__main__":
     check_arc()
     check_gripper_path()
     check_keepout_layers()
     check_command_penalty()
     check_state_limits()
+    check_rate_scale_network()
+    check_command_penalty(SCALE)
+    check_slip_rule()
+    check_rate_scale_rollout()
     print("all checks passed")

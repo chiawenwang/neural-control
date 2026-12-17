@@ -499,6 +499,13 @@ def _point_clearance(peg, pts):
     return float((np.linalg.norm(d, axis=1) - peg.radius).min())
 
 
+def _read_json(path):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return None
+
+
 def plot_targets(out, names, env=None):
     fig = plt.figure(figsize=(5.2 * len(names), 4.8))
     for i, name in enumerate(names):
@@ -506,9 +513,14 @@ def plot_targets(out, names, env=None):
         ax = fig.add_subplot(1, len(names), i + 1, projection="3d")
         S = z["shapes"]
         for k in range(0, len(S), max(1, len(S) // 8)):
-            ax.plot(S[k, :, 0], S[k, :, 1], S[k, :, 2], color=INK2, lw=0.6, alpha=0.35)
-        ax.plot(S[-1, :, 0], S[-1, :, 1], S[-1, :, 2], color=INK, lw=1.6)
-        for P, c, lab in ((z["sine"], "#9a9a9a", "sine"), (z["ref"], "#d55e00", "reference")):
+            ax.plot(S[k, :, 0], S[k, :, 1], S[k, :, 2], color=INK2, lw=0.6, alpha=0.35,
+                    label="designed motion, rod" if k == 0 else None)
+        ax.plot(S[-1, :, 0], S[-1, :, 1], S[-1, :, 2], color=INK, lw=1.6, label="designed motion, final rod")
+        # "sine": the path the target spec prescribes (kind sine_xz / line / arc), or for a
+        # designed motion given by via points its free-rod mid-node path
+        spec = (_read_json(out / f"{name}.json") or {}).get("spec") or {}
+        spec_label = "designed motion (free rod)" if "via" in spec else "specified path"
+        for P, c, lab in ((z["sine"], "#9a9a9a", spec_label), (z["ref"], "#d55e00", "reference")):
             ax.plot(P[:, 0], P[:, 1], P[:, 2], color=c, lw=1.4, label=lab)
         if env is not None:
             draw_obstacles(ax, env)
@@ -741,7 +753,7 @@ def setup(args, cfg):
         label = f"endpose{window}"
     else:
         param = T.make_parameterization(cfg.train.param, M, k, hidden=int(cfg.train.get("hidden", 64)),
-                                        seed=seed)
+                                        seed=seed, rate_scale=cfg.train.get("rate_scale"))
         if cfg.train.init != "designed":
             raise SystemExit("task P uses the common initialization (train.init: designed)")
         U_init, rec = calib

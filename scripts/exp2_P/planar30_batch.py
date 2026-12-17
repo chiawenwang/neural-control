@@ -1,17 +1,21 @@
 """Plan, supervise and summarize the planar 30 cm path scenes P1 / P2 (configs/task_path_P*_planar30.yaml).
 
-    python scripts/exp2_P/planar30_batch.py prepare    --directory DIR [--scenes P1 P2] [--trial]
+    python scripts/exp2_P/planar30_batch.py prepare    --directory DIR [--scenes P1 P2] [--check | --trial]
     python scripts/exp2_P/planar30_batch.py plan|status|run|summary --directory DIR [--workers 6]
     python scripts/exp2_P/planar30_batch.py init-check --directory DIR [--scenes P1 P2]
 
-Jobs per scene (train_path.py / planar30.py; ``ours`` = state gradient, L-BFGS, network):
-  P1  targets (designed motion: the tracker with the pegs); free (the tracker on the same target
-      without the pegs, and that plan replayed with them); greedy (x, z, phi, cap 0.01, collision
-      layer rejected); ours from hold (the gripper at u0), planar penalty on / off, seeds 0-2.
-  P2  targets (designed motion build: ffb, the reachability proof only); greedy; ours from the
-      thread initialization (the target's init_polyline: the gap threaded in the first half of
-      lambda, then held), seeds 0-2; on seed 0 the planar penalty off, the buffer penalty off,
-      both off, and ours from hold.
+Jobs per scene (train_path.py / planar30.py; ``ours`` = state gradient, L-BFGS, network with the
+angle rates x10, train.rate_scale):
+  P1     targets (designed motion: the tracker with the pegs); free (the tracker on the same target
+         without the pegs, and that plan replayed with them); greedy (x, z, phi, cap 0.01, collision
+         layer rejected); ours from hold (the gripper at u0), seeds 0-2.
+  P1n61  P1 with nv = 61 (config written by prepare): targets and greedy only, to compare the
+         slips (newton.slip_*) with nv = 31 -- the evidence that they come from the discretization.
+  P2     targets (designed motion build: ffb, the reachability proof only); greedy; ours from the
+         thread initialization (the target's init_polyline: the gap threaded in the first half of
+         lambda, then held), seeds 0-2; on seed 0 the buffer penalty off, and ours from hold.
+``--check`` (prepare): only P1 targets / free / greedy / ours hold s0, P1n61 targets / greedy,
+P2 targets / ours thread s0, with the full rollout budget -- a validation batch.
 Every job but targets waits for its scene's targets.  The supervisor keeps up to --workers jobs
 running, skips completed ones (a second ``run`` resumes), stops cleanly on SIGINT/SIGTERM and at
 the end writes summary.md / summary.json and figures/ (one x-z figure per scene, TRO style).
@@ -43,24 +47,32 @@ BASE = ROOT / "runs" / "exp2_P" / "planar30"
 CONTROL = BASE / "logs"
 TRAIN = [sys.executable, str(ROOT / "scripts" / "train_path.py")]
 PLANAR = [sys.executable, str(ROOT / "scripts" / "exp2_P" / "planar30.py")]
-CONFIGS = {"P1": "task_path_P1_planar30.yaml", "P2": "task_path_P2_planar30.yaml"}
+CONFIGS = {"P1": "task_path_P1_planar30.yaml", "P2": "task_path_P2_planar30.yaml",
+           "P1n61": "task_path_P1n61_planar30.yaml"}
+SCENES = ("P1", "P2")                       # selectable; P1n61 comes with P1
+EXTRA = {"P1": ("P1n61",)}
+TARGET = {"P1n61": "P1"}                    # the target name inside the scene's config
+NV_FINE = 61
+CHECK_JOBS = ["P1_targets", "P1_free", "P1_greedy", "P1_hold_s0", "P1n61_targets", "P1n61_greedy",
+              "P2_targets", "P2_thread_s0"]
 SEEDS = range(3)
 GREEDY_CAP = 0.01
 #: ours per scene: variant -> (train --init, extra flags, seeds)
 VARIANTS = {
-    "P1": {"hold": ("hold", [], SEEDS), "hold_noplane": ("hold", ["--no-planar-penalty"], SEEDS)},
+    "P1": {"hold": ("hold", [], SEEDS)},
     "P2": {"thread": ("polyline", [], SEEDS),
-           "thread_noplane": ("polyline", ["--no-planar-penalty"], (0,)),
            "thread_nonear": ("polyline", ["--no-near-penalty"], (0,)),
-           "thread_nopen": ("polyline", ["--no-planar-penalty", "--no-near-penalty"], (0,)),
            "hold": ("hold", [], (0,))},
+    "P1n61": {},
 }
-LABELS = {"hold": "ours, hold init", "hold_noplane": "ours, hold init, no planar penalty",
-          "thread": "ours, thread init", "thread_noplane": "ours, thread init, no planar penalty",
-          "thread_nonear": "ours, thread init, no buffer penalty",
-          "thread_nopen": "ours, thread init, no planar / buffer penalty"}
+LABELS = {"hold": "ours, hold init", "thread": "ours, thread init",
+          "thread_nonear": "ours, thread init, no buffer penalty"}
 #: requirements of the P2 thread initialization (init-check)
 THREAD_MIN_RMS, THREAD_MIN_MAX, MAX_STRETCH = 0.015, 0.030, 0.005
+#: the regression numbers of the designed motions and greedy under the slip rule (docs/planar30)
+REFERENCE = ("P1 greedy 0.92 / 4.5 mm (15 held, 42 trial snaps rejected); no-peg plan replayed 3.4 / 8.2 mm, "
+             "1 snap + 1 slip, rod max |y| 6.9 mm; P2 ffb 0.018 / 0.095 mm; P2 greedy 39.8 / 65.7 mm "
+             "(141 held, 370 trials rejected by the collision layer)")
 
 
 @dataclass(frozen=True)
@@ -92,12 +104,13 @@ def config_path(scene):
 
 def scene_jobs(scene):
     out = BASE / scene
-    args = ["--config", str(config_path(scene)), "--out", str(out), "--target", scene]
-    targets = Job(scene, "targets", None, TRAIN + ["targets"] + args[:4], out / "targets" / f"{scene}.json", 100)
+    target = TARGET.get(scene, scene)
+    args = ["--config", str(config_path(scene)), "--out", str(out), "--target", target]
+    targets = Job(scene, "targets", None, TRAIN + ["targets"] + args[:4], out / "targets" / f"{target}.json", 100)
     after = (targets.key,)
     jobs = [targets,
             Job(scene, "greedy", None, TRAIN + ["greedy", "--no-gif", "--cap", str(GREEDY_CAP)] + args,
-                out / f"{scene}_greedy_state_greedy_s0.json", 5, after)]
+                out / f"{target}_greedy_state_greedy_s0.json", 5 + 10 * (scene in EXTRA.get("P1", ())), after)]
     if scene == "P1":
         jobs.append(Job(scene, "free", None, PLANAR + ["free"] + args, out / f"{scene}_replay.json", 50, after))
     for variant, (init, flags, seeds) in VARIANTS[scene].items():
@@ -111,13 +124,23 @@ def scene_jobs(scene):
     return jobs
 
 
-def plan(scenes=tuple(CONFIGS)):
-    jobs = [j for s in scenes for j in scene_jobs(s)]
-    smoke = read_json(BASE / "smoke.json")
-    if smoke:
-        jobs = [replace(j, command=j.command + (smoke["extra"] if j.method not in ("targets", "free", "greedy") else []))
-                for j in jobs if j.key in smoke["jobs"]]
+def all_scenes(scenes):
+    """The selected scenes and the ones that come with them (EXTRA)."""
+    return [x for s in scenes for x in (s, *EXTRA.get(s, ()))]
+
+
+def plan(scenes=SCENES):
+    jobs = [j for s in all_scenes(scenes) for j in scene_jobs(s)]
+    subset = read_json(BASE / "subset.json")
+    if subset:
+        extra = subset.get("extra", [])
+        jobs = [replace(j, command=j.command + (extra if j.method not in ("targets", "free", "greedy") else []))
+                for j in jobs if j.key in subset["jobs"]]
     return sorted(jobs, key=lambda j: -j.priority)
+
+
+def batch_mode():
+    return read_json(BASE / "subset.json").get("mode", "full")
 
 
 def read_json(path):
@@ -221,7 +244,7 @@ def show_status(jobs):
     workers = max(1, int(sup.get("workers", 6)))
     left = counts["pending"] + counts["running"] + counts["stopped"]
     eta = "—" if left and not durations else clock(mean(durations) * left / workers if left else 0)
-    print(f"{BASE}\nsupervisor {'running' if alive else 'not running'}  "
+    print(f"{BASE} ({batch_mode()} batch)\nsupervisor {'running' if alive else 'not running'}  "
           + "  ".join(f"{k}={v}" for k, v in counts.items())
           + f"  elapsed={clock(seconds(sup.get('start')) if alive else 0)}  remaining≈{eta}")
     if active:
@@ -363,41 +386,71 @@ def _mm(v, nd=2):
 def _row(label, m, js=None, wall=None):
     """One row of the summary: ``m`` from planar30.measure, ``js`` the run's json (init, time)."""
     js = js or {}
-    r = {"run": label, "init_rms": js.get("init_rms"), "init_max": js.get("init_max_err"),
-         "rms": m["rms"], "max": m["max"], "ok": m["ok"], "snaps": m["snaps"],
-         "contact": m["contact"], "final_force": m["final_force"],
-         "max_out_of_plane": m["max_out_of_plane"], "max_stretch": m["max_stretch"],
-         "max_bend_strain": m["max_bend_strain"], "min_center_distance": m.get("min_center_distance"),
-         "near_fraction": m.get("near_fraction"), "loss_parts": m.get("loss_parts"),
-         "side_end": m.get("side_end"), "stop": js.get("stop"), "solved": js.get("solved"),
-         "held_steps": js.get("held_steps"), "rejected": js.get("rejected"),
-         "time": js.get("train_time", wall)}
-    return r
+    keys = ("rms", "max", "ok", "snaps", "contact", "final_force", "max_out_of_plane", "max_stretch",
+            "max_bend_strain", "max_penetration", "slips", "max_slip_energy", "max_slip_mid_jump",
+            "gripper_max_abs", "min_center_distance", "near_fraction", "loss_parts", "side_end")
+    return {"run": label, "init_rms": js.get("init_rms"), "init_max": js.get("init_max_err"),
+            **{k: m.get(k) for k in keys},
+            "stop": js.get("stop"), "solved": js.get("solved"), "trained": js.get("param") == "net",
+            "updates": js.get("updates"), "rollouts": js.get("rollouts"), "failed_rollouts": js.get("failures"),
+            "held_steps": js.get("held_steps"), "rejected": js.get("rejected"),
+            "time": js.get("train_time", wall)}
+
+
+def _table(head, rows):
+    return "\n".join(["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+                     + ["| " + " | ".join(r) + " |" for r in rows])
 
 
 def _md_table(rows, npeg):
+    """Tracking, contact and the keepout layers."""
     pegs = "ABC"[:npeg]
     head = ["run", "init RMS / max (mm)", "RMS / max (mm)"] + [f"contact {p} (λ)" for p in pegs] + \
-        [f"F end {'/'.join(pegs)} (N)", "snaps", "max abs y (mm)", "max stretch (%)", "max bend (%)",
-         f"gripper–{'/'.join(pegs)} center min (mm)", "in buffer", "L_near", "L_coll", "time (s)"]
-    lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+        [f"F end {'/'.join(pegs)} (N)", "snaps", f"gripper–{'/'.join(pegs)} center min (mm)", "in buffer",
+         "L_near", "L_coll", "updates / rollouts / failed", "time (s)"]
+    out = []
     for r in rows:
         cont = [("—" if c is None else f"{c[0]:.2f}–{c[1]:.2f}") for c in (r["contact"] or [None] * npeg)]
         cont += ["—"] * (npeg - len(cont))
         lp = r.get("loss_parts") or {}
-        cells = [r["run"],
-                 f"{_mm(r['init_rms'], 1)} / {_mm(r['init_max'], 1)}" if r["init_rms"] is not None else "—",
-                 f"{_mm(r['rms'], 3)} / {_mm(r['max'], 3)}" + ("" if r["ok"] else " (failed)"),
-                 *cont,
-                 " / ".join(f"{f:.2f}" for f in r["final_force"]) if r["final_force"] else "—",
-                 str(r["snaps"]), _mm(r["max_out_of_plane"], 3), f"{r['max_stretch'] * 100:.3f}",
-                 f"{r['max_bend_strain'] * 100:.1f}",
-                 " / ".join(f"{d * 1e3:.0f}" for d in r["min_center_distance"]) if r["min_center_distance"] else "—",
-                 " / ".join(f"{f:.2f}" for f in r["near_fraction"]) if r["near_fraction"] else "—",
-                 f"{lp['near']:.2e}" if "near" in lp else "—", f"{lp['collision']:.2e}" if "collision" in lp else "—",
-                 "—" if r["time"] is None else f"{r['time']:.0f}"]
-        lines.append("| " + " | ".join(cells) + " |")
-    return "\n".join(lines)
+        runs = f"{r['updates']} / {r['rollouts']} / {r['failed_rollouts']}" if r.get("trained") else "—"
+        out.append([r["run"],
+                    f"{_mm(r['init_rms'], 1)} / {_mm(r['init_max'], 1)}" if r["init_rms"] is not None else "—",
+                    f"{_mm(r['rms'], 3)} / {_mm(r['max'], 3)}" + ("" if r["ok"] else " (failed)"),
+                    *cont,
+                    " / ".join(f"{f:.2f}" for f in r["final_force"]) if r["final_force"] else "—",
+                    str(r["snaps"]),
+                    " / ".join(f"{d * 1e3:.0f}" for d in r["min_center_distance"]) if r["min_center_distance"] else "—",
+                    " / ".join(f"{f:.2f}" for f in r["near_fraction"]) if r["near_fraction"] else "—",
+                    f"{lp['near']:.2e}" if "near" in lp else "—",
+                    f"{lp['collision']:.2e}" if "collision" in lp else "—", runs,
+                    "—" if r["time"] is None else f"{r['time']:.0f}"])
+    return _table(head, out)
+
+
+def _md_physics(rows, mgL):
+    """Slips, penetration, stretch, bending and planarity (|y| <= PLANE_TOL: rod nodes and gripper)."""
+    import planar30 as P30
+    tol = P30.PLANE_TOL
+    head = ["run", "slips", "slip max ΔE (J) [/ mgL]", "slip max mid jump (mm)", "max penetration (mm)",
+            "max stretch (%)", "max bend (%)", "rod max abs y (mm)", "gripper max abs y (mm)",
+            "gripper max abs θ / yaw (rad)", f"in plane (≤ {tol * 1e3:g} mm)"]
+    out = []
+    for r in rows:
+        g = r.get("gripper_max_abs") or {}
+        flat = r["max_out_of_plane"] <= tol and g.get("y", 0.0) <= tol
+        out.append([r["run"], str(r["slips"]),
+                    f"{r['max_slip_energy']:.1e} [{r['max_slip_energy'] / mgL:.1e}]" if r["slips"] else "—",
+                    _mm(r["max_slip_mid_jump"], 3) if r["slips"] else "—",
+                    _mm(r["max_penetration"], 3), f"{r['max_stretch'] * 100:.3f}", f"{r['max_bend_strain'] * 100:.1f}",
+                    f"{r['max_out_of_plane'] * 1e3:.1e}", f"{g.get('y', 0.0) * 1e3:.1e}",
+                    f"{g.get('theta', 0.0):.1e} / {g.get('yaw', 0.0):.1e}", "yes" if flat else "NO"])
+    return _table(head, out)
+
+
+def mgl(cfg):
+    import planar30 as P30
+    return P30.rod_weight(cfg) * float(cfg.rod.rod_length)
 
 
 def scene_rows(scene, jobs):
@@ -408,9 +461,10 @@ def scene_rows(scene, jobs):
     cfg = TP.experiment_config(config_path(scene))
     env, cp = TP.make_env(cfg)
     out = BASE / scene
-    tgt = out / "targets" / f"{scene}.npz"
+    target = TARGET.get(scene, scene)
+    tgt = out / "targets" / f"{target}.npz"
     if not tgt.is_file():
-        return [], [], env, cp, cfg, None
+        return [], {}, env, cp, cfg, None
     z = np.load(tgt)
     ref = z["ref"]
     trec = read_json(tgt.with_suffix(".json"))
@@ -428,19 +482,20 @@ def scene_rows(scene, jobs):
             m = P30.measure(cfg, env, cp, np.load(out / "P1_free.npz")["U"], ref)
             rows.append(_row("no-peg plan replayed with the pegs", m))
             fig["replay"] = m
-    else:
+    elif scene == "P2":
         m = P30.measure(cfg, env, cp, z["U_ref"], ref)
         rows.append(_row("ffb design (reachability only)", m, wall=(trec.get("tracker") or {}).get("time")))
         fig["ffb"] = m
-    g = out / f"{scene}_greedy_state_greedy_s0.npz"
+    g = out / f"{target}_greedy_state_greedy_s0.npz"
     if g.is_file():
         js = read_json(g.with_suffix(".json"))
         m = P30.measure(cfg, env, cp, np.load(g)["U_final"], ref)
-        rows.append(_row(f"greedy (cap {GREEDY_CAP})", m, {k: v for k, v in js.items() if k != "init_rms"}))
+        rows.append(dict(_row(f"greedy (cap {GREEDY_CAP})", m, {k: v for k, v in js.items() if k != "init_rms"}),
+                         variant="greedy"))
         fig["greedy"] = m
     for variant, (_, _, seeds) in VARIANTS[scene].items():
         for seed in seeds:
-            f = out / f"{scene}_net_state_lbfgs_{variant}_s{seed}.npz"
+            f = out / f"{target}_net_state_lbfgs_{variant}_s{seed}.npz"
             if not f.is_file():
                 continue
             js = read_json(f.with_suffix(".json"))
@@ -448,38 +503,78 @@ def scene_rows(scene, jobs):
             rows.append(dict(_row(f"{LABELS[variant]}, s{seed}", m, js), variant=variant, seed=seed))
             if seed == 0 and variant in ("hold", "thread") and "ours" not in fig:
                 fig["ours"] = m
+                fig["ours_label"] = f"{LABELS[variant]}, s0"
     return rows, fig, env, cp, cfg, ref
 
 
+def _md_slip_compare(rows31, rows61, cfg):
+    """P1 greedy at nv = 31 and nv = 61: the slips (the discretization evidence)."""
+    mgL = mgl(cfg)
+    head = ["P1 greedy", "RMS / max (mm)", "snaps", "slips", "slip max ΔE (J) [/ mgL]", "slip max mid jump (mm)",
+            "held steps", "time (s)"]
+    out = []
+    for nv, rows in ((31, rows31), (NV_FINE, rows61)):
+        r = next((r for r in rows if r.get("variant") == "greedy"), None)
+        if r is None:
+            out.append([f"nv = {nv}"] + ["—"] * (len(head) - 1))
+            continue
+        out.append([f"nv = {nv}", f"{_mm(r['rms'], 3)} / {_mm(r['max'], 3)}", str(r["snaps"]), str(r["slips"]),
+                    f"{r['max_slip_energy']:.1e} [{r['max_slip_energy'] / mgL:.1e}]" if r["slips"] else "—",
+                    _mm(r["max_slip_mid_jump"], 3) if r["slips"] else "—",
+                    "—" if r.get("held_steps") is None else str(r["held_steps"]),
+                    "—" if r["time"] is None else f"{r['time']:.0f}"])
+    return _table(head, out)
+
+
 def summarize(jobs):
-    scenes = sorted({j.scene for j in jobs})
+    scenes = [s for s in SCENES if any(j.scene == s for j in jobs)]
     (BASE / "figures").mkdir(exist_ok=True)
     import planar30 as P30
-    md = [f"# Planar 30 cm path scenes: {BASE.name}", "",
+    import traj_opt as T
+    md = [f"# Planar 30 cm path scenes: {BASE.name} ({batch_mode()} batch)", "",
           f"Batch {BASE}, written {now()}. Every run measured by rolling its commands out again with the pegs "
           f"(scripts/exp2_P/planar30.py measure): contact = normal force above 2 % of the rod's weight; "
           f"gripper–peg = smallest distance of the clamp-edge samples from the peg axis (buffer: < 2 r_p = 30 mm, "
           f"collision layer: < 16 mm); L_near / L_coll with the config's weights whether or not they were trained on; "
-          f"time = training (or tracker) wall time.", ""]
+          f"time = training (or tracker) wall time. Snaps and slips under the config's newton.slip_* rule: a descent "
+          f"is a snap only if its energy drop exceeds 1e-3 mgL or the mid node jumps by more than 0.5 mm; below "
+          f"both it is a slip (accepted, counted). In plane: every rod node and the gripper within "
+          f"|y| ≤ {P30.PLANE_TOL * 1e3:g} mm (reported and checked, not a loss).", ""]
     out = {}
     for scene in scenes:
         rows, fig, env, cp, cfg, ref = scene_rows(scene, jobs)
         out[scene] = rows
-        md += [f"## {scene}", "", _md_table(rows, len(__import__('traj_opt').pegs_of(env))), ""]
+        npeg = len(T.pegs_of(env))
+        md += [f"## {scene}", "", "Tracking, contact, keepout:", "", _md_table(rows, npeg), "",
+               "Slips, penetration, stretch, planarity:", "", _md_physics(rows, mgl(cfg)), ""]
+        stops = [f"- {r['run']}: {r['stop']}" for r in rows if r.get("trained") and r.get("stop")]
+        if stops:
+            md += ["Why training stopped:", ""] + stops + [""]
         order = [k for k in ("ours", "greedy", "replay", "ffb") if k in fig]
         if order and ref is not None:
-            names = {"ours": LABELS[next(iter(VARIANTS[scene]))] + ", s0", "greedy": "greedy",
+            names = {"ours": fig.get("ours_label", "ours"), "greedy": "greedy",
                      "replay": "no-peg plan, replayed", "ffb": "ffb design"}
+            data = [(names[k], fig[k]) for k in order]
             stem = BASE / "figures" / f"{scene}_planar30"
-            P30.draw(cfg, env, cp, ref, [(names[k], fig[k]) for k in order], stem, f"{scene}: x-z plane")
-            md += [f"![{scene}](figures/{scene}_planar30.png)", ""]
+            P30.draw(cfg, env, cp, ref, data, stem, f"{scene}: x-z plane")
+            P30.draw_front(env, ref, data, BASE / "figures" / f"{scene}_front", f"{scene}: seen along y")
+            P30.draw_out_of_plane(data, BASE / "figures" / f"{scene}_y", f"{scene}: out of plane")
+            md += [f"![{scene}](figures/{scene}_planar30.png)", "",
+                   f"![{scene} front](figures/{scene}_front.png) ![{scene} y](figures/{scene}_y.png)", ""]
+        if scene == "P1" and any(j.scene == "P1n61" for j in jobs):
+            rows61 = scene_rows("P1n61", jobs)[0]
+            out["P1n61"] = rows61
+            md += [f"### Slips at nv = 31 and nv = {NV_FINE} (P1 greedy)", "",
+                   _md_slip_compare(rows, rows61, cfg), "",
+                   f"nv = {NV_FINE} halves the node spacing (5 mm against the 15 mm peg radius): if the slips are "
+                   f"the polygonal rod hopping a vertex over a peg, they get fewer and smaller.", ""]
     md += ["Notes:", "",
            "- greedy: the reference tracker on x, z, phi (path_tracking.track_reference); a step counts as held "
            "when no trial beats holding the pose, so its held-step count differs from the reference scripts' "
            "(which count only steps with every trial rejected); errors, trajectory and rejections agree.",
-           "- P1 reference numbers (analytic arc from the true m0): greedy with the pegs 0.92 / 4.5 mm; the no-peg "
-           "plan replayed with the pegs 3.4 / 8.2 mm, 2 snaps.",
-           "- P2 ffb design: proof that the target is reachable; not an initialization of ours."]
+           f"- Reference numbers under the slip rule (docs/planar30, P1 analytic arc from the true m0): {REFERENCE}.",
+           "- P2 ffb design: proof that the target is reachable; not an initialization of ours.",
+           "- ours: the network's angle rates scaled x10 (train.rate_scale, a preconditioner); planar penalty off."]
     (BASE / "summary.md").write_text("\n".join(md) + "\n")
     write_json(BASE / "summary.json", out)
     return out
@@ -493,7 +588,7 @@ def init_check(scenes):
     from types import SimpleNamespace
     import train_path as TP
     import planar30 as P30
-    jobs = [j for j in plan(scenes) if j.method == "targets"]
+    jobs = [j for j in plan(scenes) if j.method == "targets" and j.scene in scenes]
     CONTROL.mkdir(parents=True, exist_ok=True)
     (CONTROL / "jobs").mkdir(exist_ok=True)
     procs = []
@@ -562,23 +657,40 @@ def init_check(scenes):
 
 # ---------------------------------------------------------------- prepare
 
-def prepare(scenes, trial=False):
+def fine_config(text):
+    """The P1 config with nv = NV_FINE (and its own experiment name)."""
+    for a, b in (("  nv: 31\n", f"  nv: {NV_FINE}\n"),
+                 ("experiment_name: path_P1_planar30\n", f"experiment_name: path_P1n{NV_FINE}_planar30\n")):
+        if text.count(a) != 1:
+            raise SystemExit(f"cannot derive the nv = {NV_FINE} config: {a.strip()!r} not found once")
+        text = text.replace(a, b)
+    return f"# written by planar30_batch.py prepare: {CONFIGS['P1']} with nv = {NV_FINE}\n" + text
+
+
+def prepare(scenes, mode="full"):
     if (BASE / "config").exists():
         raise SystemExit(f"Batch directory already prepared: {BASE}; use --resume")
     (BASE / "config").mkdir(parents=True)
     for scene in scenes:
         shutil.copy2(ROOT / "configs" / CONFIGS[scene], config_path(scene))
         (BASE / scene).mkdir(exist_ok=True)
+        for extra in EXTRA.get(scene, ()):
+            config_path(extra).write_text(fine_config(config_path(scene).read_text()))
+            (BASE / extra).mkdir(exist_ok=True)
     for name in ("figures", "logs"):
         (BASE / name).mkdir(exist_ok=True)
     git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout  # noqa: E731
     (BASE / "config" / "git.txt").write_text(f"commit {git('rev-parse', 'HEAD')}branch {git('branch', '--show-current')}"
                                              f"status\n{git('status', '--porcelain', '--', 'src', 'scripts', 'configs')}")
     (BASE / "config" / "git.diff").write_text(git("diff", "HEAD", "--", "src", "scripts", "configs"))
-    write_json(BASE / "scenes.json", {"scenes": list(scenes), "python": sys.executable, "prepared": now()})
-    if trial:
-        write_json(BASE / "smoke.json", {"jobs": ["P1_targets", "P1_hold_s0"],
-                                         "extra": ["--max-rollouts", "3", "--epochs", "2", "--no-gif"]})
+    write_json(BASE / "scenes.json", {"scenes": list(scenes), "python": sys.executable, "prepared": now(),
+                                      "mode": mode})
+    if mode == "trial":
+        write_json(BASE / "subset.json", {"mode": "trial", "jobs": ["P1_targets", "P1_hold_s0"],
+                                          "extra": ["--max-rollouts", "3", "--epochs", "2", "--no-gif"]})
+    elif mode == "check":
+        write_json(BASE / "subset.json", {"mode": "check", "jobs": [j for j in CHECK_JOBS if j.split("_")[0]
+                                                                   in all_scenes(scenes)]})
 
 
 def main():
@@ -588,17 +700,19 @@ def main():
     ap.add_argument("--directory", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--hours", type=float, default=24.0, help="hard deadline of the supervisor")
-    ap.add_argument("--scenes", choices=tuple(CONFIGS), nargs="+")
-    ap.add_argument("--trial", action="store_true", help="prepare: one short job (P1 targets + P1 hold s0, 3 rollouts)")
+    ap.add_argument("--scenes", choices=SCENES, nargs="+")
+    group = ap.add_mutually_exclusive_group()
+    group.add_argument("--trial", action="store_true", help="prepare: one short job (P1 targets + P1 hold s0, 3 rollouts)")
+    group.add_argument("--check", action="store_true", help="prepare: the validation batch (module docstring)")
     args = ap.parse_args()
     BASE = args.directory.resolve()
     CONTROL = BASE / "logs"
     saved = read_json(BASE / "scenes.json").get("scenes")
     if saved and args.scenes and set(saved) != set(args.scenes):
         ap.error(f"scene selection differs from the prepared batch ({saved})")
-    scenes = tuple(args.scenes or saved or CONFIGS)
+    scenes = tuple(args.scenes or saved or SCENES)
     if args.action == "prepare":
-        prepare(scenes, args.trial)
+        prepare(scenes, "trial" if args.trial else "check" if args.check else "full")
         return
     if args.action == "init-check":
         if not (BASE / "config").exists():

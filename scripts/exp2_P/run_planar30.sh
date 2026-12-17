@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
 # Planar 30 cm path scenes P1 / P2 (configs/task_path_P*_planar30.yaml): designed motions, greedy, ours
 # and its ablations (scripts/exp2_P/planar30_batch.py). Batch runs/exp2_P/planar30_<YYYYMMDD-HHMM>, tmux
-# session exp2_planar30; the session stays open at the end until Enter is pressed.
+# session exp2_planar30; the validation batch (--check) runs/exp2_P/planar30_check_<YYYYMMDD-HHMM>, tmux
+# session exp2_planar30_check. A session stays open at the end until Enter is pressed.
 #
 #   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2]                 start a new batch
+#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --check         the validation batch: P1 targets, free +
+#                                                                        replay, greedy, ours hold s0; P1 greedy at
+#                                                                        nv = 61; P2 targets, ours thread s0
+#                                                                        (full rollout budget)
 #   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --plan [DIR]    list the jobs, run nothing
-#   bash scripts/exp2_P/run_planar30.sh --resume DIR                     continue a stopped batch (done jobs skipped)
+#   bash scripts/exp2_P/run_planar30.sh --resume DIR                     continue a stopped batch (done jobs skipped;
+#                                                                        a check batch in its own session)
 #   bash scripts/exp2_P/run_planar30.sh --trial DIR                      one short job (P1 targets + P1 hold s0,
 #                                                                        3 rollouts) in DIR
 #   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --init-check DIR
@@ -19,7 +25,7 @@ workers=${PLANAR30_WORKERS:-6}
 session=exp2_planar30
 batch_py=scripts/exp2_P/planar30_batch.py
 usage() {
-    printf 'Usage: bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] [--plan [DIR] | --resume DIR | --trial DIR | --init-check DIR]\n' >&2
+    printf 'Usage: bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] [--check | --plan [DIR] | --resume DIR | --trial DIR | --init-check DIR]\n' >&2
     exit 2
 }
 find_python() {
@@ -69,21 +75,27 @@ case ${1:-} in
         exec "$python_bin" "$batch_py" init-check --directory "$2" "${scenes[@]}" ;;
 esac
 
-trial=0
+mode=full
 if [[ $# -eq 0 ]]; then
     batch="runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)"
     new=1
+elif [[ $# -eq 1 && $1 == --check ]]; then
+    batch="runs/exp2_P/planar30_check_$(date +%Y%m%d-%H%M)"
+    new=1
+    mode=check
 elif [[ $# -eq 2 && $1 == --resume ]]; then
     [[ -d $2/logs && -f $2/scenes.json ]] || { printf '%s is not a planar30 batch.\n' "$2" >&2; exit 1; }
     batch=$2
     new=0
+    mode=$("$python_bin" -c 'import json, sys; print(json.load(open(sys.argv[1])).get("mode", "full"))' "$2/scenes.json")
 elif [[ $# -eq 2 && $1 == --trial ]]; then
     batch=$2
     new=1
-    trial=1
+    mode=trial
 else
     usage
 fi
+[[ $mode == check ]] && session=exp2_planar30_check
 command -v tmux >/dev/null 2>&1 || { printf 'tmux is required to start the planar30 batch.\n' >&2; exit 1; }
 if tmux has-session -t "=$session" 2>/dev/null; then
     printf 'tmux session %s already exists (attach: tmux attach -t %s); not starting another batch.\n' "$session" "$session" >&2
@@ -94,7 +106,7 @@ if [[ $new -eq 1 && -e $batch/config ]]; then
     exit 1
 fi
 dirty=$(git status --porcelain -- src scripts configs)
-if [[ -n $dirty && $trial -eq 0 && -z ${PLANAR30_ALLOW_DIRTY:-} ]]; then
+if [[ -n $dirty && $mode != trial && -z ${PLANAR30_ALLOW_DIRTY:-} ]]; then
     printf 'src/, scripts/ or configs/ have uncommitted changes (recorded in DIR/config/git.diff):\n%s\n' "$dirty"
     printf 'Continue with this worktree? [y/N] '
     read -r reply
@@ -110,7 +122,7 @@ fi
 root=$PWD
 if [[ $new -eq 1 ]]; then
     prep=()
-    [[ $trial -eq 1 ]] && prep=(--trial)
+    [[ $mode != full ]] && prep=("--$mode")
     "$python_bin" "$batch_py" prepare --directory "$batch" "${scenes[@]}" "${prep[@]}"
 fi
 printf -v command '%q ' "$python_bin" "$root/$batch_py" run --workers "$workers" --directory "$batch" "${scenes[@]}"
