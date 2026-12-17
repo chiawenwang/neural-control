@@ -135,6 +135,19 @@
   - greedy 卡住时夹爪已经贴到 B 表面（离中心 15 mm）。在你的实现里，它应当被碰撞层拒绝并停在缓冲层里。请报告这一点。
 - **论文里的对比**：greedy 和 ours（穿缝初始化，3 个 seed）；s0 上的消融：缓冲层惩罚关、hold 初始化。ffb 只证明 target 可达，不作初始化；planar_penalty 已关闭。
 
+## 4b. 论文实验 2 换用这两个场景（`run_planar30.sh --paper`，2026-12-17）
+
+用来替换论文里原来 P1 / P2 的数据。设计照搬 `scripts/exp2_P/exp2_batch.py`（原来写进论文的实验 2）：
+
+- 7 种方法：ours（网络、state 梯度、L-BFGS）、proxy L-BFGS、proxy Adam、state Adam、直接速率、末端位姿微调（20 / 60 步）。
+  - 网络的 4 种跑 seed 0–4。
+  - 直接速率和末端位姿没有随机性（初始化固定，参数化也没有随机初值），各跑 1 次。
+- 初始化：P1 hold，P2 穿缝（以前是加扰动的设计运动；这里按之前的决定不用 greedy 设计运动做初始化）。
+- H1：每个 seed 在初始化处和 ours 训练后的运动上各做一次（4 个方向）。P1 的 hold 初始化下杆不碰钉子、夹爪不动，proxy 在那里是精确的，所以初始化处的 H1 对 P1 说明不了问题，以训练后的运动为准。
+- greedy、target、P1 无钉子方案及回放、P1 的 nv = 61 对比、P2 两个 s0 消融（去掉缓冲层惩罚、hold 初始化）。
+- 协议沿用 `exp2_batch.PROTOCOL`：250 次 rollout、失败上限 20、Adam lr 3e-5，写进批次目录里的 config 副本（仓库里的 config 不变）。
+- 验证批次在 500 次 rollout 下的参考：P1 ours 0.593 mm（250 次时 0.623）；P2 ours 0.192 mm（250 次时 0.420，到第 250 次已有 16 次失败）。
+
 ## 5. 输出
 
 1. 两个新 config 和 `cord_2mm` 预设。

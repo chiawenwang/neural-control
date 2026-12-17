@@ -748,8 +748,8 @@ def setup(args, cfg):
         window = int(getattr(args, "window", 20) or 20)
         param = T.EndPose(M, k, calib[0], u0, window)
         xi0 = np.zeros(k)
-        init_info = {"init": "designed + end pose offset 0", "window": window,
-                     "calibration": {kk: calib[1][kk] for kk in ("attempt", "scale", "rms", "rms_band")}}
+        init_info = {"init": f"{init} + end pose offset 0", "window": window,
+                     "calibration": {kk: calib[1].get(kk) for kk in ("attempt", "scale", "rms", "rms_band")}}
         label = f"endpose{window}"
     else:
         param = T.make_parameterization(cfg.train.param, M, k, hidden=int(cfg.train.get("hidden", 64)),
@@ -1217,7 +1217,8 @@ def cmd_greedy(args):
 # ---------------------------------------------------------------- check (H1)
 
 def cmd_check(args):
-    """Gradient check at the common initialization (paper Sec. VII-C, H1), trajectory objective.
+    """Gradient check at the common initialization (paper Sec. VII-C, H1), trajectory objective;
+    with ``--xi-from``, at a trained motion instead (report suffix ``_final``).
 
     Directional derivatives of L along ``--dirs`` random unit directions of
     xi: state-based and frozen-tangent gradients against central differences
@@ -1230,18 +1231,27 @@ def cmd_check(args):
     if args.param is not None:
         cfg["train"]["param"] = args.param
     S = setup(args, cfg)
+    at = "init"
+    if args.xi_from is not None:                 # a trained motion of the same scene, param and seed
+        xi = np.load(args.xi_from)["xi_final"]
+        if xi.shape != S["xi0"].shape:
+            raise SystemExit(f"{args.xi_from}: xi_final has {xi.shape}, the parameterization {S['xi0'].shape}")
+        S["xi0"], at = xi, "final"
     env = S["env"]
     env.tol *= float(args.tol_factor)
     rng = np.random.default_rng(args.seed + 77)
-    rep = {"target": args.target, "param": cfg.train.param, "P": int(S["param"].P), "tol": env.tol,
+    rep = {"target": args.target, "param": cfg.train.param, "init": args.init, "at": at,
+           "xi_from": None if args.xi_from is None else str(args.xi_from), "P": int(S["param"].P), "tol": env.tol,
            "h": args.h, "dirs": []}
+    project = cfg.train.workspace == "project"   # the commands as training makes them
 
     def mk(gm, param=None):
         return T.Evaluator(env, S["checkpoint"], param or S["param"], S["u0"], S["k_end"],
-                           objective=S["objective"], reject_snap=True, grad_method=gm, ws_bounds=None,
+                           objective=S["objective"], reject_snap=True, grad_method=gm,
+                           ws_bounds=S["ws"] if project else None,
                            state_penalty=S["state_penalty"], stability_penalty=S["stability_penalty"],
-                           workspace="off", stop_rms=-1, max_rollouts=10 ** 9, max_failures=10 ** 9,
-                           verbose=False)
+                           workspace="project" if project else "off", stop_rms=-1, max_rollouts=10 ** 9,
+                           max_failures=10 ** 9, verbose=False)
     evs = {}
     for gm in GRAD_METHODS:
         e = mk(gm)
@@ -1293,7 +1303,7 @@ def cmd_check(args):
               f"last rate {rel[-1]:.2e}")
     out = Path(args.checks_out) if args.checks_out else Path(args.out) / "checks"
     out.mkdir(parents=True, exist_ok=True)
-    f = out / f"check_{args.target}_{cfg.train.param}_s{args.seed}.json"
+    f = out / f"check_{args.target}_{cfg.train.param}_s{args.seed}{'_final' if at == 'final' else ''}.json"
     rep["repro"] = start_record(cfg, args.seed, out, f.stem)["repro"]
     json.dump(rep, open(f, "w"), indent=1, default=_json_default)
     print(f"   -> {f}")
@@ -1625,6 +1635,9 @@ def main():
         ap.add_argument("--target", required=True)
         ap.add_argument("--seed", type=int, default=0, help="initialization seed")
         ap.add_argument("--param", choices=T.PARAMETERIZATIONS, default=None)
+        ap.add_argument("--init", choices=("designed", "exact", "hold", "polyline"), default="designed",
+                        help="designed: the common (perturbed, calibrated) initialization; exact: the designed "
+                             "motion itself; hold: the start pose throughout; polyline: the target's init_polyline")
     if cmd == "train":
         ap.add_argument("--optimizer", choices=T.OPTIMIZERS, default=None)
         ap.add_argument("--grad-method", dest="grad_method", choices=GRAD_METHODS, default=None)
@@ -1640,9 +1653,6 @@ def main():
         ap.add_argument("--no-gif", dest="no_gif", action="store_true")
         ap.add_argument("--batch-output", action="store_true",
                         help="results directly in --out, no run log or GIF (batch runs)")
-        ap.add_argument("--init", choices=("designed", "exact", "hold", "polyline"), default="designed",
-                        help="designed: the common (perturbed, calibrated) initialization; exact: the designed "
-                             "motion itself; hold: the start pose throughout; polyline: the target's init_polyline")
         ap.add_argument("--no-planar-penalty", dest="no_planar_penalty", action="store_true",
                         help="train.planar_penalty off")
         ap.add_argument("--no-near-penalty", dest="no_near_penalty", action="store_true",
@@ -1660,6 +1670,9 @@ def main():
         ap.add_argument("--h", type=float, default=1e-6, help="central-difference step in xi")
         ap.add_argument("--tol-factor", dest="tol_factor", type=float, default=1e-3)
         ap.add_argument("--checks-out", type=Path, help="directory of the check report (default OUT/checks)")
+        ap.add_argument("--xi-from", dest="xi_from", type=Path, default=None,
+                        help="check at the xi_final of this run's .npz (same scene, param and seed) instead of "
+                             "the initialization; the report gets the suffix _final")
     if cmd == "figure":
         ap.add_argument("--npz", required=True)
         ap.add_argument("--stem", default=None)

@@ -9,7 +9,14 @@
 #                                                                        replay, greedy, ours hold s0; P1 greedy at
 #                                                                        nv = 61; P2 targets, ours thread s0
 #                                                                        (full rollout budget)
+#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --paper         experiment 2 of the paper on these scenes
+#                                                                        (planar30_batch.py --paper: 7 methods x 5
+#                                                                        seeds, H1, greedy, ablations; 250 rollouts):
+#                                                                        runs/exp2_P/planar30_paper_<YYYYMMDD-HHMM>,
+#                                                                        tmux session exp2_planar30_paper
 #   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --plan [DIR]    list the jobs, run nothing
+#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --plan --paper  the --paper jobs (prepared in a temporary
+#                                                                        directory, removed after)
 #   bash scripts/exp2_P/run_planar30.sh --resume DIR                     continue a stopped batch (done jobs skipped;
 #                                                                        a check batch in its own session)
 #   bash scripts/exp2_P/run_planar30.sh --trial DIR                      one short job (P1 targets + P1 hold s0,
@@ -25,7 +32,7 @@ workers=${PLANAR30_WORKERS:-6}
 session=exp2_planar30
 batch_py=scripts/exp2_P/planar30_batch.py
 usage() {
-    printf 'Usage: bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] [--check | --plan [DIR] | --resume DIR | --trial DIR | --init-check DIR]\n' >&2
+    printf 'Usage: bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] [--check | --paper | --plan [DIR | --paper] | --resume DIR | --trial DIR | --init-check DIR]\n' >&2
     exit 2
 }
 find_python() {
@@ -68,6 +75,15 @@ python_bin=$(find_python)
 case ${1:-} in
     --plan)
         [[ $# -le 2 ]] || usage
+        if [[ ${2:-} == --paper ]]; then
+            dry=$(mktemp -d "${TMPDIR:-/tmp}/planar30_paper_plan.XXXXXX")
+            trap 'rm -rf "$dry"' EXIT
+            "$python_bin" "$batch_py" prepare --directory "$dry/batch" --paper "${scenes[@]}"
+            "$python_bin" "$batch_py" plan --workers "$workers" --directory "$dry/batch" "${scenes[@]}"
+            printf '(dry run, prepared in %s and removed now; protocol in the batch configs:)\n' "$dry/batch"
+            grep -h '^# written by planar30_batch.py prepare --paper' "$dry"/batch/config/*.yaml | sort -u
+            exit 0
+        fi
         dir=${2:-runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)}
         exec "$python_bin" "$batch_py" plan --workers "$workers" --directory "$dir" "${scenes[@]}" ;;
     --init-check)
@@ -83,6 +99,10 @@ elif [[ $# -eq 1 && $1 == --check ]]; then
     batch="runs/exp2_P/planar30_check_$(date +%Y%m%d-%H%M)"
     new=1
     mode=check
+elif [[ $# -eq 1 && $1 == --paper ]]; then
+    batch="runs/exp2_P/planar30_paper_$(date +%Y%m%d-%H%M)"
+    new=1
+    mode=paper
 elif [[ $# -eq 2 && $1 == --resume ]]; then
     [[ -d $2/logs && -f $2/scenes.json ]] || { printf '%s is not a planar30 batch.\n' "$2" >&2; exit 1; }
     batch=$2
@@ -96,6 +116,7 @@ else
     usage
 fi
 [[ $mode == check ]] && session=exp2_planar30_check
+[[ $mode == paper ]] && session=exp2_planar30_paper
 command -v tmux >/dev/null 2>&1 || { printf 'tmux is required to start the planar30 batch.\n' >&2; exit 1; }
 if tmux has-session -t "=$session" 2>/dev/null; then
     printf 'tmux session %s already exists (attach: tmux attach -t %s); not starting another batch.\n' "$session" "$session" >&2

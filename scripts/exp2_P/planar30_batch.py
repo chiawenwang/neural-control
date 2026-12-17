@@ -17,6 +17,18 @@ angle rates x10, train.rate_scale):
          lambda, then held), seeds 0-2; on seed 0 the buffer penalty off, and ours from hold.
 ``--check`` (prepare): only P1 targets / free / greedy / ours hold s0, P1n61 targets / free / greedy,
 P2 targets / ours thread s0, with the full rollout budget -- a validation batch.
+
+``--paper`` (prepare): experiment 2 of the paper (scripts/exp2_P/exp2_batch.py: its methods, seeds,
+H1 and protocol) on these scenes, to replace the P1 / P2 data of the paper.  Per scene, from the
+scene's initialization (P1 hold, P2 thread): the 7 methods of exp2_batch.METHODS -- ours (network,
+state gradient, L-BFGS), proxy L-BFGS, proxy Adam, state Adam, direct rates, end pose tuned over 20
+and 60 steps -- the network ones on seeds 0-4, the deterministic ones (direct rates, end pose: the
+initialization and the parameterization have no randomness) once; H1 on seeds 0-4 at the
+initialization and at ours' trained motion of the seed (at P1's hold initialization the rod never
+touches a peg and the proxy is exact, so H1 there says nothing); greedy, the targets, P1's no-peg
+plan and its replay, P1 at nv = 61, P2's ablations on seed 0 (buffer penalty off, hold
+initialization).  The protocol of exp2_batch.PROTOCOL is written into the batch's configs:
+250 rollouts, 20 infeasible trials, Adam lr 3e-5 (PAPER_PROTOCOL).
 Every job but targets waits for its scene's targets.  The supervisor keeps up to --workers jobs
 running, skips completed ones (a second ``run`` resumes), stops cleanly on SIGINT/SIGTERM and at
 the end writes summary.md / summary.json and figures/ (one x-z figure per scene, TRO style).
@@ -58,6 +70,33 @@ CHECK_JOBS = ["P1_targets", "P1_free", "P1_greedy", "P1_hold_s0", "P1n61_targets
               "P2_targets", "P2_thread_s0"]
 SEEDS = range(3)
 GREEDY_CAP = 0.01
+#: --paper: experiment 2 of the paper on these scenes (exp2_batch.METHODS / PROTOCOL / SEEDS)
+PAPER_SEEDS = range(5)
+PAPER_PROTOCOL = {"max_rollouts": 250, "max_failures": 20, "adam_lr": 3.0e-5}
+PAPER_INIT = {"P1": "hold", "P2": "polyline"}
+#: method -> (train_path.py train flags, result label, stochastic: seeds 0-4, else seed 0 only)
+PAPER_METHODS = {
+    "state_lbfgs": (["--param", "net", "--grad-method", "state", "--optimizer", "lbfgs"], "net_state_lbfgs", True),
+    "proxy_lbfgs": (["--param", "net", "--grad-method", "proxy", "--grad-impl", "reverse", "--optimizer", "lbfgs"],
+                    "net_proxy_lbfgs", True),
+    "proxy_adam": (["--param", "net", "--grad-method", "proxy", "--grad-impl", "reverse", "--optimizer", "adam"],
+                   "net_proxy_adam", True),
+    "state_adam": (["--param", "net", "--grad-method", "state", "--optimizer", "adam"], "net_state_adam", True),
+    "rates": (["--param", "rates", "--grad-method", "state", "--optimizer", "lbfgs"], "rates_state_lbfgs", False),
+    "tuned20": (["--param", "endpose", "--window", "20", "--grad-method", "state", "--optimizer", "lbfgs"],
+                "endpose20_state_lbfgs", False),
+    "tuned60": (["--param", "endpose", "--window", "60", "--grad-method", "state", "--optimizer", "lbfgs"],
+                "endpose60_state_lbfgs", False),
+}
+#: --paper ablations of ours on seed 0: method -> (scene, --init, extra flags, tag)
+PAPER_ABLATIONS = {"nonear": ("P2", "polyline", ["--no-near-penalty"], "_nonear"),
+                   "hold": ("P2", "hold", [], "_hold")}
+PAPER_LABELS = {"state_lbfgs": "ours (state, L-BFGS)", "proxy_lbfgs": "proxy, L-BFGS", "proxy_adam": "proxy, Adam",
+                "state_adam": "state, Adam", "rates": "direct rates", "tuned20": "end pose, 20 steps",
+                "tuned60": "end pose, 60 steps", "nonear": "ours, no buffer penalty", "hold": "ours, hold init"}
+METHOD_ORDER = (*PAPER_METHODS, "nonear", "hold", "greedy")
+COLORS = dict(zip(METHOD_ORDER, ("#0b5394", "#6fa8dc", "#e69138", "#b45f06", "#6aa84f", "#a64d79", "#741b47",
+                                 "#999999", "#cccccc", "#444444")))
 #: ours per scene: variant -> (train --init, extra flags, seeds)
 VARIANTS = {
     "P1": {"hold": ("hold", [], SEEDS)},
@@ -103,6 +142,40 @@ def config_path(scene):
     return BASE / "config" / CONFIGS[scene]
 
 
+@dataclass(frozen=True)
+class Run:
+    """One training run of a scene: its job method, seed, train_path.py flags, result stem, label."""
+    method: str
+    seed: int
+    flags: tuple
+    stem: str
+    label: str
+
+
+def training_runs(scene):
+    """The training runs of ``scene`` in this batch's mode (``--paper``: PAPER_*; else VARIANTS)."""
+    target = TARGET.get(scene, scene)
+    runs = []
+    if batch_mode() == "paper":
+        if scene not in PAPER_INIT:
+            return []
+        for method, (flags, label, stochastic) in PAPER_METHODS.items():
+            for seed in (PAPER_SEEDS if stochastic else (0,)):
+                runs.append(Run(method, seed, ("--init", PAPER_INIT[scene], *flags), f"{target}_{label}_s{seed}",
+                                f"{PAPER_LABELS[method]}, s{seed}"))
+        for method, (sc, init, extra, tag) in PAPER_ABLATIONS.items():
+            if sc == scene:
+                runs.append(Run(method, 0, ("--init", init, *PAPER_METHODS["state_lbfgs"][0], *extra, "--tag", tag),
+                                f"{target}_net_state_lbfgs{tag}_s0", f"{PAPER_LABELS[method]}, s0"))
+        return runs
+    for variant, (init, flags, seeds) in VARIANTS[scene].items():
+        for seed in seeds:
+            runs.append(Run(variant, seed, ("--init", init, "--param", "net", "--grad-method", "state",
+                                            "--optimizer", "lbfgs", *flags, "--tag", f"_{variant}"),
+                            f"{target}_net_state_lbfgs_{variant}_s{seed}", f"{LABELS[variant]}, s{seed}"))
+    return runs
+
+
 def scene_jobs(scene):
     out = BASE / scene
     target = TARGET.get(scene, scene)
@@ -114,14 +187,21 @@ def scene_jobs(scene):
                 out / f"{target}_greedy_state_greedy_s0.json", 5 + 10 * (scene in EXTRA.get("P1", ())), after)]
     if target == "P1":
         jobs.append(Job(scene, "free", None, PLANAR + ["free"] + args, out / f"{target}_replay.json", 50, after))
-    for variant, (init, flags, seeds) in VARIANTS[scene].items():
-        for seed in seeds:
-            jobs.append(Job(scene, variant, seed,
-                            TRAIN + ["train", "--batch-output", "--seed", str(seed), "--tag", f"_{variant}",
-                                     "--init", init, "--param", "net", "--grad-method", "state",
-                                     "--optimizer", "lbfgs"] + flags + args,
-                            out / f"{scene}_net_state_lbfgs_{variant}_s{seed}.json", 20 - seed + 5 * (scene == "P2"),
-                            after))
+    for r in training_runs(scene):
+        first = r.method in ("state_lbfgs", "hold", "thread")      # ours first: H1 at its motion waits for it
+        jobs.append(Job(scene, r.method, r.seed,
+                        TRAIN + ["train", "--batch-output", "--seed", str(r.seed), *r.flags] + args,
+                        out / f"{r.stem}.json", 20 - r.seed + 5 * (scene == "P2") + 10 * first, after))
+    if batch_mode() == "paper" and scene in PAPER_INIT:          # H1 (exp2_batch): at the init and at ours' motion
+        checks = BASE / "checks" / scene
+        for seed in PAPER_SEEDS:
+            h1 = TRAIN + ["check", "--seed", str(seed), "--init", PAPER_INIT[scene], "--dirs", "4",
+                          "--checks-out", str(checks)] + args
+            ours = out / f"{target}_{PAPER_METHODS['state_lbfgs'][1]}_s{seed}.npz"
+            jobs += [Job(scene, "H1", seed, h1, checks / f"check_{target}_net_s{seed}.json", 2, after),
+                     Job(scene, "H1final", seed, h1 + ["--xi-from", str(ours)],
+                         checks / f"check_{target}_net_s{seed}_final.json", 1,
+                         after + (f"{scene}_state_lbfgs_s{seed}",))]
     return jobs
 
 
@@ -141,7 +221,7 @@ def plan(scenes=SCENES):
 
 
 def batch_mode():
-    return read_json(BASE / "subset.json").get("mode", "full")
+    return read_json(BASE / "scenes.json").get("mode") or read_json(BASE / "subset.json").get("mode", "full")
 
 
 def read_json(path):
@@ -165,6 +245,8 @@ def complete(job):
         return job.result.with_suffix(".npz").is_file()
     if job.method == "free":
         return job.result.with_suffix(".npz").is_file()
+    if job.method in ("H1", "H1final"):
+        return bool(r.get("repro")) and isinstance(r.get("dirs"), list)
     if r.get("status") != "done":
         return False
     try:
@@ -274,6 +356,9 @@ def show_status(jobs):
                   f"criteria {'ok' if r.get('criteria_ok') else 'NOT met'}")
         elif j.method == "free":
             print(f"  {j.key:28} replay {r.get('rms', float('nan')) * 1e3:.2f} / {r.get('max', float('nan')) * 1e3:.2f}")
+        elif j.method in ("H1", "H1final"):
+            print(f"  {j.key:28} H1 rel. err median: state {r.get('state_relerr_median', float('nan')):.1e}, "
+                  f"proxy {r.get('proxy_relerr_median', float('nan')):.1e}")
         else:
             rms, mx = r.get("final_rms"), r.get("final_max_err")
             print(f"  {j.key:28} " + (f"{rms * 1e3:.3f} / {mx * 1e3:.3f}" if rms is not None else "—")
@@ -399,6 +484,7 @@ def _row(label, m, js=None, wall=None):
             "ws_projected": js.get("ws_projected_trials"), "ws_rejected": js.get("ws_rejected_trials"),
             "clipped_steps": js.get("final_clipped_steps"),
             "held_steps": js.get("held_steps"), "rejected": js.get("rejected"),
+            "snap_rejections": js.get("snap_rejections"),
             "time": js.get("train_time", wall)}
 
 
@@ -485,6 +571,151 @@ def _md_gripper(rows, ws):
     return _table(head, out)
 
 
+# ---------------------------------------------------------------- --paper: experiment 2's tables and figures
+
+LEVELS_MM = (3, 1, .3, .1, .05)
+
+
+def _trace(stem):
+    """``(rollouts, RMS)`` of every admissible trial of a run, in order (exp2_report.recorded_errors)."""
+    import numpy as np
+    r = read_json(stem.with_suffix(".json"))
+    log = r.get("evals") or {}
+    rms = np.asarray(log.get("rms", []), dtype=float)
+    ok = np.asarray(log.get("ok", []), dtype=bool) & np.isfinite(rms)
+    return np.asarray(log.get("rollouts", []))[ok], rms[ok]
+
+
+def _median(v, fmt="{:.3g}"):
+    from statistics import median
+    v = [x for x in v if x is not None]
+    return fmt.format(median(v)) if v else "—"
+
+
+def _md_methods(rows, scene):
+    """Experiment 2's method table (exp2_report.markdown) with the planar30 checks."""
+    head = ["method", "runs", "solved", "robust", "reached stop tolerance", "median RMS / max (mm)",
+            "median rollouts", "snap rejections", "infeasible", "smallest min eig J_ff", "in plane"]
+    out = []
+    for method in METHOD_ORDER:
+        rs = [r for r in rows if r.get("variant") == method]
+        if not rs:
+            continue
+        tol = sum(" <= stop_rms " in (r.get("stop") or "") for r in rs)
+        eig = [r.get("min_stiffness_eig") for r in rs if r.get("min_stiffness_eig") is not None]
+        flat = sum(r["max_out_of_plane"] <= 1e-3 and (r.get("gripper_max_abs") or {}).get("y", 0) <= 1e-3 for r in rs)
+        name = PAPER_LABELS.get(method, method) + ("" if method == "greedy" or PAPER_METHODS.get(method, (0, 0, 1))[2]
+                                                   else " (deterministic: 1 run)")
+        out.append([name, str(len(rs)), str(sum(bool(r.get("solved")) for r in rs)),
+                    "—" if method == "greedy" else str(sum(bool(r.get("robust")) for r in rs)),
+                    "—" if method == "greedy" else str(tol),
+                    f"{_median([1e3 * r['rms'] for r in rs])} / {_median([1e3 * r['max'] for r in rs])}",
+                    _median([r.get("rollouts") for r in rs], "{:.0f}"),
+                    str(sum(r.get("snap_rejections") or 0 for r in rs)),
+                    str(sum(r.get("failed_rollouts") or 0 for r in rs)),
+                    f"{min(eig):.2g}" if eig else "—", f"{flat}/{len(rs)}"])
+    return _table(head, out)
+
+
+def _md_hits(rows, scene):
+    """Runs below each error line and the median rollouts to the first hit (exp2_report)."""
+    import numpy as np
+    head = ["method"] + [f"{lv:g} mm" for lv in LEVELS_MM]
+    out = []
+    for method in METHOD_ORDER:
+        rs = [r for r in rows if r.get("variant") == method and r.get("stem")]
+        if not rs:
+            continue
+        cells = []
+        for lv in LEVELS_MM:
+            hits = []
+            for r in rs:
+                x, y = _trace(BASE / scene / r["stem"])
+                h = np.flatnonzero(y <= lv / 1000)
+                if len(h):
+                    hits.append(float(x[h[0]]))
+            cells.append(f"{len(hits)}/{len(rs)} · {_median(hits, '{:.0f}')}")
+        out.append([PAPER_LABELS.get(method, method)] + cells)
+    return _table(head, out)
+
+
+def _md_h1(scene):
+    """H1: the state and proxy gradients against central differences, at the initialization and at ours' motion."""
+    target = TARGET.get(scene, scene)
+    head = ["seed", "at", "state median rel. err", "state max", "proxy median rel. err",
+            "sign errors state / proxy", "proxy vs state per rate, before / after the first contact"]
+    out = []
+    for seed in PAPER_SEEDS:
+        for at, suffix in (("init", ""), ("ours' motion", "_final")):
+            r = read_json(BASE / "checks" / scene / f"check_{target}_net_s{seed}{suffix}.json")
+            if not r:
+                continue
+            d = r.get("dirs", [])
+            pr = r.get("per_rate") or {}
+            f = lambda v: "—" if v is None else f"{v:.2g}"  # noqa: E731
+            out.append([str(seed), at, f(r.get("state_relerr_median")), f(r.get("state_relerr_max")),
+                        f(r.get("proxy_relerr_median")),
+                        f"{sum(v['state'] * v['fd'] < 0 for v in d)} / {sum(v['proxy'] * v['fd'] < 0 for v in d)}",
+                        f"{f(pr.get('median_before'))} / {f(pr.get('median_after'))} (step {pr.get('split_at')})"])
+    return _table(head, out) if out else "(no H1 results)"
+
+
+def paper_figures(scene, rows, budget):
+    """Best RMS so far against rollouts (geometric mean over seeds, range shaded) and the final
+    mid-node error along lambda (median over seeds), per method."""
+    import numpy as np
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    steps = np.arange(1, int(budget) + 11)
+    fig, ax = plt.subplots(figsize=(7, 4.4), layout="constrained")
+    for method in METHOD_ORDER:
+        rs = [r for r in rows if r.get("variant") == method]
+        if not rs:
+            continue
+        if method == "greedy":
+            ax.axhline(1e3 * rs[0]["rms"], color=COLORS[method], ls="--", lw=1, label="greedy (final)")
+            continue
+        data = []
+        for r in rs:
+            x, y = _trace(BASE / scene / r["stem"])
+            if len(x):
+                j = np.searchsorted(x, steps, side="right") - 1
+                data.append(np.where(j >= 0, np.minimum.accumulate(1e3 * y)[np.maximum(j, 0)], np.nan))
+        if not data:
+            continue
+        a = np.asarray(data)
+        keep = np.any(np.isfinite(a), axis=0)
+        a = a[:, keep]
+        with np.errstate(all="ignore"):
+            ax.plot(steps[keep], np.exp(np.nanmean(np.log(a), axis=0)), color=COLORS[method],
+                    label=PAPER_LABELS.get(method, method))
+            ax.fill_between(steps[keep], np.nanmin(a, axis=0), np.nanmax(a, axis=0), color=COLORS[method], alpha=.12)
+    for lv in LEVELS_MM:
+        ax.axhline(lv, color=".85", lw=.6, zorder=0)
+    ax.set(title=f"{scene}: best tracking RMS so far", xlabel="rollouts", ylabel="RMS (mm)", xscale="log",
+           yscale="log", xlim=(.9, steps[-1]))
+    ax.legend(fontsize=7)
+    fig.savefig(BASE / "figures" / f"{scene}_paper_convergence.png", dpi=150)
+    plt.close(fig)
+    fig, ax = plt.subplots(figsize=(8, 3.6), layout="constrained")
+    for method in METHOD_ORDER:
+        errs = [np.asarray(r["err"]) * 1e3 for r in rows if r.get("variant") == method and r.get("err")]
+        if not errs:
+            continue
+        lam = np.arange(1, len(errs[0]) + 1) / len(errs[0])
+        for e in errs:
+            ax.plot(lam[:len(e)], e, color=COLORS[method], lw=.4, alpha=.3)
+        n = min(len(e) for e in errs)
+        ax.plot(lam[:n], np.median([e[:n] for e in errs], axis=0), color=COLORS[method], lw=1.5,
+                label=PAPER_LABELS.get(method, method))
+    ax.set(title=f"{scene}: final mid-node error (median over seeds; seeds thin)", xlabel="λ", ylabel="error (mm)",
+           yscale="log")
+    ax.legend(fontsize=7, ncol=3)
+    fig.savefig(BASE / "figures" / f"{scene}_paper_error.png", dpi=150)
+    plt.close(fig)
+
+
 def mgl(cfg):
     import planar30 as P30
     return P30.rod_weight(cfg) * float(cfg.rod.rod_length)
@@ -530,17 +761,17 @@ def scene_rows(scene, jobs):
         rows.append(dict(_row(f"greedy (cap {GREEDY_CAP})", m, {k: v for k, v in js.items() if k != "init_rms"}),
                          variant="greedy"))
         fig["greedy"] = m
-    for variant, (_, _, seeds) in VARIANTS[scene].items():
-        for seed in seeds:
-            f = out / f"{target}_net_state_lbfgs_{variant}_s{seed}.npz"
-            if not f.is_file():
-                continue
-            js = read_json(f.with_suffix(".json"))
-            m = P30.measure(cfg, env, cp, np.load(f)["U_final"], ref)
-            rows.append(dict(_row(f"{LABELS[variant]}, s{seed}", m, js), variant=variant, seed=seed))
-            if seed == 0 and variant in ("hold", "thread") and "ours" not in fig:
-                fig["ours"] = m
-                fig["ours_label"] = f"{LABELS[variant]}, s0"
+    for r in training_runs(scene):
+        f = out / f"{r.stem}.npz"
+        if not f.is_file():
+            continue
+        js = read_json(f.with_suffix(".json"))
+        m = P30.measure(cfg, env, cp, np.load(f)["U_final"], ref)
+        rows.append(dict(_row(r.label, m, js), variant=r.method, seed=r.seed, stem=r.stem,
+                         err=m["arrays"]["err"].tolist()))
+        if r.seed == 0 and r.method in ("hold", "thread", "state_lbfgs") and "ours" not in fig:
+            fig["ours"] = m
+            fig["ours_label"] = r.label
     return rows, fig, env, cp, cfg, ref
 
 
@@ -580,12 +811,27 @@ def summarize(jobs):
           f"is a snap only if its energy drop exceeds 1e-3 mgL or the mid node jumps by more than 0.5 mm; below "
           f"both it is a slip (accepted, counted). In plane: every rod node and the gripper within "
           f"|y| ≤ {P30.PLANE_TOL * 1e3:g} mm (reported and checked, not a loss).", ""]
+    if batch_mode() == "paper":
+        pr = PAPER_PROTOCOL
+        md += [f"Experiment 2 of the paper (scripts/exp2_P/exp2_batch.py) on the planar30 scenes: protocol "
+               f"{pr['max_rollouts']} rollouts, {pr['max_failures']} infeasible trials, Adam lr {pr['adam_lr']:g}; "
+               f"solved = admissible, robust and RMS ≤ train.solve_rms; reached stop tolerance = stopped at "
+               f"train.stop_rms (or e_fit + stop_margin).", ""]
     out = {}
     for scene in scenes:
         rows, fig, env, cp, cfg, ref = scene_rows(scene, jobs)
         out[scene] = rows
         npeg = len(T.pegs_of(env))
-        md += [f"## {scene}", "", "Tracking, contact, keepout:", "", _md_table(rows, npeg), "",
+        md += [f"## {scene}", ""]
+        if batch_mode() == "paper" and scene in PAPER_INIT:
+            paper_figures(scene, rows, cfg.train.max_rollouts)
+            md += [f"Experiment 2 on {scene} (from the {'hold' if PAPER_INIT[scene] == 'hold' else 'thread'} "
+                   f"initialization): per method, over the seeds.", "", _md_methods(rows, scene), "",
+                   "Runs below each error line · median rollouts to the first hit:", "", _md_hits(rows, scene), "",
+                   "H1, directional derivatives against central differences (4 directions):", "", _md_h1(scene), "",
+                   f"![{scene} convergence](figures/{scene}_paper_convergence.png)", "",
+                   f"![{scene} error](figures/{scene}_paper_error.png)", "", "Every run:", ""]
+        md += ["Tracking, contact, keepout:", "", _md_table(rows, npeg), "",
                "Slips, penetration, stretch, planarity:", "", _md_physics(rows, mgl(cfg)), "",
                "Gripper (box: train.workspace, φ ≤ 1.5; ours clips its commands to it):", "",
                _md_gripper(rows, workspace_box(cfg)), ""]
@@ -724,17 +970,33 @@ def fine_config(text):
     return f"# written by planar30_batch.py prepare: {CONFIGS['P1']} with nv = {NV_FINE}\n" + text
 
 
+def paper_protocol(text):
+    """A scene config with PAPER_PROTOCOL (exp2_batch.PROTOCOL): rollout budget, infeasible cap, Adam rate."""
+    import re
+    pr = PAPER_PROTOCOL
+    for pattern, value in ((r"\n  max_rollouts: [^\n#]*", f"\n  max_rollouts: {pr['max_rollouts']}"),
+                           (r"\n  max_failures: [^\n#]*", f"\n  max_failures: {pr['max_failures']}"),
+                           (r"\n  adam:\n    lr: [^\n#]*", f"\n  adam:\n    lr: {pr['adam_lr']:g}")):
+        text, n = re.subn(pattern, value, text)
+        if n != 1:
+            raise SystemExit(f"--paper: cannot set the protocol ({pattern!r} matched {n} times)")
+    return (f"# written by planar30_batch.py prepare --paper: the protocol of exp2_batch.PROTOCOL "
+            f"({pr['max_rollouts']} rollouts, {pr['max_failures']} infeasible, Adam lr {pr['adam_lr']:g})\n" + text)
+
+
 def prepare(scenes, mode="full"):
     if (BASE / "config").exists():
         raise SystemExit(f"Batch directory already prepared: {BASE}; use --resume")
     (BASE / "config").mkdir(parents=True)
     for scene in scenes:
         shutil.copy2(ROOT / "configs" / CONFIGS[scene], config_path(scene))
+        if mode == "paper":
+            config_path(scene).write_text(paper_protocol(config_path(scene).read_text()))
         (BASE / scene).mkdir(exist_ok=True)
         for extra in EXTRA.get(scene, ()):
             config_path(extra).write_text(fine_config(config_path(scene).read_text()))
             (BASE / extra).mkdir(exist_ok=True)
-    for name in ("figures", "logs"):
+    for name in ("figures", "logs") + (("checks",) if mode == "paper" else ()):
         (BASE / name).mkdir(exist_ok=True)
     git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True).stdout  # noqa: E731
     (BASE / "config" / "git.txt").write_text(f"commit {git('rev-parse', 'HEAD')}branch {git('branch', '--show-current')}"
@@ -761,6 +1023,8 @@ def main():
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--trial", action="store_true", help="prepare: one short job (P1 targets + P1 hold s0, 3 rollouts)")
     group.add_argument("--check", action="store_true", help="prepare: the validation batch (module docstring)")
+    group.add_argument("--paper", action="store_true",
+                       help="prepare: experiment 2 of the paper on these scenes (module docstring)")
     args = ap.parse_args()
     BASE = args.directory.resolve()
     CONTROL = BASE / "logs"
@@ -769,7 +1033,7 @@ def main():
         ap.error(f"scene selection differs from the prepared batch ({saved})")
     scenes = tuple(args.scenes or saved or SCENES)
     if args.action == "prepare":
-        prepare(scenes, "trial" if args.trial else "check" if args.check else "full")
+        prepare(scenes, "trial" if args.trial else "check" if args.check else "paper" if args.paper else "full")
         return
     if args.action == "init-check":
         if not (BASE / "config").exists():

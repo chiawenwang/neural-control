@@ -1378,8 +1378,6 @@ class Evaluator:
         g_seq = multistep_adjoint_gradient(
             U, res["J_list"], self.env.free_index, self.env.fixed_index, self.env.deltaL, a,
             jac_reg=self.jac_reg, grad_method=self.grad_method)
-        if D is not None and self.grad_method == "state":   # the clamped nodes' part, dL/du_k directly
-            g_seq = g_seq + StatePenalty.direct(D, U, self.env.deltaL)
         g_seq = g_seq[:, self.k_end:]
         free = res.get("ws_free")                 # workspace: project -- the clip's derivative
         if free is not None:
@@ -1388,6 +1386,11 @@ class Evaluator:
             G = self.dlam * np.cumsum(g_seq[::-1], axis=0)[::-1]
         else:                                     # proxy: dL/dr_j = dlam * q_j
             G = self.dlam * g_seq
+        if D is not None:                         # the clamped nodes' part, dL/du_k directly (both methods)
+            Dm = StatePenalty.direct(D, U, self.env.deltaL)[:, self.k_end:]
+            if free is not None:
+                Dm = Dm * free
+            G = G + self.dlam * np.cumsum(Dm[::-1], axis=0)[::-1]
         if self.boundary is not None:             # no mechanics: dlam * sum_{k>=j} dl_b/du_k for both
             L_b, B, dmin = self.boundary.sequence(U[:, self.k_end:])
             if free is not None:
