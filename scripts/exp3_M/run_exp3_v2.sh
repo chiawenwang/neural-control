@@ -9,6 +9,7 @@
 #                                               C -> D -> E -> report; stops at the first failure (C also
 #                                               when the batch checks are not reproduced) or, before E, when
 #                                               another exp* process or tmux session is running
+#   bash scripts/exp3_M/run_exp3_v2.sh all DIR         the same, continuing the batch DIR (finished jobs are kept)
 #   bash scripts/exp3_M/run_exp3_v2.sh C               new batch, part C (tmux session exp3_C)
 #   bash scripts/exp3_M/run_exp3_v2.sh C DIR           resume part C in DIR (finished jobs are kept)
 #   bash scripts/exp3_M/run_exp3_v2.sh D DIR           part D (tmux exp3_D; resumable)
@@ -22,7 +23,7 @@ cd "$(dirname "$0")/../.."
 workers=${EXP3_WORKERS:-7}
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1
 usage() {
-    printf 'Usage: bash scripts/exp3_M/run_exp3_v2.sh all | C [DIR] | D DIR | E DIR | report DIR\n' >&2
+    printf 'Usage: bash scripts/exp3_M/run_exp3_v2.sh all [DIR] | C [DIR] | D DIR | E DIR | report DIR\n' >&2
     exit 2
 }
 find_python() {
@@ -64,6 +65,7 @@ if [[ ${1:-} == __all ]]; then
     python_bin=$3
     logs=$batch/logs
     status=$logs/all_status.txt
+    rm -f "$status" "$logs/all_FAILED.txt"    # a continued batch: the last attempt's verdict (kept in all.log)
     timing=()
     start_all=$(date +%s)
     say() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$logs/all.log"; }
@@ -113,7 +115,8 @@ fi
 # ---------------------------------------------------------------- launchers
 part=${1:-}
 case $part in
-    all) [[ $# -eq 1 ]] || usage; batch=runs/exp3_M/v2_$(date +%Y%m%d-%H%M) ;;
+    all) [[ $# -le 2 ]] || usage; batch=${2:-runs/exp3_M/v2_$(date +%Y%m%d-%H%M)}
+         [[ $# -eq 1 || -d $2/config ]] || usage ;;
     C) [[ $# -le 2 ]] || usage; batch=${2:-runs/exp3_M/v2_$(date +%Y%m%d-%H%M)} ;;
     D|E|report) [[ $# -eq 2 && -d $2/config ]] || usage; batch=$2 ;;
     *) usage ;;
@@ -131,7 +134,7 @@ if [[ $part == all ]]; then
         printf 'tmux session %s already exists (attach: tmux attach -t %s).\n' "$session" "$session" >&2
         exit 1
     fi
-    if [[ -e $batch ]]; then
+    if [[ $# -eq 1 && -e $batch ]]; then
         printf '%s already exists; wait a minute or remove it.\n' "$batch" >&2
         exit 1
     fi
