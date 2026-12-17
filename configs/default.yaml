@@ -528,6 +528,11 @@ train:
     w_y: 1.0                  # [-]
     w_tilt: 0.04              # [m^2 / rad^2] theta and yaw
     w_phi: 0.0                # [m^2 / rad^2]
+  # Soft state limits (task P, traj_opt.StatePenalty), h(g) = max(0, g - onset)^2 (value and
+  # slope 0 at the onset), summed over the edges and the steps, x weight x dlam; their gradient
+  # takes the task's adjoint solves.  null: off.
+  penetration_penalty: null   # {onset: [m], weight}: g the rod surface's penetration into a peg
+  stretch_penalty: null       # {onset: [-], weight}: g an edge's elongation |e| / deltaL - 1
   adam:
     lr: 1.0e-4
   lbfgs:

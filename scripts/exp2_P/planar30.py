@@ -114,6 +114,10 @@ def measure(cfg, env, cp, U, ref, peg_env=None):
            "gripper_max_abs": {"y": float(np.abs(V[:, 1]).max()), "theta": float(np.abs(V[:, 3]).max()),
                                "yaw": float(np.abs(V[:, 5]).max())},
            "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
+    sp = T.state_penalty(env, cfg.train)        # with the config's weights, trained on or not
+    if sp is not None and n:
+        parts = sp(env, res["q_list"], 1.0 / M)[0]
+        out.update(loss_pen=parts.get("pen"), loss_stretch=parts.get("stretch"))
     if pegs:
         pen = report_penalty(peg_env, cfg)
         near = pen.terms["near"].report(V)

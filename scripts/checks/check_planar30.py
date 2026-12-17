@@ -27,6 +27,12 @@ penalties)::
    central differences of the trajectory loss (h = 1e-6, Newton tol x1e-3).
 7. The slip rule (continuation.split_slips): a descent below both
    thresholds is a slip, above either a snap; no thresholds, all snaps.
+8. The soft state limits (traj_opt.StatePenalty, ``train.penetration_penalty``
+   / ``train.stretch_penalty``): value and slope 0 at the onset; their
+   gradient in the node positions against central differences; and on the
+   P1 rollout of 6c (onsets at 0.5 / 0.6 of its largest penetration / stretch, so
+   both act; the target its own mid node path, so only the penalties pull)
+   the state gradient, reverse and online, against central differences.
 Relative errors are printed and asserted below 1e-6.
 """
 import sys
@@ -215,7 +221,9 @@ def check_rate_scale_network():
           f"differences rel. err {e_vjp:.1e}; vjp vs Jacobian {e_jac:.1e}; piecewise fit {e_fit:.1e} m")
 
 
-def check_rate_scale_rollout():
+def p1_rollout():
+    """The P1 scene (Newton tol x1e-3), the scaled network at a motion that
+    puts the rod on both pegs, its rollout and a target it misses by 5 mm."""
     import warnings
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
     import train_path as TP
@@ -230,13 +238,40 @@ def check_rate_scale_rollout():
     R = np.zeros((M, 6))
     R[:, [0, 2, 4]] = [-0.04, -0.03, -0.12]             # left, down, turning: the rod onto the pegs
     xi0, _ = param.from_piecewise_rates(R)
-    xi0 = xi0 + 1e-3 * rng.normal(size=param.P)
+    xi0 = xi0 + 1e-3 * np.random.default_rng(0).normal(size=param.P)
     U = T.commands(u0, param.rates(xi0), 6, 1.0 / M)
     res = T.rollout(env, cp, U, keep_J="none", keep_q="all")
     assert res["ok"], res["reason"]
     mids = np.array([env.positions(q)[env.mid_node] for q in res["q_list"]])
     ref = mids + np.array([0.004, 0.0, -0.003])          # a target the rollout misses by 5 mm
-    obj = T.MidTracking(ref, env.mid_node)
+    return env, cp, u0, param, xi0, res, T.MidTracking(ref, env.mid_node)
+
+
+def fd_rollout(ev, xi0, base, loss, h=1e-6, n=4):
+    """Largest ``|g.d - fd| / |g|`` of the reverse (``base``) and online gradients
+    along ``n`` random directions, ``fd`` the central difference of ``loss(res)``."""
+    g_r = base["g"]
+    g_o = T.Evaluator(ev.env, ev.checkpoint, ev.param, ev.u0, ev.k_end, objective=ev.objective,
+                      grad_method="state", grad_impl="online", ws_bounds=None, reject_snap=True, stop_rms=-1,
+                      max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False,
+                      state_penalty=ev.state_penalty)(xi0)["g"]
+    worst = 0.0
+    d_rng = np.random.default_rng(1)
+    for _ in range(n):
+        d = d_rng.normal(size=ev.param.P)
+        d /= np.linalg.norm(d)
+        L = []
+        for sgn in (1, -1):
+            _, r = ev.rollout_xi(xi0 + sgn * h * d)
+            assert r["ok"] and r["snap_steps"] == base["res"]["snap_steps"], r["reason"]
+            L.append(loss(r))
+        fd = (L[0] - L[1]) / (2 * h)
+        worst = max(worst, abs(g_r @ d - fd) / np.linalg.norm(g_r), abs(g_o @ d - fd) / np.linalg.norm(g_o))
+    return worst, np.linalg.norm(g_o - g_r) / np.linalg.norm(g_r)
+
+
+def check_rate_scale_rollout():
+    env, cp, u0, param, xi0, _, obj = p1_rollout()
 
     def mk(impl):
         return T.Evaluator(env, cp, param, u0, 6, objective=obj, grad_method="state", grad_impl=impl,
@@ -245,24 +280,61 @@ def check_rate_scale_rollout():
     ev = mk("reverse")
     base = ev(xi0)
     assert base["ok"], base["reason"]
-    g_r, g_o = base["g"], mk("online")(xi0)["g"]
     touched = [o is not None for o in base["res"]["onset"]]
-    h, worst = 1e-6, 0.0
-    d_rng = np.random.default_rng(1)
-    for _ in range(4):
-        d = d_rng.normal(size=param.P)
-        d /= np.linalg.norm(d)
-        L = []
-        for sgn in (1, -1):
-            _, r = ev.rollout_xi(xi0 + sgn * h * d)
-            assert r["ok"] and r["snap_steps"] == base["res"]["snap_steps"], r["reason"]
-            L.append(ev.objective(env, r, ev.dlam)[0])
-        fd = (L[0] - L[1]) / (2 * h)
-        worst = max(worst, abs(g_r @ d - fd) / np.linalg.norm(g_r), abs(g_o @ d - fd) / np.linalg.norm(g_o))
+    worst, gap = fd_rollout(ev, xi0, base, lambda r: ev.objective(env, r, ev.dlam)[0])
     assert worst < TOL, worst
     print(f"6c. P1 rollout, rate_scale {SCALE.tolist()} (pegs touched {touched}, slips {base['res']['slips']}): "
           f"state gradient, reverse and online, vs central differences: max |g.d - fd| / |g| = {worst:.1e}; "
-          f"|g_online - g_reverse| / |g| = {np.linalg.norm(g_o - g_r) / np.linalg.norm(g_r):.1e}")
+          f"|g_online - g_reverse| / |g| = {gap:.1e}")
+
+
+def check_state_penalty():
+    env, cp, u0, param, xi0, res, _ = p1_rollout()
+    pegs = T.pegs_of(env)
+    # the onsets at half the rollout's largest penetration and stretch, so both terms act
+    pen = max(max(p.report(q)["max_penetration"] for p in pegs) for q in res["q_list"])
+    eps = max(T.edge_stretch(env.positions(q), env.deltaL) for q in res["q_list"])
+    assert pen > 0 and eps > 0, (pen, eps)
+    # (0.6 of the stretch: at 0.5 an edge of the test state sits 5e-10 from the onset, inside the
+    # central difference's reach; the kink of h is a test artifact there)
+    sp = T.StatePenalty(pegs, env.nv, env.deltaL, penetration={"onset": 0.5 * pen, "weight": 1000.0},
+                        stretch={"onset": 0.6 * eps, "weight": 1000.0})
+    # h at the onset: value and slope 0 (C1), quadratic above
+    one = T.StatePenalty([], 2, 1.0, stretch={"onset": 3e-3, "weight": 1.0})
+    h = lambda e: one.state_terms(np.array([0, 0, 0, 1.0 + e, 0, 0]))  # noqa: E731
+    v0, g0 = h(3e-3)
+    v1, _ = h(3e-3 + 1e-4)
+    assert v0["stretch"] < 1e-30 and np.abs(g0["stretch"]).max() < 1e-12 and abs(v1["stretch"] - 1e-8) < 1e-15
+    # each term's gradient in the node positions against central differences, at its largest state
+    errs, sums = [], []
+    for name in ("pen", "stretch"):
+        k = int(np.argmax([sp.state_terms(q)[0][name] for q in res["q_list"]]))
+        q = np.asarray(res["q_list"][k], dtype=float)
+        val, grad = sp.state_terms(q)
+        assert val[name] > 0, name
+        f = lambda x: sp.state_terms(np.concatenate([x, q[3 * env.nv:]]))[0][name]  # noqa: E731
+        errs.append(rel(grad[name], fd_grad(f, q[:3 * env.nv], h=1e-9)))
+        sums.append(f"{name} {val[name]:.1e} at step {k + 1}")
+    assert max(errs) < TOL, errs
+    # through the network, the penalties alone: the target is the rollout's own mid node path
+    # (task loss and gradient 0 at xi0), reverse and online
+    mids = np.array([env.positions(q)[env.mid_node] for q in res["q_list"]])
+    ev = T.Evaluator(env, cp, param, u0, 6, objective=T.MidTracking(mids, env.mid_node), grad_method="state",
+                     ws_bounds=None, reject_snap=True, stop_rms=-1, max_rollouts=10 ** 6, max_failures=10 ** 6,
+                     verbose=False, state_penalty=sp)
+    base = ev(xi0)
+    assert base["ok"], base["reason"]
+
+    def total(r):
+        return ev.objective(env, r, ev.dlam)[0] + sum(sp(env, r["q_list"], ev.dlam)[0].values())
+    assert abs(total(base["res"]) - base["loss"]) <= 1e-12 * base["loss"]
+    worst, gap = fd_rollout(ev, xi0, base, total)
+    assert worst < TOL, worst
+    print(f"8. state penalties (onsets {0.5 * pen * 1e3:.3f} mm / {0.6 * eps * 100:.5f} %, weights 1000): "
+          f"C1 at the onset; sum h {', '.join(sums)}, dh/dx vs central "
+          f"differences rel. err {max(errs):.1e}; P1 rollout (L_task {base['loss_task']:.2e}, L_pen "
+          f"{base['loss_pen']:.2e}, L_stretch {base['loss_stretch']:.2e}): state gradient, reverse and online, "
+          f"vs central differences: max |g.d - fd| / |g| = {worst:.1e}; |g_online - g_reverse| / |g| = {gap:.1e}")
 
 
 def check_slip_rule():
@@ -294,4 +366,5 @@ if __name__ == "__main__":
     check_command_penalty(SCALE)
     check_slip_rule()
     check_rate_scale_rollout()
+    check_state_penalty()
     print("all checks passed")

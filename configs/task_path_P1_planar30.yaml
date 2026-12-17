@@ -106,7 +106,7 @@ train:
   stop_margin: 5.0e-5
   epochs: 500
   max_rollouts: 500
-  max_failures: 20
+  max_failures: 100
   solve_rms: 1.0e-3
   max_penetration: 2.5e-4
   workspace: reject
@@ -128,6 +128,12 @@ train:
     w_y: 1.0
     w_tilt: 0.04
     w_phi: 0.0
+  penetration_penalty:          # soft: w dlam sum_k sum_pegs,edges max(0, delta - 0.15 mm)^2 (delta per edge);
+    onset: 1.5e-4               #   0.25 mm held over the motion ~ 3 mm RMS of tracking
+    weight: 1000.0
+  stretch_penalty:              # soft: w dlam sum_k sum_edges max(0, eps - 0.3 %)^2
+    onset: 3.0e-3
+    weight: 1000.0
   adam:
     lr: 3.0e-4
   lbfgs:

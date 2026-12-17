@@ -9,12 +9,13 @@ angle rates x10, train.rate_scale):
   P1     targets (designed motion: the tracker with the pegs); free (the tracker on the same target
          without the pegs, and that plan replayed with them); greedy (x, z, phi, cap 0.01, collision
          layer rejected); ours from hold (the gripper at u0), seeds 0-2.
-  P1n61  P1 with nv = 61 (config written by prepare): targets and greedy only, to compare the
-         slips (newton.slip_*) with nv = 31 -- the evidence that they come from the discretization.
+  P1n61  P1 with nv = 61 (config written by prepare): targets, free (the no-peg plan replayed, which
+         slips at nv = 31) and greedy, to compare the slips (newton.slip_*) with nv = 31 -- the
+         evidence that they come from the discretization.
   P2     targets (designed motion build: ffb, the reachability proof only); greedy; ours from the
          thread initialization (the target's init_polyline: the gap threaded in the first half of
          lambda, then held), seeds 0-2; on seed 0 the buffer penalty off, and ours from hold.
-``--check`` (prepare): only P1 targets / free / greedy / ours hold s0, P1n61 targets / greedy,
+``--check`` (prepare): only P1 targets / free / greedy / ours hold s0, P1n61 targets / free / greedy,
 P2 targets / ours thread s0, with the full rollout budget -- a validation batch.
 Every job but targets waits for its scene's targets.  The supervisor keeps up to --workers jobs
 running, skips completed ones (a second ``run`` resumes), stops cleanly on SIGINT/SIGTERM and at
@@ -53,7 +54,7 @@ SCENES = ("P1", "P2")                       # selectable; P1n61 comes with P1
 EXTRA = {"P1": ("P1n61",)}
 TARGET = {"P1n61": "P1"}                    # the target name inside the scene's config
 NV_FINE = 61
-CHECK_JOBS = ["P1_targets", "P1_free", "P1_greedy", "P1_hold_s0", "P1n61_targets", "P1n61_greedy",
+CHECK_JOBS = ["P1_targets", "P1_free", "P1_greedy", "P1_hold_s0", "P1n61_targets", "P1n61_free", "P1n61_greedy",
               "P2_targets", "P2_thread_s0"]
 SEEDS = range(3)
 GREEDY_CAP = 0.01
@@ -111,8 +112,8 @@ def scene_jobs(scene):
     jobs = [targets,
             Job(scene, "greedy", None, TRAIN + ["greedy", "--no-gif", "--cap", str(GREEDY_CAP)] + args,
                 out / f"{target}_greedy_state_greedy_s0.json", 5 + 10 * (scene in EXTRA.get("P1", ())), after)]
-    if scene == "P1":
-        jobs.append(Job(scene, "free", None, PLANAR + ["free"] + args, out / f"{scene}_replay.json", 50, after))
+    if target == "P1":
+        jobs.append(Job(scene, "free", None, PLANAR + ["free"] + args, out / f"{target}_replay.json", 50, after))
     for variant, (init, flags, seeds) in VARIANTS[scene].items():
         for seed in seeds:
             jobs.append(Job(scene, variant, seed,
@@ -388,7 +389,8 @@ def _row(label, m, js=None, wall=None):
     js = js or {}
     keys = ("rms", "max", "ok", "snaps", "contact", "final_force", "max_out_of_plane", "max_stretch",
             "max_bend_strain", "max_penetration", "slips", "max_slip_energy", "max_slip_mid_jump",
-            "gripper_max_abs", "min_center_distance", "near_fraction", "loss_parts", "side_end")
+            "gripper_max_abs", "min_center_distance", "near_fraction", "loss_parts", "side_end",
+            "loss_pen", "loss_stretch")
     return {"run": label, "init_rms": js.get("init_rms"), "init_max": js.get("init_max_err"),
             **{k: m.get(k) for k in keys},
             "stop": js.get("stop"), "solved": js.get("solved"), "trained": js.get("param") == "net",
@@ -429,12 +431,14 @@ def _md_table(rows, npeg):
 
 
 def _md_physics(rows, mgL):
-    """Slips, penetration, stretch, bending and planarity (|y| <= PLANE_TOL: rod nodes and gripper)."""
+    """Slips, penetration, stretch (and their soft penalties), bending and planarity
+    (|y| <= PLANE_TOL: rod nodes and gripper)."""
     import planar30 as P30
     tol = P30.PLANE_TOL
     head = ["run", "slips", "slip max ΔE (J) [/ mgL]", "slip max mid jump (mm)", "max penetration (mm)",
-            "max stretch (%)", "max bend (%)", "rod max abs y (mm)", "gripper max abs y (mm)",
+            "max stretch (%)", "L_pen", "L_stretch", "max bend (%)", "rod max abs y (mm)", "gripper max abs y (mm)",
             "gripper max abs θ / yaw (rad)", f"in plane (≤ {tol * 1e3:g} mm)"]
+    loss = lambda v: "—" if v is None else f"{v:.2e}"  # noqa: E731
     out = []
     for r in rows:
         g = r.get("gripper_max_abs") or {}
@@ -442,7 +446,8 @@ def _md_physics(rows, mgL):
         out.append([r["run"], str(r["slips"]),
                     f"{r['max_slip_energy']:.1e} [{r['max_slip_energy'] / mgL:.1e}]" if r["slips"] else "—",
                     _mm(r["max_slip_mid_jump"], 3) if r["slips"] else "—",
-                    _mm(r["max_penetration"], 3), f"{r['max_stretch'] * 100:.3f}", f"{r['max_bend_strain'] * 100:.1f}",
+                    _mm(r["max_penetration"], 3), f"{r['max_stretch'] * 100:.3f}",
+                    loss(r.get("loss_pen")), loss(r.get("loss_stretch")), f"{r['max_bend_strain'] * 100:.1f}",
                     f"{r['max_out_of_plane'] * 1e3:.1e}", f"{g.get('y', 0.0) * 1e3:.1e}",
                     f"{g.get('theta', 0.0):.1e} / {g.get('yaw', 0.0):.1e}", "yes" if flat else "NO"])
     return _table(head, out)
@@ -474,13 +479,13 @@ def scene_rows(scene, jobs):
     def wall(key):
         st = read_json(by[key].status) if key in by else {}
         return seconds(st["start"], st["end"]) if st.get("start") and st.get("end") else None
-    if scene == "P1":
+    if target == "P1":
         if (out / "P1_free.npz").is_file():
             env_free, cp_free = TP.make_env(cfg, pegs=False)
             m = P30.measure(cfg, env_free, cp_free, np.load(out / "P1_free.npz")["U"], ref, peg_env=env)
             rows.append(_row("same target without the pegs", m, wall=read_json(out / "P1_free.json").get("time")))
             m = P30.measure(cfg, env, cp, np.load(out / "P1_free.npz")["U"], ref)
-            rows.append(_row("no-peg plan replayed with the pegs", m))
+            rows.append(dict(_row("no-peg plan replayed with the pegs", m), variant="replay"))
             fig["replay"] = m
     elif scene == "P2":
         m = P30.measure(cfg, env, cp, z["U_ref"], ref)
@@ -508,21 +513,24 @@ def scene_rows(scene, jobs):
 
 
 def _md_slip_compare(rows31, rows61, cfg):
-    """P1 greedy at nv = 31 and nv = 61: the slips (the discretization evidence)."""
+    """P1 at nv = 31 and nv = 61: the slips (the discretization evidence) of the no-peg plan
+    replayed with the pegs (the run that slips), then of greedy."""
     mgL = mgl(cfg)
-    head = ["P1 greedy", "RMS / max (mm)", "snaps", "slips", "slip max ΔE (J) [/ mgL]", "slip max mid jump (mm)",
-            "held steps", "time (s)"]
+    head = ["P1 run", "nv", "RMS / max (mm)", "snaps", "slips", "slip max ΔE (J) [/ mgL]", "slip max mid jump (mm)",
+            "rod max abs y (mm)", "held steps", "time (s)"]
     out = []
-    for nv, rows in ((31, rows31), (NV_FINE, rows61)):
-        r = next((r for r in rows if r.get("variant") == "greedy"), None)
-        if r is None:
-            out.append([f"nv = {nv}"] + ["—"] * (len(head) - 1))
-            continue
-        out.append([f"nv = {nv}", f"{_mm(r['rms'], 3)} / {_mm(r['max'], 3)}", str(r["snaps"]), str(r["slips"]),
-                    f"{r['max_slip_energy']:.1e} [{r['max_slip_energy'] / mgL:.1e}]" if r["slips"] else "—",
-                    _mm(r["max_slip_mid_jump"], 3) if r["slips"] else "—",
-                    "—" if r.get("held_steps") is None else str(r["held_steps"]),
-                    "—" if r["time"] is None else f"{r['time']:.0f}"])
+    for variant, label in (("replay", "no-peg plan replayed"), ("greedy", "greedy")):
+        for nv, rows in ((31, rows31), (NV_FINE, rows61)):
+            r = next((r for r in rows if r.get("variant") == variant), None)
+            if r is None:
+                out.append([label, str(nv)] + ["—"] * (len(head) - 2))
+                continue
+            out.append([label, str(nv), f"{_mm(r['rms'], 3)} / {_mm(r['max'], 3)}", str(r["snaps"]), str(r["slips"]),
+                        f"{r['max_slip_energy']:.1e} [{r['max_slip_energy'] / mgL:.1e}]" if r["slips"] else "—",
+                        _mm(r["max_slip_mid_jump"], 3) if r["slips"] else "—",
+                        f"{r['max_out_of_plane'] * 1e3:.1e}",
+                        "—" if r.get("held_steps") is None else str(r["held_steps"]),
+                        "—" if r["time"] is None else f"{r['time']:.0f}"])
     return _table(head, out)
 
 
@@ -564,7 +572,7 @@ def summarize(jobs):
         if scene == "P1" and any(j.scene == "P1n61" for j in jobs):
             rows61 = scene_rows("P1n61", jobs)[0]
             out["P1n61"] = rows61
-            md += [f"### Slips at nv = 31 and nv = {NV_FINE} (P1 greedy)", "",
+            md += [f"### Slips at nv = 31 and nv = {NV_FINE} (P1 no-peg plan replayed; greedy)", "",
                    _md_slip_compare(rows, rows61, cfg), "",
                    f"nv = {NV_FINE} halves the node spacing (5 mm against the 15 mm peg radius): if the slips are "
                    f"the polygonal rod hopping a vertex over a peg, they get fewer and smaller.", ""]
@@ -574,7 +582,10 @@ def summarize(jobs):
            "(which count only steps with every trial rejected); errors, trajectory and rejections agree.",
            f"- Reference numbers under the slip rule (docs/planar30, P1 analytic arc from the true m0): {REFERENCE}.",
            "- P2 ffb design: proof that the target is reachable; not an initialization of ours.",
-           "- ours: the network's angle rates scaled x10 (train.rate_scale, a preconditioner); planar penalty off."]
+           "- ours: the network's angle rates scaled x10 (train.rate_scale, a preconditioner); planar penalty off.",
+           "- L_pen / L_stretch: the soft state limits with the config's onsets and weights, trained on or not "
+           "(train.penetration_penalty: w dlam sum_k sum_pegs,edges max(0, delta - onset)^2, delta the edge's "
+           "penetration; train.stretch_penalty: the same on each edge's elongation)."]
     (BASE / "summary.md").write_text("\n".join(md) + "\n")
     write_json(BASE / "summary.json", out)
     return out

@@ -769,7 +769,8 @@ def setup(args, cfg):
     return dict(env=env, checkpoint=cp, ref=ref, U_ref=U_ref, target_rec=trec, u0=u0, k_end=k_end, k=k, cfg=cfg,
                 M=M, param=param, xi0=xi0, init_info=init_info, node=env.mid_node,
                 objective=T.MidTracking(ref, env.mid_node), ws=workspace_bounds(cfg, k), label=label,
-                req=trec.get("require_touch"), grad_impl=str(cfg.train.get("grad_impl", "reverse")))
+                req=trec.get("require_touch"), grad_impl=str(cfg.train.get("grad_impl", "reverse")),
+                state_penalty=T.state_penalty(env, cfg.train))
 
 
 def plain_init(kind, cfg, target, U_ref, u0, M):
@@ -821,6 +822,9 @@ def evaluation(S, U, reject_snap=False):
         out.update(loss=L, rms=float(np.sqrt(L)), mids=extra["mids"], err=extra["err"],
                    max_err=float(extra["err"].max()), end_err=float(extra["err"][-1]),
                    contact=contact_stats(res["rec"], S["req"]))
+        if S.get("state_penalty") is not None:
+            parts = S["state_penalty"](env, res["q_list"], 1.0 / S["M"])[0]
+            out.update(loss_pen=parts.get("pen"), loss_stretch=parts.get("stretch"))
     return out
 
 
@@ -959,7 +963,10 @@ def cmd_train(args):
     print(f"Trajectory: {S['label']} (P = {S['param'].P}), init {S['init_info']['init']}"
           + (f" (fit rms {S['init_info'].get('fit_rms_pose', 0):.2e})" if 'fit_rms_pose' in S['init_info'] else ""))
     print(f"Objective: trajectory (mid node, {S['M']} terms); snap-through: "
-          f"{'rejected (infeasible trial)' if tr.reject_snap else 'admitted'}")
+          f"{'rejected (infeasible trial)' if tr.reject_snap else 'admitted'}"
+          + ("" if S["state_penalty"] is None else
+             "; state penalties " + ", ".join(f"{n} (onset {g0:g}, weight {w:g})"
+                                             for n, (g0, w) in S["state_penalty"].terms.items())))
     print(f"Gradient: {gm}   Optimizer: {optimizer} {ocfg}")
     print(f"Stop: rms <= {stop * 1e3:g} mm{stop_note} | {tr.epochs} updates | {tr.max_rollouts} rollouts "
           f"| {tr.max_failures} failed rollouts;  workspace: {tr.workspace}")
@@ -974,7 +981,7 @@ def cmd_train(args):
                         ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
                         grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
-                        boundary=env.command_penalty)
+                        boundary=env.command_penalty, state_penalty=S["state_penalty"])
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -1015,6 +1022,8 @@ def cmd_train(args):
         "keepout_mode": tr.get("keepout", "reject"),
         "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
         "final_keepout_report": fin["keepout_report"], "init_keepout_report": init_eval["keepout_report"],
+        "final_loss_pen": fin.get("loss_pen"), "final_loss_stretch": fin.get("loss_stretch"),
+        "state_penalty": None if S["state_penalty"] is None else S["state_penalty"].terms,
         "planar_penalty": bool((tr.get("planar_penalty") or {}).get("enabled")),
         "near_penalty": bool(((tr.get("keepout_penalty") or {}).get("near") or {}).get("enabled")),
         "init_kind": args.init,
@@ -1169,6 +1178,7 @@ def cmd_check(args):
     def mk(gm, param=None):
         return T.Evaluator(env, S["checkpoint"], param or S["param"], S["u0"], S["k_end"],
                            objective=S["objective"], reject_snap=True, grad_method=gm, ws_bounds=None,
+                           state_penalty=S["state_penalty"],
                            workspace="off", stop_rms=-1, max_rollouts=10 ** 9, max_failures=10 ** 9,
                            verbose=False)
     evs = {}
