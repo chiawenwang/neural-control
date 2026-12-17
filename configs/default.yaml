@@ -445,6 +445,9 @@ newton:
                               # is accepted and the slip counted (info["slips"]). null (both):
                               # every descent is a snap. Used by the planar30 scenes, where the
                               # polygonal rod hops a vertex over a peg (1e-7 J, 0.1 mm).
+  slip_out_of_plane: null     # with the two above: a descent after which (or at the end of its
+                              # step) a node is farther than this many rod lengths from y = 0 is a
+                              # snap however small (the onset of an out-of-plane instability)
 
 # Optimization / training.
 train:
@@ -491,7 +494,10 @@ train:
   solve_rms: 5.0e-3           # [m] "solved" threshold of the evaluation
   max_penetration: 5.0e-4     # [m] admissible penetration of the rod surface
   penetration_limit: null  # [m] optional rollout rejection limit
-  workspace: reject           # reject | record
+  workspace: reject           # reject | record | project: a command outside the box is an
+                              # infeasible trial | rolled out as it is | clipped to the box and
+                              # rolled out (the gradient through the clip, 0 on a clipped part)
+  count_workspace_failures: true   # a trial rejected for the box counts toward max_failures
   reject_snap: false          # true: a rollout with a snap flag is infeasible (trajectory objectives)
   # The gripper keepout of the pegs (a target spec's gripper_keepout margin;
   # src/contact.py: gripper_keepout, keepout_penalty).

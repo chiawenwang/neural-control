@@ -111,6 +111,7 @@ newton:
   snap_kick: 5.0e-4
   slip_energy: 1.0e-3           # a descent below 1e-3 m g L (3.3e-6 J) whose mid node moves
   slip_mid_jump: 1.6667e-3      # <= 0.5 mm (1/600 L) is a slip (accepted, counted), not a snap
+  slip_out_of_plane: 3.3333e-3  # but a snap if then any node has |y| > 1 mm (1/300 L)
 train:
   grad_method: state
   optimizer: lbfgs
@@ -126,7 +127,8 @@ train:
   max_failures: 100
   solve_rms: 1.0e-3
   max_penetration: 2.5e-4
-  workspace: reject
+  workspace: project             # clipped to the box (phi to +-1.5), not rejected
+  count_workspace_failures: false  # out-of-box trials counted apart, not toward max_failures
   max_stretch: 0.005
   max_out_of_plane: 0.001
   keepout: penalty

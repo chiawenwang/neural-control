@@ -26,13 +26,19 @@ penalties)::
    state gradient, reverse and online, along 4 random directions against
    central differences of the trajectory loss (h = 1e-6, Newton tol x1e-3).
 7. The slip rule (continuation.split_slips): a descent below both
-   thresholds is a slip, above either a snap; no thresholds, all snaps.
+   thresholds is a slip, above either a snap; no thresholds, all snaps;
+   with ``slip_out_of_plane``, a node beyond 1 mm of y = 0 after the descent
+   or at the end of its step makes it a snap.
 8. The soft state limits (traj_opt.StatePenalty, ``train.penetration_penalty``
    / ``train.stretch_penalty``): value and slope 0 at the onset; their
    gradient in the node positions against central differences; and on the
    P1 rollout of 6c (onsets at 0.5 / 0.6 of its largest penetration / stretch, so
    both act; the target its own mid node path, so only the penalties pull)
    the state gradient, reverse and online, against central differences.
+9. ``train.workspace: project`` (traj_opt.project_commands): the commands
+   clipped to a box that cuts x and phi over half the P1 motion of 6c, the
+   online commands equal to the reverse ones, and the state gradient through
+   the clip, reverse and online, against central differences.
 Relative errors are printed and asserted below 1e-6.
 """
 import sys
@@ -251,10 +257,14 @@ def fd_rollout(ev, xi0, base, loss, h=1e-6, n=4):
     """Largest ``|g.d - fd| / |g|`` of the reverse (``base``) and online gradients
     along ``n`` random directions, ``fd`` the central difference of ``loss(res)``."""
     g_r = base["g"]
-    g_o = T.Evaluator(ev.env, ev.checkpoint, ev.param, ev.u0, ev.k_end, objective=ev.objective,
-                      grad_method="state", grad_impl="online", ws_bounds=None, reject_snap=True, stop_rms=-1,
-                      max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False,
-                      state_penalty=ev.state_penalty)(xi0)["g"]
+    on = T.Evaluator(ev.env, ev.checkpoint, ev.param, ev.u0, ev.k_end, objective=ev.objective,
+                     grad_method="state", grad_impl="online", ws_bounds=ev.ws_bounds, workspace=ev.workspace,
+                     reject_snap=True, stop_rms=-1, max_rollouts=10 ** 6, max_failures=10 ** 6, verbose=False,
+                     state_penalty=ev.state_penalty)
+    e_o = on(xi0)
+    if ev.workspace == "project":                  # the online commands are the projected ones too
+        assert np.abs(e_o["U"] - base["U"]).max() < 1e-12
+    g_o = e_o["g"]
     worst = 0.0
     d_rng = np.random.default_rng(1)
     for _ in range(n):
@@ -337,6 +347,31 @@ def check_state_penalty():
           f"vs central differences: max |g.d - fd| / |g| = {worst:.1e}; |g_online - g_reverse| / |g| = {gap:.1e}")
 
 
+def check_projection():
+    env, cp, u0, param, xi0, res, obj = p1_rollout()
+    U = T.commands(u0, param.rates(xi0), 6, 1.0 / env.Nsteps)
+    V = U[:, 6:]
+    # a box that clips x and phi over the second half of the motion (both decrease)
+    lo, hi = np.full(6, -np.inf), np.full(6, np.inf)
+    lo[0] = 0.5 * (V[0, 0] + V[-1, 0])
+    lo[4] = 0.5 * (V[0, 4] + V[-1, 4])
+    assert min(np.abs(V[:, 0] - lo[0]).min(), np.abs(V[:, 4] - lo[4]).min()) > 1e-5    # no step on the kink
+    Up, free = T.project_commands(U, 6, (lo, hi))
+    n_clip = int((~free).sum())
+    assert n_clip > 100 and Up[:, 6:][:, [0, 4]].min(axis=0).tolist() == [lo[0], lo[4]]
+    ev = T.Evaluator(env, cp, param, u0, 6, objective=obj, grad_method="state", ws_bounds=(lo, hi),
+                     workspace="project", reject_snap=True, stop_rms=-1, max_rollouts=10 ** 6,
+                     max_failures=10 ** 6, verbose=False)
+    base = ev(xi0)
+    assert base["ok"], base["reason"]
+    assert np.abs(base["U"] - Up).max() == 0.0 and base["res"]["ws_projected"] > 0
+    worst, gap = fd_rollout(ev, xi0, base, lambda r: ev.objective(env, r, ev.dlam)[0])
+    assert worst < TOL, worst
+    print(f"9. workspace projection: {n_clip} clipped components (x and phi, second half), the rollout of the "
+          f"clipped commands; state gradient through the clip, reverse and online, vs central differences: "
+          f"max |g.d - fd| / |g| = {worst:.1e}; |g_online - g_reverse| / |g| = {gap:.1e}")
+
+
 def check_slip_rule():
     from continuation import split_slips
 
@@ -351,9 +386,17 @@ def check_slip_rule():
     jump = {"kind": "jump", "energy_drop": 0.0}
     snaps, slips = split_slips(Env, [small, big_e, big_m, jump])
     assert slips == [small] and snaps == [big_e, big_m, jump]
+    # the plane condition: |y| > 1 mm right after the descent or at the end of the step makes a snap
+    Env.newton_cfg = {"slip_energy": 1e-3, "slip_mid_jump": 0.5e-3 / 0.3, "slip_out_of_plane": 1e-3 / 0.3}
+    flat, lifted = dict(small, max_abs_y=5e-4), dict(small, max_abs_y=2e-3)
+    q_flat, q_up = np.array([0, 0, 0, 0, 5e-4, 0.0]), np.array([0, 0, 0, 0, 3e-3, 0.0])
+    assert split_slips(Env, [flat, lifted], q_end=q_flat) == ([lifted], [flat])
+    assert split_slips(Env, [flat], q_end=q_up) == ([flat], [])
     Env.newton_cfg = {}
     assert split_slips(Env, [small]) == ([small], [])
-    print("7. slip rule: below both thresholds a slip, above either a snap, none set all snaps: OK")
+    print("7. slip rule: below both thresholds a slip, above either a snap, none set all snaps; "
+          "with the plane condition a node beyond 1 mm of y = 0 (after the descent or at the step's end) "
+          "makes it a snap: OK")
 
 
 if __name__ == "__main__":
@@ -367,4 +410,5 @@ if __name__ == "__main__":
     check_slip_rule()
     check_rate_scale_rollout()
     check_state_penalty()
+    check_projection()
     print("all checks passed")

@@ -9,9 +9,9 @@ angle rates x10, train.rate_scale):
   P1     targets (designed motion: the tracker with the pegs); free (the tracker on the same target
          without the pegs, and that plan replayed with them); greedy (x, z, phi, cap 0.01, collision
          layer rejected); ours from hold (the gripper at u0), seeds 0-2.
-  P1n61  P1 with nv = 61 (config written by prepare): targets, free (the no-peg plan replayed, which
-         slips at nv = 31) and greedy, to compare the slips (newton.slip_*) with nv = 31 -- the
-         evidence that they come from the discretization.
+  P1n61  P1 with nv = 61 (config written by prepare): targets, free (the no-peg plan replayed) and
+         greedy, to compare snaps and slips (newton.slip_*) with nv = 31: a slip that is the
+         polygonal rod hopping a vertex gets fewer and smaller, an out-of-plane instability does not.
   P2     targets (designed motion build: ffb, the reachability proof only); greedy; ours from the
          thread initialization (the target's init_polyline: the gap threaded in the first half of
          lambda, then held), seeds 0-2; on seed 0 the buffer penalty off, and ours from hold.
@@ -72,7 +72,7 @@ LABELS = {"hold": "ours, hold init", "thread": "ours, thread init",
 THREAD_MIN_RMS, THREAD_MIN_MAX, MAX_STRETCH = 0.015, 0.030, 0.005
 #: the regression numbers of the designed motions and greedy under the slip rule (docs/planar30)
 REFERENCE = ("P1 greedy 0.92 / 4.5 mm (15 held, 42 trial snaps rejected); no-peg plan replayed 3.4 / 8.2 mm, "
-             "1 snap + 1 slip, rod max |y| 6.9 mm; P2 ffb 0.018 / 0.095 mm; P2 greedy 39.8 / 65.7 mm "
+             "2 snaps (the second was a slip before the plane condition), rod max |y| 6.9 mm; P2 ffb 0.018 / 0.095 mm; P2 greedy 39.8 / 65.7 mm "
              "(141 held, 370 trials rejected by the collision layer)")
 
 
@@ -390,11 +390,13 @@ def _row(label, m, js=None, wall=None):
     keys = ("rms", "max", "ok", "snaps", "contact", "final_force", "max_out_of_plane", "max_stretch",
             "max_bend_strain", "max_penetration", "slips", "max_slip_energy", "max_slip_mid_jump",
             "gripper_max_abs", "min_center_distance", "near_fraction", "loss_parts", "side_end",
-            "loss_pen", "loss_stretch")
+            "loss_pen", "loss_stretch", "end_pose", "phi")
     return {"run": label, "init_rms": js.get("init_rms"), "init_max": js.get("init_max_err"),
             **{k: m.get(k) for k in keys},
             "stop": js.get("stop"), "solved": js.get("solved"), "trained": js.get("param") == "net",
             "updates": js.get("updates"), "rollouts": js.get("rollouts"), "failed_rollouts": js.get("failures"),
+            "ws_projected": js.get("ws_projected_trials"), "ws_rejected": js.get("ws_rejected_trials"),
+            "clipped_steps": js.get("final_clipped_steps"),
             "held_steps": js.get("held_steps"), "rejected": js.get("rejected"),
             "time": js.get("train_time", wall)}
 
@@ -409,7 +411,7 @@ def _md_table(rows, npeg):
     pegs = "ABC"[:npeg]
     head = ["run", "init RMS / max (mm)", "RMS / max (mm)"] + [f"contact {p} (λ)" for p in pegs] + \
         [f"F end {'/'.join(pegs)} (N)", "snaps", f"gripper–{'/'.join(pegs)} center min (mm)", "in buffer",
-         "L_near", "L_coll", "updates / rollouts / failed", "time (s)"]
+         "L_near", "L_coll", "updates / rollouts / failed", "box: projected / rejected", "time (s)"]
     out = []
     for r in rows:
         cont = [("—" if c is None else f"{c[0]:.2f}–{c[1]:.2f}") for c in (r["contact"] or [None] * npeg)]
@@ -426,6 +428,7 @@ def _md_table(rows, npeg):
                     " / ".join(f"{f:.2f}" for f in r["near_fraction"]) if r["near_fraction"] else "—",
                     f"{lp['near']:.2e}" if "near" in lp else "—",
                     f"{lp['collision']:.2e}" if "collision" in lp else "—", runs,
+                    f"{r['ws_projected']} / {r['ws_rejected']}" if r.get("ws_projected") is not None else "—",
                     "—" if r["time"] is None else f"{r['time']:.0f}"])
     return _table(head, out)
 
@@ -450,6 +453,29 @@ def _md_physics(rows, mgL):
                     loss(r.get("loss_pen")), loss(r.get("loss_stretch")), f"{r['max_bend_strain'] * 100:.1f}",
                     f"{r['max_out_of_plane'] * 1e3:.1e}", f"{g.get('y', 0.0) * 1e3:.1e}",
                     f"{g.get('theta', 0.0):.1e} / {g.get('yaw', 0.0):.1e}", "yes" if flat else "NO"])
+    return _table(head, out)
+
+
+def workspace_box(cfg):
+    from env_factory import workspace_bounds
+    return workspace_bounds(cfg, 6)
+
+
+def _md_gripper(rows, ws):
+    """The gripper: its end pose, the range of phi against the box, and the final motion's clipped steps."""
+    phi_lo, phi_hi = (ws[0][4], ws[1][4]) if ws is not None else (None, None)
+    head = ["run", "end x / z (mm)", "end φ (rad)", "φ range (rad)",
+            f"φ at the bound ({phi_hi:g})" if phi_hi is not None else "φ at the bound", "final clipped steps"]
+    out = []
+    for r in rows:
+        e, ph = r.get("end_pose"), r.get("phi")
+        if e is None:
+            continue
+        at = "—" if phi_hi is None or ph is None else ("yes" if ph[1] >= phi_hi - 1e-9 or ph[0] <= phi_lo + 1e-9 else "no")
+        cs = r.get("clipped_steps")
+        out.append([r["run"], f"{e[0] * 1e3:.1f} / {e[2] * 1e3:.1f}", f"{e[4]:.3f}",
+                    "—" if ph is None else f"{ph[0]:.3f} – {ph[1]:.3f}", at,
+                    "—" if cs is None else (", ".join(f"{k} {v}" for k, v in cs.items()) or "0")])
     return _table(head, out)
 
 
@@ -513,7 +539,7 @@ def scene_rows(scene, jobs):
 
 
 def _md_slip_compare(rows31, rows61, cfg):
-    """P1 at nv = 31 and nv = 61: the slips (the discretization evidence) of the no-peg plan
+    """P1 at nv = 31 and nv = 61: the snaps and slips of the no-peg plan
     replayed with the pegs (the run that slips), then of greedy."""
     mgL = mgl(cfg)
     head = ["P1 run", "nv", "RMS / max (mm)", "snaps", "slips", "slip max ΔE (J) [/ mgL]", "slip max mid jump (mm)",
@@ -554,7 +580,9 @@ def summarize(jobs):
         out[scene] = rows
         npeg = len(T.pegs_of(env))
         md += [f"## {scene}", "", "Tracking, contact, keepout:", "", _md_table(rows, npeg), "",
-               "Slips, penetration, stretch, planarity:", "", _md_physics(rows, mgl(cfg)), ""]
+               "Slips, penetration, stretch, planarity:", "", _md_physics(rows, mgl(cfg)), "",
+               "Gripper (box: train.workspace, φ ≤ 1.5; ours clips its commands to it):", "",
+               _md_gripper(rows, workspace_box(cfg)), ""]
         stops = [f"- {r['run']}: {r['stop']}" for r in rows if r.get("trained") and r.get("stop")]
         if stops:
             md += ["Why training stopped:", ""] + stops + [""]
@@ -574,15 +602,21 @@ def summarize(jobs):
             out["P1n61"] = rows61
             md += [f"### Slips at nv = 31 and nv = {NV_FINE} (P1 no-peg plan replayed; greedy)", "",
                    _md_slip_compare(rows, rows61, cfg), "",
-                   f"nv = {NV_FINE} halves the node spacing (5 mm against the 15 mm peg radius): if the slips are "
-                   f"the polygonal rod hopping a vertex over a peg, they get fewer and smaller.", ""]
+                   f"nv = {NV_FINE} halves the node spacing (5 mm against the 15 mm peg radius): slips that are "
+                   f"the polygonal rod hopping a vertex over a peg get fewer and smaller; a descent that starts "
+                   f"an out-of-plane instability is a snap at either resolution (the plane condition).", ""]
     md += ["Notes:", "",
            "- greedy: the reference tracker on x, z, phi (path_tracking.track_reference); a step counts as held "
            "when no trial beats holding the pose, so its held-step count differs from the reference scripts' "
            "(which count only steps with every trial rejected); errors, trajectory and rejections agree.",
            f"- Reference numbers under the slip rule (docs/planar30, P1 analytic arc from the true m0): {REFERENCE}.",
            "- P2 ffb design: proof that the target is reachable; not an initialization of ours.",
-           "- ours: the network's angle rates scaled x10 (train.rate_scale, a preconditioner); planar penalty off.",
+           "- ours: the network's angle rates scaled x10 (train.rate_scale, a preconditioner); planar penalty off; "
+           "commands clipped to the workspace box (train.workspace: project, the gradient through the clip); "
+           "box: projected / rejected = trials whose unclipped commands left the box / trials rejected for it, "
+           "neither counted toward max_failures.",
+           "- Slips: a descent after which (or at the end of its step) a node is beyond 1 mm of y = 0 is a snap "
+           "(newton.slip_out_of_plane): the no-peg plan's slips start an out-of-plane instability.",
            "- L_pen / L_stretch: the soft state limits with the config's onsets and weights, trained on or not "
            "(train.penetration_penalty: w dlam sum_k sum_pegs,edges max(0, delta - onset)^2, delta the edge's "
            "penetration; train.stretch_penalty: the same on each edge's elongation)."]

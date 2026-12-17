@@ -646,7 +646,7 @@ def _calibrated_init(cfg, out_dir, target, seed, env, cp, U_ref, ref, trec, u0):
     need_contact = bool(si.get("require_contact", True))
     req = trec.get("require_touch") or list(range(len(T.pegs_of(env))))
     k_end = len(u0) // 2
-    ws = workspace_bounds(cfg, len(u0) - k_end) if cfg.train.workspace == "reject" else None
+    ws = workspace_bounds(cfg, len(u0) - k_end) if cfg.train.workspace in ("reject", "project") else None
     obj = T.MidTracking(ref, env.mid_node)
     zt = np.load(Path(out_dir) / "targets" / f"{target}.npz")
     shapes_t = zt["shapes"]
@@ -835,7 +835,8 @@ def admissible(ev, cfg, env=None):
     than ``train.max_out_of_plane`` from the plane y = 0."""
     r = ev["res"]
     checks = {"all_steps_stable": bool(r["ok"]),
-              "in_workspace": cfg.train.workspace != "reject" or r.get("ws_violation", 0.0) <= 1e-9,
+              "in_workspace": cfg.train.workspace not in ("reject", "project")
+              or r.get("ws_violation", 0.0) <= 1e-9,
               "no_self_contact": r.get("min_self_clearance", np.inf) >= 0.0,
               "penetration_le_max": r["max_penetration"] <= float(cfg.train.max_penetration),
               "no_cap_contact": not r["end_contact"],
@@ -849,11 +850,28 @@ def admissible(ev, cfg, env=None):
     return all(checks.values()), checks
 
 
-def commands_of(S, xi):
-    """The commands of ``xi`` as the run's training makes them (train_shape.commands_of)."""
+def commands_of(S, xi, project=True):
+    """The commands of ``xi`` as the run's training makes them (train_shape.commands_of);
+    with ``train.workspace: project`` clipped to the box (``project=False``: unclipped)."""
     if S.get("grad_impl") == "online":
-        return T.commands_running(S["u0"], S["param"], xi, S["k_end"], 1.0 / S["M"], S["M"])
-    return T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
+        U = T.commands_running(S["u0"], S["param"], xi, S["k_end"], 1.0 / S["M"], S["M"])
+    else:
+        U = T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
+    if project and "cfg" in S and S["cfg"].train.workspace == "project" and S.get("ws") is not None:
+        U = T.project_commands(U, S["k_end"], S["ws"])[0]
+    return U
+
+
+def clipped_steps(S, xi):
+    """Per gripper control, the steps whose command the projection clipped (``train.workspace:
+    project``), and the largest amount by which the unclipped commands leave the box."""
+    if S.get("ws") is None:
+        return {}, 0.0
+    U = commands_of(S, xi, project=False)
+    _, free = T.project_commands(U, S["k_end"], S["ws"])
+    names = ("x", "y", "z", "theta", "phi", "yaw")
+    return ({n: int((~free[:, i]).sum()) for i, n in enumerate(names[:free.shape[1]]) if (~free[:, i]).any()},
+            T.workspace_violation(U, S["k_end"], S["ws"]))
 
 
 # ---------------------------------------------------------------- saving (train and greedy)
@@ -981,7 +999,8 @@ def cmd_train(args):
                         ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
                         grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
-                        boundary=env.command_penalty, state_penalty=S["state_penalty"])
+                        boundary=env.command_penalty, state_penalty=S["state_penalty"],
+                        count_ws_failures=bool(tr.get("count_workspace_failures", True)))
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -1004,6 +1023,10 @@ def cmd_train(args):
         "stop_rms": stop, "stop_rule": stop_note.strip(" ()"), "solve_rms": float(tr.solve_rms), "epochs_cap": int(tr.epochs),
         "max_rollouts": int(tr.max_rollouts), "max_failures": int(tr.max_failures),
         "workspace_mode": tr.workspace, "stop": ev_fn.stop, "train_time": t_train,
+        "ws_projected_trials": ev_fn.n_ws_projected, "ws_rejected_trials": ev_fn.n_ws_rejected,
+        "count_workspace_failures": ev_fn.count_ws_failures,
+        "final_clipped_steps": clipped_steps(S, xi_final)[0], "final_ws_unclipped": clipped_steps(S, xi_final)[1],
+        "final_end_pose": None if fin.get("U") is None else np.asarray(fin["U"])[-1, S["k_end"]:].tolist(),
         "updates": len(iters) - 1 if iters else 0, "rollouts": ev_fn.n_rollouts,
         "evaluations": ev_fn.n_evals, "failures": ev_fn.n_failures,
         "failure_reasons": sorted(set(reasons)),
@@ -1573,7 +1596,7 @@ def main():
         ap.add_argument("--max-rollouts", dest="max_rollouts", type=int, default=None)
         ap.add_argument("--stop-rms", dest="stop_rms", type=float, default=None)
         ap.add_argument("--lr", type=float, default=None, help="Adam rate (train.adam.lr)")
-        ap.add_argument("--workspace", choices=("reject", "record"), default=None)
+        ap.add_argument("--workspace", choices=("reject", "record", "project"), default=None)
         ap.add_argument("--tag", default="")
         ap.add_argument("--window", type=int, default=20, help="--param endpose: ramp steps")
         ap.add_argument("--no-gif", dest="no_gif", action="store_true")

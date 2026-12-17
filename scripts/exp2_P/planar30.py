@@ -111,6 +111,7 @@ def measure(cfg, env, cp, U, ref, peg_env=None):
            "max_penetration": float(res["max_penetration"]), "phi": [float(V[:, 4].min()), float(V[:, 4].max())],
            "slips": int(res["slips"]), "max_slip_energy": float(res["max_slip_energy"]),
            "max_slip_mid_jump": float(res["max_slip_mid_jump"]),
+           "end_pose": V[-1].tolist(),
            "gripper_max_abs": {"y": float(np.abs(V[:, 1]).max()), "theta": float(np.abs(V[:, 3]).max()),
                                "yaw": float(np.abs(V[:, 5]).max())},
            "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
