@@ -450,7 +450,8 @@ def cmd_targets(args):
             d = float(np.linalg.norm(initial[-1] - initial[0]))
             stretch = float(np.max(abs(np.linalg.norm(np.diff(initial, axis=0), axis=1) / env.energy.refLen - 1)))
             bend = float(RT.bend_strain(initial, env.R_outer).max())
-            checks["start_distance"] = (d, .475, d <= .475)
+            reach = 0.95 * float(env.rod_length)          # 0.475 m for the 0.5 m rod of the RSS scenes
+            checks["start_distance"] = (d, reach, d <= reach)
             checks["start_stretch"] = (stretch, .001, stretch <= .001)
             checks["start_bend"] = (bend, .10, bend <= .10)
             if policy == "light_left_contact":
@@ -839,23 +840,61 @@ def setup(args, cfg):
         label = f"endpose{window}" + ("aimed" if aim else "")
     else:
         param = T.make_parameterization(cfg.train.param, M, k, hidden=int(cfg.train.get("hidden", 64)),
-                                        seed=seed)
+                                        seed=seed, rate_scale=cfg.train.get("rate_scale"))
         xi0, init_info = initial_parameters(cfg, param, u0, k_end, M, U_ref, seed, cfg.train.init, calib,
                                             piecewise=bool(target_rec.get("frozen_target")))
         label = cfg.train.param
     return dict(env=env, checkpoint=checkpoint, env_eval=env_eval, cp_eval=cp_eval,
                 target_shape=target_shape, U_ref=U_ref, target_rec=target_rec, u0=u0, k_end=k_end,
                 k=k, M=M, param=param, xi0=xi0, init_info=init_info, nodes=nodes,
-                ws=workspace_bounds(cfg, k), label=label, grad_impl=str(cfg.train.get("grad_impl", "reverse")))
+                ws=workspace_bounds(cfg, k), label=label, grad_impl=str(cfg.train.get("grad_impl", "reverse")),
+                cfg=cfg, reject_snap=bool(cfg.train.get("reject_snap", False)),
+                state_penalty=T.state_penalty(env, cfg.train), stability_penalty=T.stability_penalty(cfg.train))
 
 
-def commands_of(S, xi):
+def commands_of(S, xi, project=True):
     """The commands of ``xi`` made as the run's training makes them: online by the
     running sum (traj_opt.commands_running, those of the online gradient bit for
-    bit), reverse by the cumsum of the rates (traj_opt.commands)."""
+    bit), reverse by the cumsum of the rates (traj_opt.commands); with
+    ``train.workspace: project`` clipped to the box (``project=False``: unclipped)."""
     if S.get("grad_impl") == "online":
-        return T.commands_running(S["u0"], S["param"], xi, S["k_end"], 1.0 / S["M"], S["M"])
-    return T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
+        U = T.commands_running(S["u0"], S["param"], xi, S["k_end"], 1.0 / S["M"], S["M"])
+    else:
+        U = T.commands(S["u0"], S["param"].rates(xi), S["k_end"], 1.0 / S["M"])
+    if project and "cfg" in S and S["cfg"].train.workspace == "project" and S.get("ws") is not None:
+        U = T.project_commands(U, S["k_end"], S["ws"])[0]
+    return U
+
+
+def command_step_eps(S, xi, step):
+    """``eps_of(d)`` for the robustness replays (``train.robust_command_step``): the
+    step along ``d`` that moves the gripper commands (unclipped) by ``step`` at
+    most (m or rad, the largest component over the steps), instead of
+    ``1e-6 |xi|`` (as train_path.command_step_eps)."""
+    k_end = S["k_end"]
+    U0 = commands_of(S, xi, project=False)[:, k_end:]
+
+    def eps_of(d):
+        eps = 1e-6 * max(1.0, float(np.linalg.norm(xi)))
+        for _ in range(3):                    # the commands are nearly linear in xi at this scale
+            m = float(np.abs(commands_of(S, xi + eps * d, project=False)[:, k_end:] - U0).max())
+            if m == 0.0:
+                break
+            eps *= float(step) / m
+        return eps
+    return eps_of
+
+
+def clipped_steps(S, xi):
+    """Per gripper control, the steps whose command the projection clipped (``train.workspace:
+    project``), and the largest amount by which the unclipped commands leave the box."""
+    if S.get("ws") is None:
+        return {}, 0.0
+    U = commands_of(S, xi, project=False)
+    _, free = T.project_commands(U, S["k_end"], S["ws"])
+    names = ("x", "y", "z", "theta", "phi", "yaw")
+    return ({n: int((~free[:, i]).sum()) for i, n in enumerate(names[:free.shape[1]]) if (~free[:, i]).any()},
+            T.workspace_violation(U, S["k_end"], S["ws"]))
 
 
 #: Seed of the two fixed directions of :func:`robustness`.
@@ -892,17 +931,32 @@ def robustness(xi, fin, replay, eps_of=None):
     return out
 
 
-def evaluation(S, xi, record=True):
-    """Roll ``xi`` out on the evaluation scene (with the pegs) and measure it."""
+def evaluation(S, xi, record=True, reject_snap=False):
+    """Roll ``xi`` out on the evaluation scene (with the pegs) and measure it; with the
+    state / stability penalties of training (``loss_pen``, ``loss_stretch``, ``loss_stab``:
+    reported, not in ``loss``) and the smallest free-Hessian eigenvalue (``min_stiffness_eig``).
+    ``reject_snap=False``: a final rollout with a snap is still measured (admissibility
+    reports it); the robustness replays of a ``train.reject_snap`` run pass True."""
     env, cp = S["env_eval"], S["cp_eval"]
     U = commands_of(S, xi)
-    res = T.rollout(env, cp, U, keep_J="last", record=record)
+    sp, stab = S.get("stability_penalty"), [0.0]
+    fi = env.free_index
+
+    def on_step(k, info, u):                   # L_stab of the motion (value only)
+        stab[0] += sp.value(info["J"][np.ix_(fi, fi)])
+    res = T.rollout(env, cp, U, keep_J="last", record=record, reject_snap=reject_snap, min_eig=record,
+                    on_step=None if sp is None else on_step)
     res["ws_violation"] = T.workspace_violation(U, S["k_end"], S["ws"])
     out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"])}
     if res["ok"]:
         L, _, X = T.terminal_loss(env, res["q_list"][-1], S["target_shape"], S["nodes"])
         out.update(loss=L, rms=float(np.sqrt(L)), shape=X,
                    node_err=np.linalg.norm(X - S["target_shape"], axis=1))
+        if S.get("state_penalty") is not None:
+            parts = S["state_penalty"](env, res["q_list"], 1.0 / S["M"])[0]
+            out.update(loss_pen=parts.get("pen"), loss_stretch=parts.get("stretch"))
+        if sp is not None:
+            out["loss_stab"] = sp.weight / S["M"] * stab[0]
     return out
 
 
@@ -942,8 +996,10 @@ def admissible(ev, cfg, env=None):
     if limit is not None or not any(spec.get("record_penetration") for spec in specs.values()):
         checks["penetration_le_max"] = r["max_penetration"] <= float(
             cfg.train.max_penetration if limit is None else limit)
-    if cfg.train.workspace == "reject":
+    if cfg.train.workspace in ("reject", "project"):
         checks["in_workspace"] = r.get("ws_violation", 0.0) <= 1e-9
+    if cfg.train.get("reject_snap"):           # S1: the rod stays on its branch (slips admitted)
+        checks["no_snap"] = r["snaps"] == 0
     return all(checks.values()), checks
 
 
@@ -989,6 +1045,12 @@ def cmd_train(args):
           f"| {tr.max_failures} failed rollouts;  workspace: {tr.workspace}")
     print(f"Scene: {material_summary(cfg)}; {S['M']} steps, nv = {env.nv}, "
           f"{len(T.pegs_of(env))} peg(s) in training{' (trained WITHOUT pegs, evaluated with)' if variant else ''}")
+    print(f"Snaps: {'rejected' if S['reject_snap'] else 'admitted'}"
+          + ("" if S["state_penalty"] is None else
+             ";  state penalties " + ", ".join(f"{n} (onset {g0:g}, weight {w:g})"
+                                              for n, (g0, w) in S["state_penalty"].terms.items()))
+          + (f";  stability penalty (onset {S['stability_penalty'].onset:g}, weight "
+             f"{S['stability_penalty'].weight:g})" if S["stability_penalty"] is not None else ""))
 
     init_eval = evaluation(S, S["xi0"])
     print(f"Initial trajectory: {'rms %.2f mm' % (init_eval['rms'] * 1e3) if init_eval['ok'] else 'FAILED: ' + init_eval['res']['reason']}"
@@ -1000,7 +1062,10 @@ def cmd_train(args):
                         ws_bounds=S["ws"], workspace=tr.workspace, stop_rms=stop,
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
                         grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
-                        boundary=getattr(env, "keepout_penalty", None))
+                        boundary=getattr(env, "keepout_penalty", None), reject_snap=S["reject_snap"],
+                        state_penalty=S["state_penalty"], stability_penalty=S["stability_penalty"],
+                        count_ws_failures=bool(tr.get("count_workspace_failures", True)),
+                        count_collision_failures=bool(tr.get("count_collision_failures", True)))
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -1011,7 +1076,9 @@ def cmd_train(args):
     fin = evaluation(S, xi_final)
     env_e = S["env_eval"]
     adm, adm_checks = admissible(fin, cfg, env_e) if fin["ok"] else (False, {"all_steps_stable": False})
-    rob = robustness(xi_final, fin, lambda x: evaluation(S, x, record=False))
+    step = tr.get("robust_command_step")
+    rob = robustness(xi_final, fin, lambda x: evaluation(S, x, record=False, reject_snap=S["reject_snap"]),
+                     eps_of=None if step is None else command_step_eps(S, xi_final, step))
     solved = bool(fin["ok"] and adm and fin["rms"] < float(tr.solve_rms) and rob["robust"])
     # the best admissible rollout of the optimization (in the training scene), replayed in the
     # evaluation scene with everything recorded; the final one when they coincide
@@ -1035,6 +1102,13 @@ def cmd_train(args):
         "workspace_mode": tr.workspace, "stop": ev_fn.stop, "train_time": t_train,
         "updates": len(iters) - 1 if iters else 0, "rollouts": ev_fn.n_rollouts,
         "evaluations": ev_fn.n_evals, "failures": ev_fn.n_failures,
+        "ws_rejected": ev_fn.n_ws_rejected, "ws_projected": ev_fn.n_ws_projected,
+        "count_workspace_failures": ev_fn.count_ws_failures,
+        "collision_rejected": ev_fn.n_collision_rejected,
+        "count_collision_failures": ev_fn.count_collision_failures,
+        "reject_snap": S["reject_snap"], "robust_command_step": tr.get("robust_command_step"),
+        "rate_scale": tr.get("rate_scale"),
+        "final_clipped_steps": clipped_steps(S, xi_final)[0], "final_ws_unclipped": clipped_steps(S, xi_final)[1],
         "failure_reasons": sorted({r for r, ok in zip(ev_fn.log["reason"], ev_fn.log["ok"]) if not ok}),
         "adjoint_solves": int(T.N_ADJOINT_SOLVES[0]),
         "grad_time_median": float(np.median(ev_fn.grad_time)) if ev_fn.grad_time else None,
@@ -1050,6 +1124,15 @@ def cmd_train(args):
         "final_max_abs_twist": fin["res"]["max_abs_twist"], "final_ws_violation": fin["res"]["ws_violation"],
         "final_onset": fin["res"]["onset"], "final_touching": fin["res"].get("final_touching"),
         "final_force": fin["res"].get("final_force"),
+        "final_slips": fin["res"].get("slips"), "final_slip_snaps": fin["res"].get("slip_snaps"),
+        "final_max_slip_deviation": fin["res"].get("max_slip_deviation"),
+        "final_min_stiffness_eig": fin["res"].get("min_stiffness_eig"),
+        "final_min_stiffness_step": fin["res"].get("min_stiffness_step"),
+        "final_loss_pen": fin.get("loss_pen"), "final_loss_stretch": fin.get("loss_stretch"),
+        "final_loss_stab": fin.get("loss_stab"), "final_max_stretch": fin["res"].get("max_stretch"),
+        "final_max_out_of_plane": fin["res"].get("max_out_of_plane"),
+        "state_penalty": None if S["state_penalty"] is None else S["state_penalty"].terms,
+        "stability_penalty": tr.get("stability_penalty"),
         "keepout_mode": tr.get("keepout", "reject"),
         "final_min_keepout": fin["min_keepout"], "final_loss_bnd": fin["loss_bnd"],
         **rob, "final_replay_loss_diff": replay_loss_diff(fin, final_ev, variant),
@@ -1332,11 +1415,18 @@ def cmd_check(args):
     rng = np.random.default_rng(args.seed + 77)
     report = {"target": args.target, "param": cfg.train.param, "P": int(S["param"].P),
               "tol": env.tol, "h": args.h, "dirs": []}
+    project = cfg.train.workspace == "project"   # the loss as training makes it: projection, penalties
+
+    def mk(gm, env_s=env, cp_s=None, param=None):
+        return T.Evaluator(env_s, S["checkpoint"] if cp_s is None else cp_s, param or S["param"], S["u0"],
+                           S["k_end"], S["target_shape"], S["nodes"], grad_method=gm,
+                           ws_bounds=S["ws"] if project else None, workspace="project" if project else "off",
+                           reject_snap=S["reject_snap"], state_penalty=S["state_penalty"],
+                           stability_penalty=S["stability_penalty"], stop_rms=-1,
+                           max_rollouts=10 ** 9, max_failures=10 ** 9, verbose=False)
     evs = {}
     for gm in GRAD_METHODS:
-        e = T.Evaluator(env, S["checkpoint"], S["param"], S["u0"], S["k_end"], S["target_shape"],
-                        S["nodes"], grad_method=gm, ws_bounds=None, workspace="off", stop_rms=-1,
-                        max_rollouts=10 ** 9, max_failures=10 ** 9, verbose=False)
+        e = mk(gm)
         n0 = T.N_ADJOINT_SOLVES[0]
         evs[gm] = e(S["xi0"])
         if not evs[gm]["ok"]:
@@ -1349,9 +1439,7 @@ def cmd_check(args):
           f"P = {S['param'].P}, Newton tol {env.tol:.2e}")
     print(f"   gradient cost: state {report['state_grad_time'] * 1e3:.1f} ms / {report['state_adjoint_solves']} solve(s); "
           f"proxy {report['proxy_grad_time'] * 1e3:.1f} ms / {report['proxy_adjoint_solves']} solve(s)")
-    plain = T.Evaluator(env, S["checkpoint"], S["param"], S["u0"], S["k_end"], S["target_shape"],
-                        S["nodes"], grad_method="state", workspace="off", stop_rms=-1,
-                        max_rollouts=10 ** 9, max_failures=10 ** 9, verbose=False)
+    plain = mk("state")
     for i in range(args.dirs):
         d = rng.standard_normal(S["param"].P)
         d /= np.linalg.norm(d)
@@ -1388,9 +1476,7 @@ def cmd_check(args):
         G = {}
         onset = None
         for gm in GRAD_METHODS:
-            e = T.Evaluator(env_s, cp_s, T.DirectRates(S["M"], S["k"]), S["u0"], S["k_end"],
-                            S["target_shape"], S["nodes"], grad_method=gm, workspace="off", stop_rms=-1,
-                            max_rollouts=10 ** 9, max_failures=10 ** 9, verbose=False)
+            e = mk(gm, env_s, cp_s, T.DirectRates(S["M"], S["k"]))
             r = e(S["param"].rates(S["xi0"]).reshape(-1))
             if not r["ok"]:
                 print(f"   ({label}: rollout failed, {r['reason']})")

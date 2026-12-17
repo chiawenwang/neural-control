@@ -1,0 +1,144 @@
+# =============================================================================
+# Scene S1, 30 cm (paper experiment 1, v3): shape formation on the rod and pegs of
+# the planar30 P scenes. Terminal objective: the rod's final shape, which S1 and S2
+# share (configs/task_shape_S30_frozen.json, the end of S2's designed motion). S1
+# starts with the rod between the pegs (peg A above it, B below, >= 5 mm clear) and
+# reaches the target by one straight move of the gripper; snap-through rejected.
+#
+#   python scripts/exp1_S/design_s30.py freeze ...      (the frozen target, targets, inits)
+#   bash scripts/exp1_S/run_exp1_s30.sh                 (the paper batch)
+#
+# Rod: 2 mm cord (materials.cord_2mm), L = 0.30 m, nv = 31, M = 100. The scene of the
+# 0.5 m RSS S scenes scaled by 0.6 about the left clamp; peg B moved left from the
+# scaled x 0.204 to 0.155 so that the target S wraps it with slack (chord 0.71 L).
+# The gripper's y stays within +-1.5 cm of its start (workspace, projected).
+# =============================================================================
+rod:
+  material: cord_2mm
+  nv: 31
+  dt: 0.01
+  total_time: 1.0               # -> M = 100 control steps
+  rod_length: 0.30
+  max_newton_iter: 200
+  gravity: [0.0, 0.0, -9.81]
+start:
+  u_left:  [0.0, 0.0, 0.25, 0.0, 1.1, 0.0]
+  # a sagged free equilibrium (sagged_start) with A above the rod and B below it; the grid
+  # of starts with that topology and >= 5 mm clearance has the rod nearly straight
+  u_right: [0.28, 0.0, 0.24, -0.20356726006079529, 1.0, -0.2998127788973978]
+task:
+  shape_init:                   # the common initialization: the designed motion perturbed per seed
+    seed_base: 1000
+    rms_band: [0.009, 0.015]    # the RSS band 15-25 mm x 0.6
+    require_contact: true
+    end_pos: 0.006
+    end_ang: 0.05
+    end_yaw: 0.05
+    bump_pos: 0.006
+    bump_ang: 0.05
+    bump_yaw: 0.05
+  shape_targets:
+    S1:
+      description: "S1, 30 cm: one straight move from between the pegs onto both (the target shared with S2)"
+      frozen_target: configs/task_shape_S30_frozen.json
+      allow_snap: false
+      contact_fraction: 0.5
+      touch: [0, 1]
+      start_policy: clear
+      sagged_start: true
+      early_contact_exempt: true  # A is touched at step 8, B at 15: the start is 6 / 10 mm clear and
+                                  #   the move 7 cm (as the RSS S1, which started touching A)
+      du: [-0.06883096595583565, -0.005536697964414333, 0.032320307364906486,
+           0.5464090833057011, -0.006813650834752827, 0.2322248075659915]   # to S2's end pose
+      gripper_keepout: 0.0      # [m] collision layer: clamp edge within peg + rod radius
+  target_criteria:
+    start_clearance: 0.005
+    free_fraction: 0.30
+    max_penetration: 2.5e-4
+    e_fit_ratio: 0.4
+    max_bend_strain: null       # reported only
+peg:
+  enabled: true
+  center_xz: [0.06253441843743934, 0.28683342567263226]    # A (the RSS A scaled)
+  center_y: 0.0
+  half_length_y: 0.18
+  radius: 0.015
+  k_contact: 7.6214e+5          # [N/m^2] = 7.86e7 EI / L^4, as the planar30 scenes
+  model: smooth
+  smoothing: 5.0e-5
+  samples_per_edge: 4
+  extra:
+    - center_xz: [0.155, 0.21314867797725082]              # B (the RSS B scaled, x moved left)
+      center_y: 0.0
+workspace:
+  enabled: true
+  position_min_3d: [0.04, -0.015, 0.10]     # y: the gripper within +-1.5 cm of its start
+  position_max_3d: [0.30, 0.015, 0.385]
+  orientation_limits_3d: [[-1.3, 1.3], [-1.3, 1.3], [-1.3, 1.3]]
+newton:
+  continuation: true
+  max_substeps: 64
+  stability_check: true
+  snap_rule: true
+  predictor: tangent
+  max_node_step: 0.01
+  snap_kick: 5.0e-4
+  slip_energy: 1.0e-3           # as the planar30 scenes: a descent below 1e-3 m g L whose mid node
+  slip_mid_jump: 1.6667e-3      #   moves <= 0.5 mm is a slip (accepted, counted), not a snap
+  slip_out_of_plane: null
+  slip_lookahead_steps: 2       # ... unless at the slip step or the 2 after it a node is > 5 mm off the
+  slip_lookahead_deviation: 5.0e-3   #   rod's trend before the slip: then it is a snap (traj_opt.rollout).
+                                #   2 steps: smooth S1 motions leave that trend by <= 4.0 mm over 3 steps
+                                #   (21 mm over 11), every slip of the P v3 runs by >= 5.3 mm
+train:
+  grad_method: state
+  optimizer: adam
+  param: net
+  rate_scale: {position: 1.0, angle: 10.0}   # as the planar30 scenes (a preconditioner)
+  init: designed
+  jac_reg: 0.0
+  reject_snap: true             # S1: the rod stays on its branch (admissibility: no snap)
+  stop_rms: 5.0e-5
+  stop_margin: 1.0e-5
+  epochs: 500
+  max_rollouts: 250             # the paper's protocol
+  max_failures: 20
+  solve_rms: 1.0e-3             # as the planar30 P scenes
+  max_penetration: 2.5e-4
+  workspace: project            # clipped to the box, not rejected
+  count_workspace_failures: false  # out-of-box and gripper-collision trials counted apart:
+  count_collision_failures: false  #   max_failures counts the simulated failures only
+  stability_margin: null
+  stability_penalty:            # soft margin: every free-Hessian eigenvalue below the onset
+    onset: 2.2e-5               #   0.6 x the designed motion's smallest (3.71e-5, step 69)
+    weight: 1.0e-4
+  robust_command_step: 1.0e-5   # robustness replays move the commands by 10 um / 10 urad
+  keepout: penalty
+  keepout_penalty:
+    weight: 1.0e3
+    smoothing: 1.0e-3
+    samples: [0.0, 0.5, 1.0]
+    offset: 0.0
+    hard_margin: 0.0
+  penetration_penalty:          # soft: w dlam sum_k sum_pegs,edges max(0, delta - 0.15 mm)^2
+    onset: 1.5e-4
+    weight: 1000.0
+  stretch_penalty:              # soft: w dlam sum_k sum_edges max(0, eps - 0.3 %)^2
+    onset: 3.0e-3
+    weight: 1000.0
+  adam:
+    lr: 3.0e-5
+  lbfgs:
+    history: 10
+    c1: 1.0e-4
+    c2: 0.9
+    max_ls: 20
+    first_step: 0.1
+greedy:
+  step_cap: 0.005
+  angle_scale: 0.05
+  step_min: 5.0e-5
+  advance_tol: 0.01
+output:
+  experiment_name: shape_S1_30cm
+  save_gif: true

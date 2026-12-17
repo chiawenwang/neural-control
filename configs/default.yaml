@@ -448,6 +448,11 @@ newton:
   slip_out_of_plane: null     # with the two above: a descent after which (or at the end of its
                               # step) a node is farther than this many rod lengths from y = 0 is a
                               # snap however small (the onset of an out-of-plane instability)
+  slip_lookahead_steps: null  # with slip_lookahead_deviation: after a slip, the slip step and this many
+  slip_lookahead_deviation: null  # steps after it are compared with the rod moved on by its trend
+                              # before the slip (X_{k-1} + (j + 1) (X_{k-1} - X_{k-2})); a node farther
+                              # than this [m] from it makes the slip a snap (traj_opt.rollout only:
+                              # greedy's own steps do not apply it, its replay does). null: off
 
 # Optimization / training.
 train:

@@ -602,6 +602,13 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     where a tiny change of the commands can make the rod jump without a
     descent.  ``min_eig``: report the smallest eigenvalue of ``J_ff`` over the
     steps (``min_stiffness_eig``, its step ``min_stiffness_step``, 1-based).
+    Slip lookahead (``newton.slip_lookahead_steps`` / ``slip_lookahead_deviation``):
+    after a step with a slip (a descent below ``newton.slip_*``), the slip step
+    and the next ``slip_lookahead_steps`` are compared with the rod moved on
+    by its trend before the slip, ``X_{k-1} + (j + 1) (X_{k-1} - X_{k-2})``;
+    a node farther than ``slip_lookahead_deviation`` [m] from it makes the
+    slip a snap at its own step (``slip_snaps``; with ``reject_snap`` the
+    rollout fails where the deviation is found).
     Returns a dict; ``ok`` is False with ``reason`` on a failed rollout.
     """
     env.set_state(checkpoint)
@@ -616,6 +623,15 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
            "min_self_clearance": np.inf,
            "onset": [None] * len(pegs), "q_list": []}
     out.update(max_dalpha_ref=0.0, max_drefTwist=0.0, descents=0, descent_failed=0, step_reason="")
+    ncfg = getattr(env, "newton_cfg", None) or {}
+    look_steps, look_dev = ncfg.get("slip_lookahead_steps"), ncfg.get("slip_lookahead_deviation")
+    lookahead = look_steps is not None and look_dev is not None
+    if lookahead:
+        look_steps, look_dev = int(look_steps), float(look_dev)
+        X_prev = env.positions(checkpoint["q"])
+        X_prev2 = X_prev                          # no trend before the first step
+        watches = []                              # (slip step, X_{k-1}, X_{k-1} - X_{k-2})
+        out.update(slip_snaps=0, slip_snap_steps=[], max_slip_deviation=0.0)
     if min_eig:
         out.update(min_stiffness_eig=np.inf, min_stiffness_step=None)
     fi = env.free_index
@@ -711,6 +727,31 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
             if reject_snap:
                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
                 break
+        if lookahead:
+            X_now = env.positions(q)
+            if info.get("slips"):
+                watches.append((k, X_prev, X_prev - X_prev2))
+            found = None
+            for w in list(watches):
+                k0, base, trend = w
+                dev = float(np.linalg.norm(X_now - (base + (k - k0 + 1) * trend), axis=1).max())
+                out["max_slip_deviation"] = max(out["max_slip_deviation"], dev)
+                if dev > look_dev:
+                    watches.remove(w)
+                    out["snaps"] += 1
+                    out["snap_steps"].append(k0)
+                    out["slip_snaps"] += 1
+                    out["slip_snap_steps"].append(k0)
+                    if record:
+                        out["rec"]["snap"][k0] = True
+                    found = found or (k0, dev)
+                elif k - k0 >= look_steps:
+                    watches.remove(w)
+            if found is not None and reject_snap:
+                out.update(ok=False, reason=f"snap at step {found[0]} (slip lookahead: node "
+                                            f"{found[1] * 1e3:.2f} mm off its trend at step {k})")
+                break
+            X_prev2, X_prev = X_prev, X_now
         if (stability_margin or min_eig) and info.get("J") is not None:
             J_ff = info["J"][np.ix_(fi, fi)]
             J_ff = 0.5 * (J_ff + J_ff.T)

@@ -41,6 +41,20 @@ for w in (20, 60):
         "--param", "endpose", "--grad-method", "state", "--optimizer", "none", "--window", str(w), "--aim"])
 
 
+#: The scene configs of a prepared directory, the first one present: the 30 cm scenes
+#: (experiment 1 v3, configs/task_shape_S*_30cm.yaml), else the RSS 0.5 m ones.
+CONFIG_NAMES = {"S1": ("task_shape_S1_30cm.yaml", "task_shape_pegs_3d.yaml"),
+                "S2": ("task_shape_S2_30cm.yaml", "task_shape_weave_3d.yaml")}
+
+
+def scene_config(base, scene):
+    """The config of ``scene`` in the prepared or batch directory ``base``."""
+    for name in CONFIG_NAMES[scene]:
+        if (Path(base) / "config" / name).is_file():
+            return Path(base) / "config" / name
+    return Path(base) / "config" / CONFIG_NAMES[scene][-1]
+
+
 @dataclass(frozen=True)
 class Job:
     scene: str
@@ -65,10 +79,9 @@ class Job:
 
 def plan():
     jobs = []
-    for scene, name in (("S1", "pegs"), ("S2", "weave")):
+    for scene in ("S1", "S2"):
         out = BASE / scene
-        args = ["--config", str(BASE / "config" / f"task_shape_{name}_3d.yaml"),
-                "--out", str(out), "--target", scene]
+        args = ["--config", str(scene_config(BASE, scene)), "--out", str(out), "--target", scene]
         for seed in range(5):
             opts = args + ["--seed", str(seed)]
             for method, (tag, flags) in METHODS.items():
@@ -384,8 +397,7 @@ def reviewed_inputs(source, scenes=("S1", "S2")):
                     if not (directory / (name + ext)).is_file():
                         raise SystemExit(f"Missing reviewed input {directory / (name + ext)}")
             inputs.append((directory, BASE / scene / kind))
-    for name in ("pegs" if scene == "S1" else "weave" for scene in scenes):
-        cfg = source / "config" / f"task_shape_{name}_3d.yaml"
+    for cfg in (scene_config(source, scene) for scene in scenes):
         if not cfg.is_file():
             raise SystemExit(f"Missing reviewed config {cfg}")
     target = []
@@ -403,10 +415,10 @@ def prepare(source, scenes=("S1", "S2")):
         raise SystemExit(f"Experiment directory already exists: {BASE}; use resume mode")
     snapshots = {}
     approach_files = []
-    for scene, task in (("S1", "pegs"), ("S2", "weave")):
+    for scene in ("S1", "S2"):
         if scene not in scenes:
             continue
-        filename = f"task_shape_{task}_3d.yaml"
+        filename = scene_config(source, scene).name
         config = yaml.safe_load((source / "config" / filename).read_text())
         spec = config["task"]["shape_targets"][scene]
         if spec.get("initial_approach"):
@@ -534,7 +546,7 @@ def check_keepout(paths, mode):
 
 
 def scene_configs(scenes):
-    return [BASE / "config" / f"task_shape_{'pegs' if scene == 'S1' else 'weave'}_3d.yaml" for scene in scenes]
+    return [scene_config(BASE, scene) for scene in scenes]
 
 
 def selected_jobs(scenes):
