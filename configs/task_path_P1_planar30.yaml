@@ -112,6 +112,8 @@ train:
   max_penetration: 2.5e-4
   workspace: project             # clipped to the box (phi to +-1.5), not rejected
   count_workspace_failures: false  # out-of-box trials counted apart, not toward max_failures
+  count_collision_failures: false  # gripper-collision trials (rejected before simulating) likewise:
+                                   #   max_failures counts the simulated failures only
   stability_margin: null          # no hard floor in training (it stalled P1); the soft penalty below
   stability_penalty:              # soft margin: every free-Hessian eigenvalue below the onset
     onset: 4.0e-6                 #   (P1 designed / greedy 6.2e-6, P2 5.5e-5)

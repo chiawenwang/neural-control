@@ -498,6 +498,8 @@ train:
                               # infeasible trial | rolled out as it is | clipped to the box and
                               # rolled out (the gradient through the clip, 0 on a clipped part)
   count_workspace_failures: true   # a trial rejected for the box counts toward max_failures
+  count_collision_failures: true   # a trial rejected for the gripper collision layer / keepout (before any
+                                   # simulation) counts toward max_failures
   stability_margin: null     # P: a trial with a step whose free Hessian has an eigenvalue below
                               # this is infeasible (too close to a fold); null: off
   stability_penalty: null    # P: {onset, weight}: w dlam sum_k sum over the free-Hessian eigenvalues

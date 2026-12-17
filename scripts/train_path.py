@@ -1034,6 +1034,7 @@ def cmd_train(args):
                         grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
                         boundary=env.command_penalty, state_penalty=S["state_penalty"],
                         count_ws_failures=bool(tr.get("count_workspace_failures", True)),
+                        count_collision_failures=bool(tr.get("count_collision_failures", True)),
                         stability_margin=tr.get("stability_margin"), stability_penalty=S["stability_penalty"])
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
@@ -1061,6 +1062,8 @@ def cmd_train(args):
         "workspace_mode": tr.workspace, "stop": ev_fn.stop, "train_time": t_train,
         "ws_projected_trials": ev_fn.n_ws_projected, "ws_rejected_trials": ev_fn.n_ws_rejected,
         "count_workspace_failures": ev_fn.count_ws_failures,
+        "collision_rejected_trials": ev_fn.n_collision_rejected,
+        "count_collision_failures": ev_fn.count_collision_failures,
         "stability_margin": tr.get("stability_margin"), "robust_command_step": tr.get("robust_command_step"),
         "final_clipped_steps": clipped_steps(S, xi_final)[0], "final_ws_unclipped": clipped_steps(S, xi_final)[1],
         "final_end_pose": None if fin.get("U") is None else np.asarray(fin["U"])[-1, S["k_end"]:].tolist(),

@@ -1256,6 +1256,10 @@ class Evaluator:
     rolls out the commands as they are.  ``count_ws_failures=False``: a
     rejected trial is counted in ``n_ws_rejected``, not in ``n_failures``
     (``max_failures``); ``n_ws_projected`` counts the projected ones.
+    ``count_collision_failures=False``: likewise a trial whose gripper enters
+    the collision layer (or the keepout), rejected before any simulation, is
+    counted in ``n_collision_rejected`` only -- ``max_failures`` then counts
+    the simulated failures (snap, Newton, instability, tunneling, ...).
     ``stability_margin``: a trial with a step closer to a fold than that is
     infeasible (:func:`rollout`).
     """
@@ -1274,7 +1278,7 @@ class Evaluator:
                  stop_rms=0.0, max_rollouts=500, max_failures=20, verbose=True, tag="",
                  objective=None, reject_snap=False, grad_impl="reverse", online_record=True,
                  log_path=None, boundary=None, state_penalty=None, count_ws_failures=True,
-                 stability_margin=None, stability_penalty=None):
+                 stability_margin=None, stability_penalty=None, count_collision_failures=True):
         if grad_impl not in GRAD_IMPLS:
             raise ValueError(f"grad_impl must be one of {GRAD_IMPLS}, got {grad_impl!r}")
         if grad_impl == "online":
@@ -1303,6 +1307,8 @@ class Evaluator:
         self.stability_margin = stability_margin
         self.stability_penalty = stability_penalty
         self.n_ws_rejected = self.n_ws_projected = 0
+        self.count_collision_failures = bool(count_collision_failures)
+        self.n_collision_rejected = 0
         self.stop_rms = float(stop_rms)
         self.max_rollouts, self.max_failures = int(max_rollouts), int(max_failures)
         self.verbose, self.tag = verbose, tag
@@ -1457,6 +1463,9 @@ class Evaluator:
         if res.get("ws_projected", 0.0) > 0.0:
             self.n_ws_projected += 1
         ws_rejected = bool(res.get("skipped")) and res["reason"].startswith("workspace")
+        col_rejected = bool(res.get("skipped")) and res["reason"] in ("gripper_collision", "gripper_keepout")
+        uncounted = ((ws_rejected and not self.count_ws_failures)
+                     or (col_rejected and not self.count_collision_failures))
         self.n_evals += 1
         ev = {"xi": xi, "U": U, "ok": res["ok"], "reason": res["reason"], "loss": np.inf,
               "g": None, "rms": np.nan, "res": res, "idx": self.n_evals - 1,
@@ -1490,18 +1499,16 @@ class Evaluator:
                 ev["min_keepout_edge"] = np.nan if edge is None else edge
             if self.best is None or total < self.best["loss"]:
                 self.best = ev
-        elif ws_rejected and not self.count_ws_failures:
-            self.n_ws_rejected += 1
         else:
-            self.n_failures += 1
-            if ws_rejected:
-                self.n_ws_rejected += 1
+            self.n_ws_rejected += ws_rejected
+            self.n_collision_rejected += col_rejected
+            if not uncounted:
+                self.n_failures += 1
         t_grad = float(sum(self.grad_time[n_grad:]))
         ev["timing"] = {"t_total": time.perf_counter() - t_start, "t_grad": t_grad}
         ev["counters"] = {k: v - counters0.get(k, 0) for k, v in newton.COUNTERS.items()}
         self._record(ev)
-        if not res["ok"] and not (ws_rejected and not self.count_ws_failures) \
-                and self.n_failures >= self.max_failures:
+        if not res["ok"] and not uncounted and self.n_failures >= self.max_failures:
             self._halt(f"{self.n_failures} failed rollouts (last: {res['reason']})")
         clear = True
         if res["ok"] and self.boundary is not None and ev["rms"] <= self.stop_rms:
@@ -1782,7 +1789,9 @@ def _say(ev_fn, tag, it, e, failed=False, extra=""):
         print(f"[{tag} it {it:03d}] FAILED rollout ({e['reason']}); failures {ev_fn.n_failures}"
               f"/{ev_fn.max_failures}, rollouts {ev_fn.n_rollouts}"
               + (f", out of the box {ev_fn.n_ws_rejected} (not counted)"
-                 if not getattr(ev_fn, "count_ws_failures", True) else ""), flush=True)
+                 if not getattr(ev_fn, "count_ws_failures", True) else "")
+              + (f", gripper collision {ev_fn.n_collision_rejected} (not counted)"
+                 if not getattr(ev_fn, "count_collision_failures", True) else ""), flush=True)
         return
     if getattr(ev_fn, "boundary", None) is not None:
         extra = (f"L_bnd={e['loss_bnd']:.3g} keepout={e['min_keepout'] * 1e3:+.2f} mm "

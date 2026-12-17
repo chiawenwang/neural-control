@@ -146,6 +146,7 @@
 - H1：每个 seed 在初始化处和 ours 训练后的运动上各做一次（4 个方向）。P1 的 hold 初始化下杆不碰钉子、夹爪不动，proxy 在那里是精确的，所以初始化处的 H1 对 P1 说明不了问题，以训练后的运动为准。
 - greedy、target、P1 无钉子方案及回放、P1 的 nv = 61 对比、P2 两个 s0 消融（去掉缓冲层惩罚、hold 初始化）。
 - 协议沿用 `exp2_batch.PROTOCOL`：250 次 rollout、失败上限 20、Adam lr 3e-5，写进批次目录里的 config 副本（仓库里的 config 不变）。
+- 失败上限只统计跑了仿真的失败（snap、Newton 不收敛、失稳、穿过钉子）。仿真前的几何拒绝不计入，单独计数：越出工作空间，以及夹爪进入碰撞层（`count_collision_failures: false`）。P2 的夹爪碰撞全部来自 L-BFGS 线搜索的试探点，集中在前 73 次 rollout，接受的运动离 B 中心最近 29 mm。
 - 验证批次在 500 次 rollout 下的参考：P1 ours 0.593 mm（250 次时 0.623）；P2 ours 0.192 mm（250 次时 0.420，到第 250 次已有 16 次失败）。
 
 ## 5. 输出

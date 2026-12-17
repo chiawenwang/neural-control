@@ -482,6 +482,7 @@ def _row(label, m, js=None, wall=None):
             "robust": js.get("robust"), "admissible": js.get("admissible"),
             "updates": js.get("updates"), "rollouts": js.get("rollouts"), "failed_rollouts": js.get("failures"),
             "ws_projected": js.get("ws_projected_trials"), "ws_rejected": js.get("ws_rejected_trials"),
+            "collision_rejected": js.get("collision_rejected_trials"),
             "clipped_steps": js.get("final_clipped_steps"),
             "held_steps": js.get("held_steps"), "rejected": js.get("rejected"),
             "snap_rejections": js.get("snap_rejections"),
@@ -498,7 +499,8 @@ def _md_table(rows, npeg):
     pegs = "ABC"[:npeg]
     head = ["run", "init RMS / max (mm)", "RMS / max (mm)"] + [f"contact {p} (λ)" for p in pegs] + \
         [f"F end {'/'.join(pegs)} (N)", "snaps", f"gripper–{'/'.join(pegs)} center min (mm)", "in buffer",
-         "L_near", "L_coll", "updates / rollouts / failed", "box: projected / rejected", "time (s)"]
+         "L_near", "L_coll", "updates / rollouts / failed", "box: projected / rejected", "gripper collision rejected",
+         "time (s)"]
     out = []
     for r in rows:
         cont = [("—" if c is None else f"{c[0]:.2f}–{c[1]:.2f}") for c in (r["contact"] or [None] * npeg)]
@@ -516,6 +518,7 @@ def _md_table(rows, npeg):
                     f"{lp['near']:.2e}" if "near" in lp else "—",
                     f"{lp['collision']:.2e}" if "collision" in lp else "—", runs,
                     f"{r['ws_projected']} / {r['ws_rejected']}" if r.get("ws_projected") is not None else "—",
+                    "—" if r.get("collision_rejected") is None else str(r["collision_rejected"]),
                     "—" if r["time"] is None else f"{r['time']:.0f}"])
     return _table(head, out)
 
@@ -595,7 +598,8 @@ def _median(v, fmt="{:.3g}"):
 def _md_methods(rows, scene):
     """Experiment 2's method table (exp2_report.markdown) with the planar30 checks."""
     head = ["method", "runs", "solved", "robust", "reached stop tolerance", "median RMS / max (mm)",
-            "median rollouts", "snap rejections", "infeasible", "smallest min eig J_ff", "in plane"]
+            "median rollouts", "snap rejections", "infeasible (simulated)", "gripper collision rejected",
+            "smallest min eig J_ff", "in plane"]
     out = []
     for method in METHOD_ORDER:
         rs = [r for r in rows if r.get("variant") == method]
@@ -613,6 +617,7 @@ def _md_methods(rows, scene):
                     _median([r.get("rollouts") for r in rs], "{:.0f}"),
                     str(sum(r.get("snap_rejections") or 0 for r in rs)),
                     str(sum(r.get("failed_rollouts") or 0 for r in rs)),
+                    "—" if method == "greedy" else str(sum(r.get("collision_rejected") or 0 for r in rs)),
                     f"{min(eig):.2g}" if eig else "—", f"{flat}/{len(rs)}"])
     return _table(head, out)
 
@@ -866,8 +871,10 @@ def summarize(jobs):
            "- P2 ffb design: proof that the target is reachable; not an initialization of ours.",
            "- ours: the network's angle rates scaled x10 (train.rate_scale, a preconditioner); planar penalty off; "
            "commands clipped to the workspace box (train.workspace: project, the gradient through the clip); "
-           "box: projected / rejected = trials whose unclipped commands left the box / trials rejected for it, "
-           "neither counted toward max_failures.",
+           "box: projected / rejected = trials whose unclipped commands left the box / trials rejected for it; "
+           "gripper collision rejected = trials whose gripper entered the collision layer, rejected before any "
+           "simulation (L-BFGS line-search trials); none of these counts toward max_failures, which counts the "
+           "simulated failures only (snap, Newton, instability, tunneling).",
            "- min eig J_ff: the smallest eigenvalue of the free Hessian (symmetric part) over the steps (0 at a "
            "fold). L_stab: the soft stability margin with the config's onset and weight, trained on or not "
            "(train.stability_penalty: w dlam sum_k sum over the eigenvalues below the onset of "
