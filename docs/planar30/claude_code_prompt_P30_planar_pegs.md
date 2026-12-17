@@ -149,6 +149,17 @@
 - 失败上限只统计跑了仿真的失败（snap、Newton 不收敛、失稳、穿过钉子）。仿真前的几何拒绝不计入，单独计数：越出工作空间，以及夹爪进入碰撞层（`count_collision_failures: false`）。P2 的夹爪碰撞全部来自 L-BFGS 线搜索的试探点，集中在前 73 次 rollout，接受的运动离 B 中心最近 29 mm。
 - 验证批次在 500 次 rollout 下的参考：P1 ours 0.593 mm（250 次时 0.623）；P2 ours 0.192 mm（250 次时 0.420，到第 250 次已有 16 次失败）。
 
+## 4c. 平面的定义改为只约束控制端（2026-12-17）
+
+- 实验批次 planar30_paper_20261217-0035 里，P1 的 ours 只有 1/5 solved：s1、s3 被 20 次 snap 截停，s0、s2 的夹爪离开平面 1–1.8 mm。
+- 原因：杆压在钉子上时，平面内的平衡会向平面外屈曲（最软模态 100% 在 y 方向）。这个屈曲是连续的：开始那一步能量下降 1.4e-7 J、中点 0.44 mm，本应算 slip。但 slip 的平面条件（任何节点 |y| > 1 mm 就判为 snap）把它判成了 snap。
+- 新规则（两个 planar30 config）：
+  - 控制端按构造在平面内：`train.dofs: [x, z, phi]`，所有方法都只优化这三个量，y、θ、yaw 恒为 0（traj_opt.MaskedRates）。
+  - 验收只看控制端：`train.max_gripper_out_of_plane: {position: 1 mm, angle: 1e-3 rad}`，任何一步超出就判失败。自由节点可以离开平面，只报告，不判失败（`max_out_of_plane: null`，target criteria 里的也设为 null）。
+  - `newton.slip_out_of_plane: null`：slip 不再有平面条件。
+  - greedy 也不再因为自由节点离开平面而拒绝试探。
+- P1、P2 全部按新规则重跑。
+
 ## 5. 输出
 
 1. 两个新 config 和 `cord_2mm` 预设。

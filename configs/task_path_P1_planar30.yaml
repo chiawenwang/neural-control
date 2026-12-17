@@ -48,7 +48,7 @@ task:
     e_fit_ratio: 0.2
     max_bend_strain: null       # reported only (about 2.6 %)
     max_stretch: 0.005
-    max_out_of_plane: 0.001     # [m] any node's |y|: reported and checked, not a loss
+    max_out_of_plane: null      # free nodes may leave the plane (reported); the gripper may not (train)
   path_init:
     seed_base: 2000
     rms_band: [0.005, 0.01]
@@ -94,11 +94,12 @@ newton:
   snap_kick: 5.0e-4
   slip_energy: 1.0e-3           # a descent below 1e-3 m g L (3.3e-6 J) whose mid node moves
   slip_mid_jump: 1.6667e-3      # <= 0.5 mm (1/600 L) is a slip (accepted, counted), not a snap
-  slip_out_of_plane: 3.3333e-3  # but a snap if then any node has |y| > 1 mm (1/300 L)
+  slip_out_of_plane: null       # free nodes may leave the plane: no plane condition on slips
 train:
   grad_method: state
   optimizer: lbfgs
   param: net
+  dofs: [x, z, phi]              # the controlled end moves in the plane only (y, theta, yaw held at 0)
   rate_scale: {position: 1.0, angle: 10.0}   # angle rates x10 = 1 / path_tracker.angle_scale (preconditioner)
   init: designed
   jac_reg: 0.0
@@ -120,7 +121,8 @@ train:
     weight: 1.0e-4                #   one step at onset / 2 costs 1.25e-7 = (0.35 mm)^2 of RMS^2, at 0 (0.7 mm)^2
   robust_command_step: 1.0e-5     # robustness replays move the commands by 10 um / 10 urad
   max_stretch: 0.005
-  max_out_of_plane: 0.001
+  max_out_of_plane: null          # free nodes may leave the plane (reported, not checked)
+  max_gripper_out_of_plane: {position: 1.0e-3, angle: 1.0e-3}   # the controlled end: any excursion fails
   keepout: penalty
   keepout_penalty:
     weight: 1.0e3

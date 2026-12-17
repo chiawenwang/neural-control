@@ -70,6 +70,7 @@ CHECK_JOBS = ["P1_targets", "P1_free", "P1_greedy", "P1_hold_s0", "P1n61_targets
               "P2_targets", "P2_thread_s0"]
 SEEDS = range(3)
 GREEDY_CAP = 0.01
+ANGLE_TOL = 1.0e-3                          # [rad] the gripper's |theta|, |yaw| in the plane check
 #: --paper: experiment 2 of the paper on these scenes (exp2_batch.METHODS / PROTOCOL / SEEDS)
 PAPER_SEEDS = range(5)
 PAPER_PROTOCOL = {"max_rollouts": 250, "max_failures": 20, "adam_lr": 3.0e-5}
@@ -532,12 +533,12 @@ def _md_physics(rows, mgL):
             "max stretch (%)", "L_pen", "L_stretch", "min eig J_ff (step)", "L_stab", "max bend (%)",
             "rod max abs y (mm)",
             "gripper max abs y (mm)",
-            "gripper max abs θ / yaw (rad)", f"in plane (≤ {tol * 1e3:g} mm)"]
+            "gripper max abs θ / yaw (rad)", f"gripper in plane (≤ {tol * 1e3:g} mm, {ANGLE_TOL:g} rad)"]
     loss = lambda v: "—" if v is None else f"{v:.2e}"  # noqa: E731
     out = []
     for r in rows:
         g = r.get("gripper_max_abs") or {}
-        flat = r["max_out_of_plane"] <= tol and g.get("y", 0.0) <= tol
+        flat = g.get("y", 0.0) <= tol and max(g.get("theta", 0.0), g.get("yaw", 0.0)) <= ANGLE_TOL
         out.append([r["run"], str(r["slips"]),
                     f"{r['max_slip_energy']:.1e} [{r['max_slip_energy'] / mgL:.1e}]" if r["slips"] else "—",
                     _mm(r["max_slip_mid_jump"], 3) if r["slips"] else "—",
@@ -599,7 +600,7 @@ def _md_methods(rows, scene):
     """Experiment 2's method table (exp2_report.markdown) with the planar30 checks."""
     head = ["method", "runs", "solved", "robust", "reached stop tolerance", "median RMS / max (mm)",
             "median rollouts", "snap rejections", "infeasible (simulated)", "gripper collision rejected",
-            "smallest min eig J_ff", "in plane"]
+            "smallest min eig J_ff", "gripper in plane"]
     out = []
     for method in METHOD_ORDER:
         rs = [r for r in rows if r.get("variant") == method]
@@ -607,7 +608,9 @@ def _md_methods(rows, scene):
             continue
         tol = sum(" <= stop_rms " in (r.get("stop") or "") for r in rs)
         eig = [r.get("min_stiffness_eig") for r in rs if r.get("min_stiffness_eig") is not None]
-        flat = sum(r["max_out_of_plane"] <= 1e-3 and (r.get("gripper_max_abs") or {}).get("y", 0) <= 1e-3 for r in rs)
+        flat = sum((r.get("gripper_max_abs") or {}).get("y", 0) <= 1e-3
+                   and max((r.get("gripper_max_abs") or {}).get(a, 0) for a in ("theta", "yaw")) <= ANGLE_TOL
+                   for r in rs)
         name = PAPER_LABELS.get(method, method) + ("" if method == "greedy" or PAPER_METHODS.get(method, (0, 0, 1))[2]
                                                    else " (deterministic: 1 run)")
         out.append([name, str(len(rs)), str(sum(bool(r.get("solved")) for r in rs)),
@@ -814,8 +817,10 @@ def summarize(jobs):
           f"collision layer: < 16 mm); L_near / L_coll with the config's weights whether or not they were trained on; "
           f"time = training (or tracker) wall time. Snaps and slips under the config's newton.slip_* rule: a descent "
           f"is a snap only if its energy drop exceeds 1e-3 mgL or the mid node jumps by more than 0.5 mm; below "
-          f"both it is a slip (accepted, counted). In plane: every rod node and the gripper within "
-          f"|y| ≤ {P30.PLANE_TOL * 1e3:g} mm (reported and checked, not a loss).", ""]
+          f"both it is a slip (accepted, counted); free nodes may leave the plane. Gripper in plane: the controlled "
+          f"end within |y| ≤ {P30.PLANE_TOL * 1e3:g} mm and |θ|, |yaw| ≤ {ANGLE_TOL:g} rad at every step "
+          f"(train.max_gripper_out_of_plane; any excursion fails); training moves it in x, z, φ only "
+          f"(train.dofs), so it is 0 by construction. Rod max |y| is reported, not checked.", ""]
     if batch_mode() == "paper":
         pr = PAPER_PROTOCOL
         md += [f"Experiment 2 of the paper (scripts/exp2_P/exp2_batch.py) on the planar30 scenes: protocol "
@@ -880,8 +885,9 @@ def summarize(jobs):
            "(train.stability_penalty: w dlam sum_k sum over the eigenvalues below the onset of "
            "((onset - lambda) / onset)^2). Robust: the 4 replays of the final motion, each moving the gripper "
            "commands by train.robust_command_step.",
-           "- Slips: a descent after which (or at the end of its step) a node is beyond 1 mm of y = 0 is a snap "
-           "(newton.slip_out_of_plane): the no-peg plan's slips start an out-of-plane instability.",
+           "- Slips: free nodes may leave the plane, so a small descent is a slip whatever its |y| "
+           "(newton.slip_out_of_plane off): in P1 the rod pressed onto the pegs buckles sideways continuously "
+           "(energy drop ~1e-7 J, mid node 0.4 mm at the onset), which is a slip, not a snap.",
            "- L_pen / L_stretch: the soft state limits with the config's onsets and weights, trained on or not "
            "(train.penetration_penalty: w dlam sum_k sum_pegs,edges max(0, delta - onset)^2, delta the edge's "
            "penetration; train.stretch_penalty: the same on each edge's elongation)."]

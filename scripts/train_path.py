@@ -744,16 +744,17 @@ def setup(args, cfg):
         calib = calibrated_init(cfg, args.out, args.target, seed, env, cp, U_ref, ref, trec, u0)
     else:
         calib = plain_init(init, cfg, args.target, U_ref, u0, M)
+    mask = None if cfg.train.get("dofs") is None else PT.dof_mask(cfg.train.dofs, k)
     if cfg.train.param == "endpose":
         window = int(getattr(args, "window", 20) or 20)
-        param = T.EndPose(M, k, calib[0], u0, window)
+        param = T.masked(T.EndPose(M, k, calib[0], u0, window), mask)
         xi0 = np.zeros(k)
         init_info = {"init": f"{init} + end pose offset 0", "window": window,
                      "calibration": {kk: calib[1].get(kk) for kk in ("attempt", "scale", "rms", "rms_band")}}
         label = f"endpose{window}"
     else:
         param = T.make_parameterization(cfg.train.param, M, k, hidden=int(cfg.train.get("hidden", 64)),
-                                        seed=seed, rate_scale=cfg.train.get("rate_scale"))
+                                        seed=seed, rate_scale=cfg.train.get("rate_scale"), mask=mask)
         if cfg.train.init != "designed":
             raise SystemExit("task P uses the common initialization (train.init: designed)")
         U_init, rec = calib
@@ -852,6 +853,11 @@ def admissible(ev, cfg, env=None):
     for key, name in (("max_stretch", "stretch_le_max"), ("max_out_of_plane", "in_plane")):
         if cfg.train.get(key) is not None:
             checks[name] = r.get(key, 0.0) <= float(cfg.train[key])
+    gp = cfg.train.get("max_gripper_out_of_plane")         # the controlled end only (free nodes may leave)
+    if gp is not None and ev.get("U") is not None:
+        V = np.asarray(ev["U"])[:, len(ev["U"][0]) // 2:]
+        checks["gripper_in_plane"] = bool(np.abs(V[:, 1]).max() <= float(gp["position"])
+                                          and np.abs(V[:, [3, 5]]).max() <= float(gp["angle"]))
     if env is not None and getattr(env, "gripper_keepout", None) is not None and ev.get("U") is not None:
         from contact import gripper_keepout
         checks["keepout_clear"] = gripper_keepout(env, ev["U"]) is None

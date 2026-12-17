@@ -307,13 +307,45 @@ class EndPose:
         return np.asarray(u_end, dtype=float)[self.k_end:] - self.U_base[-1, self.k_end:]
 
 
-def make_parameterization(kind, M, k, hidden=64, seed=0, U_base=None, u0=None, window=20, rate_scale=None):
+class MaskedRates:
+    """A parameterization whose rates are 0 outside ``mask`` (``train.dofs``: the planar
+    scenes move the gripper in x, z, phi only, as the trackers do, so the controlled end
+    stays in the plane by construction).  The rates, their Jacobian and the
+    vector-Jacobian product are the wrapped ones times the mask, so a masked component
+    never moves and has no gradient; everything else is the wrapped parameterization's."""
+
+    def __init__(self, inner, mask):
+        self.inner, self.mask = inner, np.asarray(mask, dtype=float)
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def rates(self, xi):
+        return self.inner.rates(xi) * self.mask
+
+    def rate_at(self, xi, k):
+        return self.inner.rate_at(xi, k) * self.mask
+
+    def rate_jacobian(self, xi, k):
+        return self.inner.rate_jacobian(xi, k) * self.mask[:, None]
+
+    def vjp(self, xi, G):
+        return self.inner.vjp(xi, np.asarray(G, dtype=float) * self.mask)
+
+
+def masked(param, mask):
+    """``param`` restricted to ``mask`` (k,) of bools; ``param`` itself when nothing is masked."""
+    return param if mask is None or np.all(mask) else MaskedRates(param, mask)
+
+
+def make_parameterization(kind, M, k, hidden=64, seed=0, U_base=None, u0=None, window=20, rate_scale=None,
+                          mask=None):
     if kind == "rates":
-        return DirectRates(M, k)
+        return masked(DirectRates(M, k), mask)
     if kind == "net":
-        return NetRates(M, k, hidden=hidden, seed=seed, scale=rate_scale_vector(rate_scale, k))
+        return masked(NetRates(M, k, hidden=hidden, seed=seed, scale=rate_scale_vector(rate_scale, k)), mask)
     if kind == "endpose":
-        return EndPose(M, k, U_base, u0, window)
+        return masked(EndPose(M, k, U_base, u0, window), mask)
     raise ValueError(f"parameterization must be one of {PARAMETERIZATIONS}, got {kind!r}")
 
 
@@ -1203,7 +1235,8 @@ class OnlineGradient:
             return self.zeta.copy()
         Pi = np.asarray(self.Pi)
         before = np.vstack([np.zeros((1, Pi.shape[1])), Pi[:-1]])          # Pi_{j-1}
-        return (self.dlam * (Pi[-1][None, :] - before)).reshape(-1)
+        G = self.dlam * (Pi[-1][None, :] - before)
+        return (G * getattr(self.param, "mask", 1.0)).reshape(-1)
 
     def extras(self):
         """The objective's extra quantities, in the shape ``__call__`` gives them."""

@@ -482,6 +482,8 @@ train:
   # scripts' --optimizer flag overrides it.
   optimizer: adam
   param: net                  # net (the policy network, float64) | rates (direct rates)
+  dofs: null                  # P: the gripper components training moves (x y z theta phi yaw); the others'
+                              # rates are held at 0 (traj_opt.MaskedRates); null: all
   rate_scale: null            # net only (task P): the rate is rate_scale * network output, a
                               # diagonal preconditioner (same commands, same problem):
                               # {position: a, angle: b} or 6 numbers (x y z theta phi yaw); null = 1
@@ -534,6 +536,8 @@ train:
   # rejection of the trackers (path_tracking.track_reference / ffb_track):
   max_stretch: null           # largest edge elongation |e| / deltaL - 1; null: off
   max_out_of_plane: null      # [m] largest |y| of any node at any step; null: off
+  max_gripper_out_of_plane: null   # {position: [m], angle: [rad]}: the gripper's |y| and |theta|, |yaw| at every
+                                   # step (admissibility: gripper_in_plane); null: off
   # Soft planarity of the gripper (P; traj_opt.PlanarPenalty), on the commands only:
   #   L_plane = sum_k dlam [w_y (y_k - y_0)^2 + w_tilt ((th_k - th_0)^2 + (psi_k - psi_0)^2)
   #                         + w_phi (phi_k - phi_0)^2]
