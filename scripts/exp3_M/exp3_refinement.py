@@ -1,11 +1,18 @@
 """Experiment 3 (TRO): the homotopy step count M -- refinement (C), peak memory (D), timing (E).
 
-Scenes S1 (terminal shape, native M = 100) and P1 (mid-node path, native M = 200), set up
-exactly as the v2 gradient checks set them up (train_shape.py / train_path.py ``check``,
-called by exp1_batch.py / exp2_batch.py): the batch configs, targets and common
-initializations of runs/exp1_S/v2_20261201-0434 (S1: config/task_shape_pegs_3d.yaml) and
-runs/exp2_P/v2_20261201-0528 (P1: config/task_path_pegs_3d.yaml), read in place; copies go to
-OUT/config/.
+Scenes S1 (terminal shape, native M = 100) and P1 (mid-node path, native M = 200) of the v3
+batches (the 30 cm planar30 cord and pegs), set up exactly as their H1 gradient checks set
+them up (train_shape.py / train_path.py ``check``, called by exp1_batch.py /
+planar30_batch.py): the batch configs, targets and common initializations of
+runs/exp1_S/v3_20261217-1217 (S1: config/task_shape_S1_30cm.yaml) and
+runs/exp2_P/v3_20261217-0214 (P1: config/task_path_P1_planar30.yaml, x, z, phi only), read
+in place; copies go to OUT/config/.  S1 at its common initialization; P1 at ours' trained
+motion (P1/P1_net_state_lbfgs_s<seed>.npz, the batch's H1 check at the final motion,
+check_P1_net_s<seed>_final.json): P1's initialization holds the gripper still, so every step has
+the same sensitivity and the frozen tangent is exact there -- nothing to measure.  The loss is the
+training's (train.rate_scale, the workspace projection, the state and stability penalties,
+snaps rejected); the penalties are inactive at these initializations (recorded per job:
+``penalties``), so the frozen-tangent analysis of the task rows is the whole gradient.
 
 Changing M.  lambda in [0, 1] stays and only the step count changes, dlam = 1/M: the
 environment is built once at its native M (initial approach, settled equilibrium and frame
@@ -13,7 +20,7 @@ state, pegs, quadrature, model parameters) and then ``env.Nsteps = M``, ``env.dl
 (``env.dt = total_time/M`` is unused: the quasi-static step has no inertia).  This is what
 ``rod.dt = total_time/M`` in the config would give, without rebuilding.  The network
 (traj_opt.NetRates) maps lambda_k = k/M to the rate, u_k = u0 + dlam sum_{i<=k} r(lambda_i),
-so one xi gives the commands of every M.  xi is the v2 check's: the common initialization
+so one xi gives the commands of every M.  xi is the batch check's: the common initialization
 of (scene, seed) fitted at the native M.  No training.
 
 Losses.  S1: the fixed target shape (terminal).  P1: sum_k dlam |x_mid,k - p(lambda_k)|^2;
@@ -33,7 +40,7 @@ Gradients (paper notation, D_k = S_k B_k = -G_x^{-1} G_z B, N_f x 6):
 Subcommands
 -----------
 ``C``       refinement: per (scene, seed, M) one subprocess (``--job``); jobs at the native M
-            run first and must reproduce the v2 checks (relative difference < 1e-6 of fd,
+            run first and must reproduce the batch checks (relative difference < 1e-6 of fd,
             state, frozen and their errors at h = 1e-6, per direction), else C stops.
             Newton tolerance x1e-3 (the checks' --tol-factor).  Central differences along
             4 fixed unit directions (the checks' generator, seed + 77) for h in 1e-4..1e-8;
@@ -97,12 +104,22 @@ import newton
 import traj_opt as T
 from SimulatorEnv_3D import boundary_jacobian
 
-V2_S = ROOT / "runs" / "exp1_S" / "v2_20261201-0434"
-V2_P = ROOT / "runs" / "exp2_P" / "v2_20261201-0528"
+BATCH_S = ROOT / "runs" / "exp1_S" / "v3_20261217-1217"
+BATCH_P = ROOT / "runs" / "exp2_P" / "v3_20261217-0214"
+#: ``init``: the initialization of the batch's H1 checks (train_path --init; S: the designed one);
+#: ``xi_from``: the motion the check was made at instead (its xi_final; ``check`` its report suffix)
 SCENES = {
-    "S1": {"module": "train_shape", "batch": V2_S, "config": "task_shape_pegs_3d.yaml", "native": 100},
-    "P1": {"module": "train_path", "batch": V2_P, "config": "task_path_pegs_3d.yaml", "native": 200},
+    "S1": {"module": "train_shape", "batch": BATCH_S, "config": "task_shape_S1_30cm.yaml", "native": 100,
+           "init": None, "xi_from": None, "check": ""},
+    "P1": {"module": "train_path", "batch": BATCH_P, "config": "task_path_P1_planar30.yaml", "native": 200,
+           "init": "hold", "xi_from": "P1/P1_net_state_lbfgs_s{seed}.npz", "check": "_final"},
 }
+
+
+def check_file(scene, seed):
+    """The batch's H1 check this (scene, seed) reproduces."""
+    spec = SCENES[scene]
+    return spec["batch"] / "checks" / scene / f"check_{scene}_net_s{seed}{spec['check']}.json"
 SEEDS = (0, 1, 2, 3, 4)
 C_MS = (50, 100, 200, 400)
 D_MS = (50, 100, 200, 400, 800)
@@ -110,7 +127,7 @@ HS = (1e-4, 1e-5, 1e-6, 1e-7, 1e-8)
 N_DIRS = 4
 TOL_FACTOR = 1e-3
 REPRO_H = 1e-6
-REPRO_TOL = 1e-6
+REPRO_TOL = 1e-6        # values: relative difference; errors against fd: absolute difference
 #: summary.md flags a run whose online and reverse state gradients differ by more than this
 ONLINE_VS_REVERSE_FLAG = 1e-10
 #: implementation -> (grad_method, grad_impl) of traj_opt.Evaluator
@@ -126,7 +143,7 @@ REFERENCE_NOTE = ("P1 reference: the M=200 reference p(k/200) is kept; other M s
 # ---------------------------------------------------------------- scene
 
 class Scene:
-    """One (scene, seed) as the v2 check sets it up, with the step count settable."""
+    """One (scene, seed) as the batch check sets it up, with the step count settable."""
 
     def __init__(self, name, seed):
         spec = SCENES[name]
@@ -136,10 +153,15 @@ class Scene:
         self.out = spec["batch"] / name
         self.cfg = self.mod.experiment_config(str(self.config))
         self.S = S = self.mod.setup(Namespace(config=str(self.config), out=str(self.out), target=name,
-                                              seed=self.seed), self.cfg)
+                                              seed=self.seed, init=spec["init"]), self.cfg)
         if S["M"] != spec["native"]:
             raise SystemExit(f"{name}: native M is {S['M']}, expected {spec['native']}")
         self.env, self.cp, self.xi = S["env"], S["checkpoint"], S["xi0"]
+        if spec["xi_from"]:
+            self.xi_from = spec["batch"] / spec["xi_from"].format(seed=self.seed)
+            self.xi = np.load(self.xi_from)["xi_final"]
+            if self.xi.shape != S["xi0"].shape:
+                raise SystemExit(f"{self.xi_from}: xi_final {self.xi.shape}, the network {S['xi0'].shape}")
         self.native = S["M"]
         self.terminal = name.startswith("S")
         if not self.terminal:
@@ -150,14 +172,27 @@ class Scene:
             if self.m0_vs_start > 1e-9:
                 raise SystemExit(f"{name}: m0 is {self.m0_vs_start:.3g} m off the start mid node")
         self.M = None
+        # snaps: rejected as in training (S1 train.reject_snap, P always); the commands projected
+        self.reject_snap = bool(S.get("reject_snap", not self.terminal))
+        self.project = self.cfg.train.workspace == "project"
+
+    def make_param(self, M):
+        """The network of training (rate scale, dof mask) at ``M`` steps."""
+        import path_tracking as PT
+        tr, k = self.cfg.train, self.S["k"]
+        mask = None if tr.get("dofs") is None else PT.dof_mask(tr.dofs, k)
+        return T.make_parameterization(tr.param, M, k, hidden=int(tr.get("hidden", 64)), seed=self.seed,
+                                       rate_scale=tr.get("rate_scale"), mask=mask)
 
     def set_M(self, M):
         env, M = self.env, int(M)
         env.Nsteps, env.dlamda, env.dt = M, 1.0 / M, env.total_time / M
         self.M, self.dlam = M, 1.0 / M
-        self.param = T.NetRates(M, self.S["k"], hidden=int(self.cfg.train.get("hidden", 64)), seed=self.seed)
+        self.param = self.make_param(M)
         if self.param.P != self.xi.size:
             raise SystemExit("parameter count changed with M")
+        if M == self.native and not np.array_equal(self.param.rates(self.xi), self.S["param"].rates(self.xi)):
+            raise SystemExit("the rebuilt network differs from the batch's at the native M")
         if self.terminal:
             self.objective = T.TerminalShape(self.S["target_shape"], self.S["nodes"])
             self.ref = None
@@ -177,8 +212,11 @@ class Scene:
         gm, gi = IMPLS[impl]
         return T.Evaluator(self.env, self.cp, self.param, self.S["u0"], self.S["k_end"],
                            self.S.get("target_shape"), self.S.get("nodes"), objective=self.objective,
-                           reject_snap=not self.terminal, grad_method=gm, grad_impl=gi,
-                           online_record=record, ws_bounds=None, workspace="off", stop_rms=-1,
+                           reject_snap=self.reject_snap, grad_method=gm, grad_impl=gi,
+                           online_record=record, ws_bounds=self.S["ws"] if self.project else None,
+                           workspace="project" if self.project else "off",
+                           state_penalty=self.S.get("state_penalty"),
+                           stability_penalty=self.S.get("stability_penalty"), stop_rms=-1,
                            max_rollouts=10 ** 9, max_failures=10 ** 9, verbose=False)
 
     def fingerprints(self):
@@ -261,7 +299,8 @@ def prepare(out):
         dest = out / "config" / name
         dest.mkdir(exist_ok=True)
         shutil.copy2(cfgdir / spec["config"], dest / spec["config"])
-        shutil.copy2(cfgdir / "default.yaml", dest / "default.yaml")
+        default = cfgdir / "default.yaml"          # the P v3 batch keeps none: the repository's
+        shutil.copy2(default if default.is_file() else ROOT / "configs" / "default.yaml", dest / "default.yaml")
         cfg = load_config(str(cfgdir / spec["config"]))
         task = cfg.get("task") or {}
         for t in list((task.get("shape_targets") or {}).values()) + list((task.get("path_targets") or {}).values()):
@@ -269,17 +308,24 @@ def prepare(out):
                 if t.get(key) and (ROOT / t[key]).is_file():
                     shutil.copy2(ROOT / t[key], dest / Path(t[key]).name)
         for kind, names in (("targets", [name]), ("inits", [f"{name}_s{s}" for s in SEEDS])):
-            (dest / kind).mkdir(exist_ok=True)
             for n in names:
                 for ext in (".json", ".npz"):
-                    shutil.copy2(spec["batch"] / name / kind / (n + ext), dest / kind / (n + ext))
+                    src = spec["batch"] / name / kind / (n + ext)
+                    if src.is_file():          # P1's hold initialization has no files
+                        (dest / kind).mkdir(exist_ok=True)
+                        shutil.copy2(src, dest / kind / (n + ext))
         for s in SEEDS:
-            f = spec["batch"] / "checks" / name / f"check_{name}_net_s{s}.json"
-            (dest / "v2_checks").mkdir(exist_ok=True)
-            shutil.copy2(f, dest / "v2_checks" / f.name)
+            f = check_file(name, s)
+            (dest / "batch_checks").mkdir(exist_ok=True)
+            shutil.copy2(f, dest / "batch_checks" / f.name)
+            if spec["xi_from"]:                    # the motion's parameters (not the whole run record)
+                src = spec["batch"] / spec["xi_from"].format(seed=s)
+                (dest / "xi").mkdir(exist_ok=True)
+                np.savez_compressed(dest / "xi" / src.name, xi_final=np.load(src)["xi_final"])
         files[name] = {"config_loaded": str(cfgdir / spec["config"]), "out_loaded": str(spec["batch"] / name),
-                       "native_M": spec["native"]}
-    info, diff = repro_info(load_config(str(V2_S / "config" / SCENES["S1"]["config"])), ROOT)
+                       "native_M": spec["native"], "init": spec["init"], "xi_from": spec["xi_from"],
+                       "checks": spec["check"] or "init"}
+    info, diff = repro_info(load_config(str(BATCH_S / "config" / SCENES["S1"]["config"])), ROOT)
     info.pop("config_resolved", None)
     if diff:
         (out / "config" / "git.diff").write_text(diff)
@@ -293,9 +339,9 @@ def prepare(out):
                 "reference_note": REFERENCE_NOTE})
     (out / "README.md").write_text(
         "# Experiment 3: homotopy step count M (C refinement, D memory, E timing)\n\n"
-        "Scenes S1 and P1 as the v2 gradient checks (configs, targets, inits of "
-        f"{V2_S.relative_to(ROOT)} and {V2_P.relative_to(ROOT)}; copies in config/).\n\n"
-        "Run with scripts/exp3_M/run_exp3_v1.sh: `C` (parallel), then `D` (one job at a time), then `E`.\n\n"
+        "Scenes S1 and P1 as the H1 gradient checks of their v3 batches (configs, targets, inits of "
+        f"{BATCH_S.relative_to(ROOT)} and {BATCH_P.relative_to(ROOT)}; copies in config/).\n\n"
+        "Run with scripts/exp3_M/run_exp3_v2.sh: `C` (parallel), then `D` (one job at a time), then `E`.\n\n"
         "**While E runs, nothing else may run on the machine** (E reports wall times of a single "
         "process with OMP/OPENBLAS/MKL threads = 1).\n\n"
         f"{REFERENCE_NOTE}\n\nSee scripts/exp3_M/exp3_refinement.py for the definitions; "
@@ -403,7 +449,8 @@ def c_job(out, scene, seed, M, ndirs, hs):
     rec = {"scene": scene, "seed": seed, "M": M, "dlam": sc.dlam, "native_M": sc.native, "P": P,
            "N_free": int(len(sc.env.free_index)), "tol": sc.env.tol, "tol_factor": TOL_FACTOR,
            "hs": list(hs), "n_dirs": ndirs, "fingerprints": sc.fingerprints(),
-           "init_info": sc.S["init_info"], "setup_time": t_setup}
+           "init_info": sc.S["init_info"], "xi_from": None if not SCENES[scene]["xi_from"] else str(sc.xi_from),
+           "setup_time": t_setup}
     if not sc.terminal:
         rec["reference"] = {"note": REFERENCE_NOTE, "m0_vs_start_mid": sc.m0_vs_start,
                             "interpolated": M != sc.native}
@@ -436,7 +483,9 @@ def c_job(out, scene, seed, M, ndirs, hs):
                online_vs_reverse_rel=float(np.linalg.norm(g_on - g_st) / max(np.linalg.norm(g_st), 1e-300)),
                bias_rel=float(np.linalg.norm(g_fr - g_on) / gnorm),
                bias_rel_reverse=float(np.linalg.norm(g_fr - g_st) / np.linalg.norm(g_st)),
-               cos=cos, angle_deg=float(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0)))))
+               cos=cos, angle_deg=float(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0)))),
+               penalties={kk: base.get(kk) for kk in ("loss_pen", "loss_stretch", "loss_stab")},
+               ws_projected=base["res"].get("ws_projected"))
     if M == sc.native:                    # online_record must not change a bit of the gradient
         ev_rec = sc.evaluator("online", record=True)(xi)
         rec["online_record_bitwise"] = bool(ev_rec["ok"] and np.array_equal(ev_rec["g"], g_on)
@@ -507,19 +556,19 @@ def c_job(out, scene, seed, M, ndirs, hs):
 
 
 def reproduce(scene, seed, rows):
-    """The native-M rows at h = 1e-6 against the v2 check (fd, state, frozen and their errors)."""
-    f = SCENES[scene]["batch"] / "checks" / scene / f"check_{scene}_net_s{seed}.json"
-    v2 = json.load(open(f))
+    """The native-M rows at h = 1e-6 against the batch check (fd, state, frozen and their errors)."""
+    f = check_file(scene, seed)
+    chk = json.load(open(f))
     pairs = {"fd": "fd", "reverse_state": "state", "reverse_frozen": "proxy",
              "reverse_state_relerr": "state_relerr", "reverse_frozen_relerr": "proxy_relerr"}
     now = {"python": sys.version.split()[0], "numpy": np.__version__, "scipy": scipy.__version__}
-    out = {"v2_check": str(f), "h": REPRO_H, "tol": REPRO_TOL, "dirs": [],
-           "versions": {"v2": v2["repro"]["versions"], "now": now}}
+    out = {"batch_check": str(f), "h": REPRO_H, "tol": REPRO_TOL, "dirs": [],
+           "versions": {"batch": chk["repro"]["versions"], "now": now}}
     worst = 0.0
     mine = {r["dir"]: r for r in rows if r["h"] == REPRO_H}
     if not mine:
         return {**out, "pass": None, "max_rel_diff": None, "note": "h = 1e-6 not among the steps"}
-    for i, ref in enumerate(v2["dirs"]):
+    for i, ref in enumerate(chk["dirs"]):
         r = mine.get(i)
         if r is None:
             continue
@@ -527,11 +576,14 @@ def reproduce(scene, seed, rows):
             out["dirs"].append({"dir": i, "failed": True})
             worst = np.inf
             continue
-        diffs = {k: abs(r[k] - ref[v]) / max(abs(ref[v]), 1e-300) for k, v in pairs.items()}
-        diffs["online_vs_v2_state"] = abs(r["online"] - ref["state"]) / abs(ref["state"])
-        diffs["online_relerr_vs_v2_state_relerr"] = abs(r["online_relerr"] - ref["state_relerr"]) / ref["state_relerr"]
+        # values: relative difference; their errors against fd (1e-9 for the state gradient):
+        # absolute -- a NumPy other than the batch's (S1 v3) moves them by ~1e-9, i.e. 100 % relative
+        diffs = {k: (abs(r[k] - ref[v]) if k.endswith("_relerr") else abs(r[k] - ref[v]) / max(abs(ref[v]), 1e-300))
+                 for k, v in pairs.items()}
+        diffs["online_vs_batch_state"] = abs(r["online"] - ref["state"]) / abs(ref["state"])
+        diffs["online_relerr_vs_batch_state_relerr"] = abs(r["online_relerr"] - ref["state_relerr"]) / ref["state_relerr"]
         worst = max(worst, max(diffs[k] for k in pairs))
-        out["dirs"].append({"dir": i, **diffs, "v2": {v: ref[v] for v in pairs.values()},
+        out["dirs"].append({"dir": i, **diffs, "batch": {v: ref[v] for v in pairs.values()},
                             "now": {k: r[k] for k in pairs}})
     out.update({"pass": bool(worst < REPRO_TOL), "max_rel_diff": worst})
     return out
@@ -568,7 +620,7 @@ def cmd_C(args):
         if not rp.get("pass"):
             bad.append((scene, seed, rec.get("reason") or rp.get("max_rel_diff")))
     if bad and not args.force:
-        raise SystemExit(f"v2 checks not reproduced at the native M: {bad}; C stops (see raw/C/*/M*/s*.json, "
+        raise SystemExit(f"batch checks not reproduced at the native M: {bad}; C stops (see raw/C/*/M*/s*.json, "
                          f"'repro'); --force runs the other M anyway")
     rc = run_jobs([(f"C_{j[0]}_s{j[1]}_M{j[2]}", argv(j)) for j in todo(rest)], args.workers, out / "logs")
     report(out)
@@ -616,7 +668,9 @@ def d_job(out, scene, M, impl):
     peak_grad = None
     if impl == "mech":
         U = T.commands(sc.S["u0"], sc.param.rates(xi), sc.S["k_end"], sc.dlam)
-        res = T.rollout(env, sc.cp, U, keep_J="none", keep_q="last", reject_snap=not sc.terminal)
+        if sc.project:
+            U = T.project_commands(U, sc.S["k_end"], sc.S["ws"])[0]
+        res = T.rollout(env, sc.cp, U, keep_J="none", keep_q="last", reject_snap=sc.reject_snap)
         cur, peak_roll = tracemalloc.get_traced_memory()
         g = None
     elif impl == "online":
@@ -901,14 +955,14 @@ def report(out):
 
 def summary_md(out, C, sum_rows, D_rows, E_rows):
     L = [f"# Experiment 3 -- homotopy step count M ({out.name})", "",
-         "S1 (terminal, native M=100) and P1 (path, native M=200) as the v2 gradient checks; "
+         "S1 (terminal, native M=100) and P1 (path, native M=200) of the v3 batches, as their H1 gradient checks; "
          "M changes only the step count (lambda in [0,1], dlam=1/M), xi / u0 / start equilibrium / scene "
          "fixed (fingerprints compared across M). No training.", "", f"- {REFERENCE_NOTE}",
          f"- C: Newton tol x{TOL_FACTOR:g}; state = online (Algorithm 1), frozen = reverse; directions of the "
          "checks (seed+77). Off-branch: snap steps, per-peg contact onset or final RMS (> 10 h|grad|/(2 rms)) "
          "differ from the base rollout.", "- D, E: training tolerance, seed 0. E: one process, BLAS threads 1.", ""]
     rep = [r for r in sum_rows if r.get("repro_pass") is not None]
-    L += ["## Reproduction of the v2 checks (native M, h = 1e-6)", ""]
+    L += ["## Reproduction of the batch checks (native M, h = 1e-6)", ""]
     if rep:
         L += ["| scene | seed | M | pass | max rel diff |", "|---|---|---|---|---|"]
         L += [f"| {r['scene']} | {r['seed']} | {r['M']} | {'yes' if r['repro_pass'] else 'NO'} | "
@@ -1003,16 +1057,17 @@ def cmd_report(args):
 # ---------------------------------------------------------------- main
 
 def check_versions():
-    """Exit unless Python and NumPy are those the v2 batches recorded (the checks C reproduces bit
-    for bit; e.g. the base conda env is not)."""
+    """Report the batches whose Python / NumPy differ from this interpreter's.  The v3 batches ran
+    in different environments (S1: Python 3.13 / NumPy 2.4, P1: 3.14 / 2.5), so one interpreter
+    cannot match both; whether their checks are reproduced is C's test (``repro``, relative
+    difference < REPRO_TOL), and C stops when they are not."""
     now = {"python": sys.version.split()[0], "numpy": np.__version__}
     for name, spec in SCENES.items():
         f = spec["batch"] / "checks" / name / f"check_{name}_net_s0.json"
-        v2 = json.load(open(f))["repro"]["versions"]
-        if any(v2[k] != now[k] for k in now):
-            raise SystemExit(f"Python {now['python']} / NumPy {now['numpy']}, but the v2 batch "
-                             f"{spec['batch'].name} ran Python {v2['python']} / NumPy {v2['numpy']} ({f}); "
-                             f"use the neural-control env (or PYTHON=...)")
+        ran = json.load(open(f))["repro"]["versions"]
+        if any(ran[k] != now[k] for k in now):
+            print(f"Note: Python {now['python']} / NumPy {now['numpy']}; the batch {spec['batch'].name} ({name}) "
+                  f"ran Python {ran['python']} / NumPy {ran['numpy']}", flush=True)
 
 
 def main():
@@ -1032,7 +1087,7 @@ def main():
             p.add_argument("--dirs", type=int, default=N_DIRS)
             p.add_argument("--hs", type=float, nargs="+", default=list(HS))
             p.add_argument("--workers", type=int, default=7)
-            p.add_argument("--force", action="store_true", help="run the other M even if the v2 checks "
+            p.add_argument("--force", action="store_true", help="run the other M even if the batch checks "
                                                                 "are not reproduced")
             p.add_argument("--job", nargs=3, metavar=("SCENE", "SEED", "M"))
         if name == "D":

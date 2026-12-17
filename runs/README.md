@@ -34,6 +34,7 @@ New batches (launchers print the directory):
 | `bash scripts/exp1_S/run_exp1.sh` / `run_exp1_v2.sh` | `runs/exp1_S/v1_<stamp>` / `runs/exp1_S/v2_<stamp>` |
 | `bash scripts/exp2_P/run_exp2.sh` / `run_exp2_v2.sh` | `runs/exp2_P/v1_<stamp>` / `runs/exp2_P/v2_<stamp>` |
 | `bash scripts/exp3_M/run_exp3_v1.sh all` | `runs/exp3_M/v1_<stamp>` |
+| `bash scripts/exp3_M/run_exp3_v2.sh all` (S1, P1 of the v3 batches) | `runs/exp3_M/v2_<stamp>` |
 
 Removed on 2026-12-02 (still in the git history, tag `pre-reorg-2026-12`):
 `exp0_original_2008` (2008 reduced model, 1 m rod), `exp2_P_smoke`,
