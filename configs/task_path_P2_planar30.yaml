@@ -129,6 +129,8 @@ train:
   max_penetration: 2.5e-4
   workspace: project             # clipped to the box (phi to +-1.5), not rejected
   count_workspace_failures: false  # out-of-box trials counted apart, not toward max_failures
+  stability_margin: 2.0e-6        # free-Hessian eigenvalue floor: P1 designed / greedy 6.2e-6, P2 5.5e-5
+  robust_command_step: 1.0e-5     # robustness replays move the commands by 10 um / 10 urad
   max_stretch: 0.005
   max_out_of_plane: 0.001
   keepout: penalty

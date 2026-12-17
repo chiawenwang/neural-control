@@ -813,7 +813,7 @@ def evaluation(S, U, reject_snap=False):
     ``reject_snap=False`` here so that a final rollout with a snap is still
     measured; admissibility then reports it."""
     env = S["env"]
-    res = T.rollout(env, S["checkpoint"], U, keep_J="last", record=True, reject_snap=reject_snap)
+    res = T.rollout(env, S["checkpoint"], U, keep_J="last", record=True, reject_snap=reject_snap, min_eig=True)
     res["ws_violation"] = T.workspace_violation(U, S["k_end"], S["ws"])
     out = {"U": U, "res": res, "ok": res["ok"], **keepout_record(env, U, S["k_end"]),
            "keepout_report": keepout_report(env, S["cfg"], U) if "cfg" in S else {}}
@@ -860,6 +860,26 @@ def commands_of(S, xi, project=True):
     if project and "cfg" in S and S["cfg"].train.workspace == "project" and S.get("ws") is not None:
         U = T.project_commands(U, S["k_end"], S["ws"])[0]
     return U
+
+
+def command_step_eps(S, xi, step):
+    """``eps_of(d)`` for the robustness replays (``train.robust_command_step``): the
+    step along ``d`` that moves the gripper commands (unclipped) by ``step`` at
+    most (m or rad, the largest component over the steps), instead of
+    ``1e-6 |xi|`` -- the network's norm is dominated by the steep first-layer
+    weights of the piecewise fit, which hardly move the commands."""
+    k_end = S["k_end"]
+    U0 = commands_of(S, xi, project=False)[:, k_end:]
+
+    def eps_of(d):
+        eps = 1e-6 * max(1.0, float(np.linalg.norm(xi)))
+        for _ in range(3):                    # the commands are nearly linear in xi at this scale
+            m = float(np.abs(commands_of(S, xi + eps * d, project=False)[:, k_end:] - U0).max())
+            if m == 0.0:
+                break
+            eps *= float(step) / m
+        return eps
+    return eps_of
 
 
 def clipped_steps(S, xi):
@@ -937,7 +957,9 @@ def tracking_summary(prefix, ev):
             f"{prefix}_max_stretch": r.get("max_stretch"), f"{prefix}_max_out_of_plane": r.get("max_out_of_plane"),
             f"{prefix}_max_abs_twist": r["max_abs_twist"], f"{prefix}_ws_violation": r["ws_violation"],
             f"{prefix}_min_self_clearance": r["min_self_clearance"],
-            f"{prefix}_final_touching": r.get("final_touching"), f"{prefix}_final_force": r.get("final_force")}
+            f"{prefix}_final_touching": r.get("final_touching"), f"{prefix}_final_force": r.get("final_force"),
+            f"{prefix}_min_stiffness_eig": r.get("min_stiffness_eig"),
+            f"{prefix}_min_stiffness_step": r.get("min_stiffness_step")}
 
 
 # ---------------------------------------------------------------- train
@@ -985,7 +1007,8 @@ def cmd_train(args):
           + ("" if S["state_penalty"] is None else
              "; state penalties " + ", ".join(f"{n} (onset {g0:g}, weight {w:g})"
                                              for n, (g0, w) in S["state_penalty"].terms.items())))
-    print(f"Gradient: {gm}   Optimizer: {optimizer} {ocfg}")
+    print(f"Gradient: {gm}   Optimizer: {optimizer} {ocfg}"
+          + (f";  stability margin {tr.stability_margin:g}" if tr.get("stability_margin") else ""))
     print(f"Stop: rms <= {stop * 1e3:g} mm{stop_note} | {tr.epochs} updates | {tr.max_rollouts} rollouts "
           f"| {tr.max_failures} failed rollouts;  workspace: {tr.workspace}")
     init_eval = evaluation(S, commands_of(S, S["xi0"]))
@@ -1000,7 +1023,8 @@ def cmd_train(args):
                         max_rollouts=int(tr.max_rollouts), max_failures=int(tr.max_failures), tag=name,
                         grad_impl=str(tr.get("grad_impl", "reverse")), log_path=out / f"{name}.jsonl",
                         boundary=env.command_penalty, state_penalty=S["state_penalty"],
-                        count_ws_failures=bool(tr.get("count_workspace_failures", True)))
+                        count_ws_failures=bool(tr.get("count_workspace_failures", True)),
+                        stability_margin=tr.get("stability_margin"))
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
@@ -1010,7 +1034,9 @@ def cmd_train(args):
     fin = evaluation(S, commands_of(S, xi_final))
     adm, adm_checks = admissible(fin, cfg, env) if fin["ok"] else (False, {"all_steps_stable": False})
     # replays with the training's snap rule: a snap makes a replay infeasible (P)
-    rob = robustness(xi_final, fin, lambda x: evaluation(S, commands_of(S, x), reject_snap=bool(tr.reject_snap)))
+    step = tr.get("robust_command_step")
+    rob = robustness(xi_final, fin, lambda x: evaluation(S, commands_of(S, x), reject_snap=bool(tr.reject_snap)),
+                     eps_of=None if step is None else command_step_eps(S, xi_final, step))
     solved = bool(fin["ok"] and adm and fin["rms"] <= float(tr.solve_rms) and rob["robust"])
     best = fin if np.array_equal(xi_best, xi_final) else evaluation(S, commands_of(S, xi_best))
     first_below = lambda thr: next((i for i, it in enumerate(iters) if it["rms"] <= thr), None)  # noqa: E731
@@ -1025,6 +1051,7 @@ def cmd_train(args):
         "workspace_mode": tr.workspace, "stop": ev_fn.stop, "train_time": t_train,
         "ws_projected_trials": ev_fn.n_ws_projected, "ws_rejected_trials": ev_fn.n_ws_rejected,
         "count_workspace_failures": ev_fn.count_ws_failures,
+        "stability_margin": tr.get("stability_margin"), "robust_command_step": tr.get("robust_command_step"),
         "final_clipped_steps": clipped_steps(S, xi_final)[0], "final_ws_unclipped": clipped_steps(S, xi_final)[1],
         "final_end_pose": None if fin.get("U") is None else np.asarray(fin["U"])[-1, S["k_end"]:].tolist(),
         "updates": len(iters) - 1 if iters else 0, "rollouts": ev_fn.n_rollouts,

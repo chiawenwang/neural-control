@@ -540,7 +540,7 @@ def self_clearance(X, r_rod, skip=2):
 
 
 def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
-            on_step=None, keep_q="all"):
+            on_step=None, keep_q="all", stability_margin=None, min_eig=False):
     """Execute the commands ``U`` from ``checkpoint``; stop at the first failed step.
 
     ``U`` is an (M, n_u) array, or any sequence with ``len`` whose items are
@@ -564,6 +564,12 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     changes what is computed.
     ``reject_snap``: a step flagged as a snap-through fails the rollout
     (trajectory objectives: the rod must stay on the initial branch).
+    ``stability_margin`` (``train.stability_margin``): a step whose free
+    Hessian ``J_ff`` has an eigenvalue below it (Cholesky of ``J_ff - mu I``
+    fails) fails the rollout -- the state is stable but too close to a fold,
+    where a tiny change of the commands can make the rod jump without a
+    descent.  ``min_eig``: report the smallest eigenvalue of ``J_ff`` over the
+    steps (``min_stiffness_eig``, its step ``min_stiffness_step``, 1-based).
     Returns a dict; ``ok`` is False with ``reason`` on a failed rollout.
     """
     env.set_state(checkpoint)
@@ -578,6 +584,9 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
            "min_self_clearance": np.inf,
            "onset": [None] * len(pegs), "q_list": []}
     out.update(max_dalpha_ref=0.0, max_drefTwist=0.0, descents=0, descent_failed=0, step_reason="")
+    if min_eig:
+        out.update(min_stiffness_eig=np.inf, min_stiffness_step=None)
+    fi = env.free_index
     energy = env.energy
     frame_prev = _frame_diag(energy)
     if record:
@@ -670,6 +679,19 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
             if reject_snap:
                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
                 break
+        if (stability_margin or min_eig) and info.get("J") is not None:
+            J_ff = info["J"][np.ix_(fi, fi)]
+            if min_eig:
+                lam = float(np.linalg.eigvalsh(J_ff)[0])
+                if lam < out["min_stiffness_eig"]:
+                    out.update(min_stiffness_eig=lam, min_stiffness_step=k + 1)
+            if stability_margin:
+                try:
+                    np.linalg.cholesky(J_ff - float(stability_margin) * np.eye(len(fi)))
+                except np.linalg.LinAlgError:
+                    out.update(ok=False, reason=f"stability margin at step {k}",
+                               step_reason=f"step {k + 1}: an eigenvalue of J_ff below {stability_margin:g}")
+                    break
         if keep_q == "all" or not out["q_list"]:
             out["q_list"].append(q)
         else:
@@ -1146,6 +1168,8 @@ class Evaluator:
     rolls out the commands as they are.  ``count_ws_failures=False``: a
     rejected trial is counted in ``n_ws_rejected``, not in ``n_failures``
     (``max_failures``); ``n_ws_projected`` counts the projected ones.
+    ``stability_margin``: a trial with a step closer to a fold than that is
+    infeasible (:func:`rollout`).
     """
 
     LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "min_keepout_edge", "gnorm", "ok",
@@ -1161,7 +1185,8 @@ class Evaluator:
                  grad_method="state", jac_reg=0.0, ws_bounds=None, workspace="reject",
                  stop_rms=0.0, max_rollouts=500, max_failures=20, verbose=True, tag="",
                  objective=None, reject_snap=False, grad_impl="reverse", online_record=True,
-                 log_path=None, boundary=None, state_penalty=None, count_ws_failures=True):
+                 log_path=None, boundary=None, state_penalty=None, count_ws_failures=True,
+                 stability_margin=None):
         if grad_impl not in GRAD_IMPLS:
             raise ValueError(f"grad_impl must be one of {GRAD_IMPLS}, got {grad_impl!r}")
         if grad_impl == "online":
@@ -1187,6 +1212,7 @@ class Evaluator:
         if workspace == "project" and ws_bounds is None:
             raise ValueError("workspace: project needs the workspace box")
         self.count_ws_failures = bool(count_ws_failures)
+        self.stability_margin = stability_margin
         self.n_ws_rejected = self.n_ws_projected = 0
         self.stop_rms = float(stop_rms)
         self.max_rollouts, self.max_failures = int(max_rollouts), int(max_failures)
@@ -1225,7 +1251,7 @@ class Evaluator:
             U, free = project_commands(U, self.k_end, self.ws_bounds)
         keep = "all" if (self.grad_method == "proxy" or self.objective.per_step) else "last"
         res = rollout(self.env, self.checkpoint, U, keep_J=keep, record=record,
-                      reject_snap=self.reject_snap)
+                      reject_snap=self.reject_snap, stability_margin=self.stability_margin)
         if self.workspace == "project":
             res.update(ws_violation=0.0, ws_projected=ws, ws_free=free)
         else:
@@ -1285,7 +1311,7 @@ class Evaluator:
                          "ws_violation": ws, "steps": 0}
         res = rollout(self.env, self.checkpoint, acc, keep_J="none", record=record,
                       reject_snap=self.reject_snap, on_step=acc,
-                      keep_q="all" if record else "last")
+                      keep_q="all" if record else "last", stability_margin=self.stability_margin)
         if self.workspace == "project":
             res.update(ws_violation=0.0, ws_projected=ws)
         else:

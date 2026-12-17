@@ -39,6 +39,10 @@ penalties)::
    clipped to a box that cuts x and phi over half the P1 motion of 6c, the
    online commands equal to the reverse ones, and the state gradient through
    the clip, reverse and online, against central differences.
+10. ``train.stability_margin``: the rollout's smallest eigenvalue of J_ff
+   against eigvalsh, a margin just below it passes and just above fails at
+   the first step below; ``train.robust_command_step``: the replay step
+   moves the gripper commands by the asked amount.
 Relative errors are printed and asserted below 1e-6.
 """
 import sys
@@ -372,6 +376,32 @@ def check_projection():
           f"max |g.d - fd| / |g| = {worst:.1e}; |g_online - g_reverse| / |g| = {gap:.1e}")
 
 
+def check_margin_and_robust_step():
+    import train_path as TP
+    env, cp, u0, param, xi0, res, _ = p1_rollout()
+    U = T.commands(u0, param.rates(xi0), 6, 1.0 / env.Nsteps)
+    fi = env.free_index
+    lam = []
+    r = T.rollout(env, cp, U, keep_J="none", min_eig=True,
+                  on_step=lambda k, info, u: lam.append(np.linalg.eigvalsh(info["J"][np.ix_(fi, fi)])[0]))
+    k = int(np.argmin(lam))
+    assert r["min_stiffness_eig"] == lam[k] and r["min_stiffness_step"] == k + 1
+    above = T.rollout(env, cp, U, keep_J="none", stability_margin=0.99 * lam[k])
+    below = T.rollout(env, cp, U, keep_J="none", stability_margin=1.01 * lam[k])
+    first = int(np.flatnonzero(np.array(lam) < 1.01 * lam[k])[0])
+    assert above["ok"] and not below["ok"] and below["reason"] == f"stability margin at step {first}"
+    # the robustness step: the commands move by the asked amount
+    S = {"u0": u0, "param": param, "k_end": 6, "M": env.Nsteps}
+    d = np.random.default_rng(3).normal(size=param.P)
+    d /= np.linalg.norm(d)
+    eps = TP.command_step_eps(S, xi0, 1e-5)(d)
+    moved = np.abs(TP.commands_of(S, xi0 + eps * d) - TP.commands_of(S, xi0))[:, 6:].max()
+    assert abs(moved / 1e-5 - 1.0) < 1e-3, moved
+    print(f"10. stability margin: smallest eigenvalue of J_ff {lam[k]:.3g} at step {k + 1} (eigvalsh); a margin "
+          f"1 % below it passes, 1 % above fails at step {first + 1}; robustness step: the commands move "
+          f"{moved * 1e6:.4f} um / urad for 10 (eps {eps:.3g})")
+
+
 def check_slip_rule():
     from continuation import split_slips
 
@@ -411,4 +441,5 @@ if __name__ == "__main__":
     check_rate_scale_rollout()
     check_state_penalty()
     check_projection()
+    check_margin_and_robust_step()
     print("all checks passed")

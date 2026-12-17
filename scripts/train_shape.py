@@ -862,22 +862,24 @@ def commands_of(S, xi):
 ROBUST_SEED = 0
 
 
-def robustness(xi, fin, replay):
+def robustness(xi, fin, replay, eps_of=None):
     """Robustness of the final motion: 4 replays at ``xi +- eps d1``, ``xi +- eps d2``
-    (``d1``, ``d2`` unit vectors drawn with ``ROBUST_SEED``, ``eps = 1e-6 max(1, |xi|)``)
-    by ``replay(xi)`` (the script's evaluation).  ``robust``: every replay feasible
-    and its final task error within ``max(0.1 final_rms, 0.05 mm)`` of ``final_rms``;
-    None when the final evaluation itself failed (nothing to replay)."""
+    (``d1``, ``d2`` unit vectors drawn with ``ROBUST_SEED``, ``eps = 1e-6 max(1, |xi|)``,
+    or ``eps_of(d)`` per direction when given) by ``replay(xi)`` (the script's
+    evaluation).  ``robust``: every replay feasible and its final task error within
+    ``max(0.1 final_rms, 0.05 mm)`` of ``final_rms``; None when the final evaluation
+    itself failed (nothing to replay)."""
     xi = np.asarray(xi, dtype=float)
     D = np.random.default_rng(ROBUST_SEED).normal(size=(2, xi.size))
     D /= np.linalg.norm(D, axis=1, keepdims=True)
     eps = 1e-6 * max(1.0, float(np.linalg.norm(xi)))
+    eps_d = [eps] * len(D) if eps_of is None else [float(eps_of(d)) for d in D]
     out = {"robust": None, "replay_rms": [], "replay_snaps": [], "replay_ok": [], "replay_reason": [],
-           "replay_eps": eps, "replay_tol": None}
+           "replay_eps": eps if eps_of is None else eps_d, "replay_tol": None}
     if not fin["ok"]:
         return out
     tol = max(0.1 * fin["rms"], 5e-5)
-    for d in D:
+    for d, eps in zip(D, eps_d):
         for sign in (1.0, -1.0):
             ev = replay(xi + sign * eps * d)
             out["replay_ok"].append(bool(ev["ok"]))
