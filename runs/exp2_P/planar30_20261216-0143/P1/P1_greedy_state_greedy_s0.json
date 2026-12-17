@@ -1,0 +1,854 @@
+{
+ "task": "path",
+ "status": "done",
+ "target_name": "P1",
+ "config": "/home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/config/task_path_P1_planar30.yaml",
+ "param": "greedy",
+ "grad_method": "state",
+ "optimizer": "greedy",
+ "optimizer_settings": {
+  "damping": 0.03,
+  "angle_scale": 0.1,
+  "max_step": 0.01,
+  "alphas": [
+   1.0,
+   0.5,
+   0.25
+  ],
+  "dofs": [
+   "x",
+   "z",
+   "phi"
+  ],
+  "ffb_cap": 0.003,
+  "max_stretch": 0.005,
+  "max_out_of_plane": 0.015,
+  "cap": 0.01
+ },
+ "reject_snap": true,
+ "seed": 0,
+ "P": 0,
+ "init": {
+  "init": "u0 (no trajectory)"
+ },
+ "nv": 31,
+ "N": 200,
+ "mid_node": 15,
+ "step_cap_source": "--cap",
+ "stop": "end of the path",
+ "train_time": 103.40247702598572,
+ "updates": 200,
+ "rollouts": 4.0,
+ "evaluations": 200,
+ "failures": 44,
+ "failure_reasons": [
+  "unstable",
+  "snap"
+ ],
+ "rejected": {
+  "newton": 0,
+  "unstable": 2,
+  "error": 0,
+  "snap": 42,
+  "tunnel": 0,
+  "gripper_keepout": 0,
+  "stretch": 0,
+  "out_of_plane": 0,
+  "workspace_clip": 0
+ },
+ "held_steps": 15,
+ "snap_rejections": 42,
+ "init_rms": null,
+ "final_rms": 0.0009186238010019042,
+ "final_ok": true,
+ "final_loss": 8.43869687767186e-07,
+ "final_max_err": 0.004530074113103626,
+ "final_end_err": 0.004530074113103626,
+ "final_contact_fraction": 0.625,
+ "final_contact_transitions": 21,
+ "final_touching_at_end": true,
+ "final_onset": [
+  86,
+  65
+ ],
+ "final_snaps": 0,
+ "final_snap_steps": [],
+ "final_max_penetration": 4.0538610697096744e-05,
+ "final_max_strain": 0.00016306823399059311,
+ "final_max_stretch": 1.3177141090725542e-05,
+ "final_max_out_of_plane": 0.0,
+ "final_max_abs_twist": 0.0,
+ "final_ws_violation": 0.0,
+ "final_min_self_clearance": 0.0178313467232045,
+ "final_final_touching": [
+  true,
+  true
+ ],
+ "final_final_force": [
+  0.061682537643897924,
+  0.05424621402241202
+ ],
+ "best_rms": 0.0009186238010019042,
+ "replay_max_deviation": 0.0,
+ "solved": true,
+ "admissible": true,
+ "admissibility": {
+  "all_steps_stable": true,
+  "in_workspace": true,
+  "no_self_contact": true,
+  "penetration_le_max": true,
+  "no_cap_contact": true,
+  "no_snap": true,
+  "stretch_le_max": true,
+  "in_plane": true,
+  "keepout_clear": true
+ },
+ "iterates": [
+  {
+   "eval": 0,
+   "rms": 0.0009186238010019042
+  }
+ ],
+ "evals": {},
+ "target": {
+  "description": "P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end",
+  "build": "path",
+  "onset_step": [
+   86,
+   65
+  ],
+  "criteria_ok": true
+ },
+ "final_min_keepout": 0.07934199880259125,
+ "final_loss_bnd": 0.0,
+ "final_keepout_report": {
+  "min_center_distance": [
+   0.15068642105045377,
+   0.09534199880259125
+  ],
+  "near_fraction": [
+   0.0,
+   0.0
+  ],
+  "loss_parts": {
+   "collision": 0.0,
+   "near": 0.0
+  }
+ },
+ "greedy_rms": 0.0009186238010019043,
+ "greedy_max": 0.004530074113103626,
+ "evaluation": {
+  "final": {
+   "admissible": true,
+   "solved": true,
+   "checks": {
+    "all_steps_stable": true,
+    "in_workspace": true,
+    "no_self_contact": true,
+    "penetration_le_max": true,
+    "no_cap_contact": true,
+    "no_snap": true,
+    "stretch_le_max": true,
+    "in_plane": true,
+    "keepout_clear": true
+   },
+   "values": {
+    "steps_completed": 200,
+    "reason": "",
+    "max_penetration": 4.0538610697096744e-05,
+    "max_penetration_limit": 0.00025,
+    "penetration_samples_per_edge": 16,
+    "end_contact": false,
+    "min_self_clearance": 0.0178313467232045,
+    "ws_violation": 0.0,
+    "workspace_mode": "reject",
+    "snaps": 0,
+    "snap_steps": [],
+    "error": 0.0009186238010019042,
+    "solve_threshold": 0.001
+   },
+   "diagnostics": {
+    "max_dalpha_ref": 0.0,
+    "max_drefTwist": 0.0,
+    "descents": 0,
+    "descent_failed": 0,
+    "step_reason": "",
+    "newton_iterations": 522,
+    "max_substeps": 1,
+    "steps": 200
+   }
+  }
+ },
+ "counters_greedy": {
+  "equilibrium_solves": 4016,
+  "newton_iterations": 23031,
+  "stability_factorizations": 4061,
+  "predictor_solves": 800,
+  "predictor_factorizations": 0,
+  "adjoint_factorizations": 0,
+  "adjoint_triangular_solves": 0
+ },
+ "rollout_time_mean": 25.85061925649643,
+ "repro": {
+  "git": {
+   "commit": "60a0f62",
+   "dirty": true,
+   "untracked": [
+    "rendering/.gitignore",
+    "rendering/README.md",
+    "rendering/export_threejs.py",
+    "rendering/index.html",
+    "rendering/lib/camera.js",
+    "rendering/lib/core.js",
+    "rendering/lib/exporter.js",
+    "rendering/lib/overlay.js",
+    "rendering/main.js",
+    "rendering/package-lock.json",
+    "rendering/package.json",
+    "rendering/presets/.gitkeep",
+    "rendering/presets/cameras/.gitkeep",
+    "rendering/scene.json",
+    "rendering/scenes/P1/P1_net_state_lbfgs_s0_best.json",
+    "rendering/scenes/P1/P1_net_state_lbfgs_s0_final.json",
+    "rendering/scenes/P1/P1_net_state_lbfgs_s0_init.json",
+    "rendering/scenes/P2/P2_net_state_lbfgs_s0_best.json",
+    "rendering/scenes/P2/P2_net_state_lbfgs_s0_final.json",
+    "rendering/scenes/P2/P2_net_state_lbfgs_s0_init.json",
+    "rendering/scenes/S1/S1_net_state_lbfgs_s0_best.json",
+    "rendering/scenes/S1/S1_net_state_lbfgs_s0_final.json",
+    "rendering/scenes/S1/S1_net_state_lbfgs_s0_init.json",
+    "rendering/scenes/S2/S2_net_state_lbfgs_s0_best.json",
+    "rendering/scenes/S2/S2_net_state_lbfgs_s0_final.json",
+    "rendering/scenes/S2/S2_net_state_lbfgs_s0_init.json",
+    "rendering/scenes/manifest.json",
+    "rendering/tests/browser_smoke.mjs",
+    "rendering/tests/camera.test.js",
+    "rendering/tests/camera_smoke.mjs",
+    "rendering/tests/core.test.js",
+    "rendering/tests/pdf.test.js",
+    "rendering/tests/test_export.py",
+    "rendering/vite.config.js",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_free.json",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_free.npz",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0.diff",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0.npz",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s0_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1.diff",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1.json",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1.npz",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s1_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_noplane_s2.diff",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0.diff",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0.npz",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s0_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1.diff",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1.json",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1.npz",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s1_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s2.diff",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_net_state_lbfgs_hold_s2.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_replay.json",
+    "runs/exp2_P/planar30_20261216-0143/P1/P1_replay.npz",
+    "runs/exp2_P/planar30_20261216-0143/P1/targets/P1.json",
+    "runs/exp2_P/planar30_20261216-0143/P1/targets/P1.npz",
+    "runs/exp2_P/planar30_20261216-0143/P1/targets/targets.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0.diff",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0.npz",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0.diff",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0.npz",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nonear_s0_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0.diff",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0.npz",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_nopen_s0_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0.diff",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0.npz",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_noplane_s0_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0.diff",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0.npz",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_error.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_error.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_error.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_path.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_path.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_path.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_rms.pdf",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_rms.png",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s0_rms.svg",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s1.diff",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s1.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s2.diff",
+    "runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s2.jsonl",
+    "runs/exp2_P/planar30_20261216-0143/P2/targets/P2.json",
+    "runs/exp2_P/planar30_20261216-0143/P2/targets/P2.npz",
+    "runs/exp2_P/planar30_20261216-0143/P2/targets/targets.png",
+    "runs/exp2_P/planar30_20261216-0143/config/git.diff",
+    "runs/exp2_P/planar30_20261216-0143/config/git.txt",
+    "runs/exp2_P/planar30_20261216-0143/config/task_path_P1_planar30.yaml",
+    "runs/exp2_P/planar30_20261216-0143/config/task_path_P2_planar30.yaml",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_free.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_greedy.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_hold_noplane_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_hold_noplane_s1.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_hold_noplane_s2.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_hold_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_hold_s1.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_hold_s2.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P1_targets.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_greedy.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_hold_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_targets.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_thread_nonear_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_thread_nopen_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_thread_noplane_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_thread_s0.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_thread_s1.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/jobs/P2_thread_s2.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/master.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_free.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_greedy.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_hold_noplane_s0.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_hold_noplane_s1.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_hold_noplane_s2.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_hold_s0.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_hold_s1.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_hold_s2.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P1_targets.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_greedy.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_hold_s0.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_targets.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_thread_nonear_s0.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_thread_nopen_s0.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_thread_noplane_s0.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_thread_s0.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_thread_s1.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/planar30_P2_thread_s2.log",
+    "runs/exp2_P/planar30_20261216-0143/logs/supervisor.json",
+    "runs/exp2_P/planar30_20261216-0143/logs/supervisor.lock",
+    "runs/exp2_P/planar30_20261216-0143/scenes.json",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/P1/targets/P1.json",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/P1/targets/P1.npz",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/P1/targets/targets.png",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/P2/targets/P2.json",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/P2/targets/P2.npz",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/P2/targets/targets.png",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/config/git.diff",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/config/git.txt",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/config/task_path_P1_planar30.yaml",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/config/task_path_P2_planar30.yaml",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/figures/init_check_P1.pdf",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/figures/init_check_P1.png",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/figures/init_check_P1.svg",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/figures/init_check_P2.pdf",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/figures/init_check_P2.png",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/figures/init_check_P2.svg",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/init_check.json",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/init_check.md",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/logs/jobs/P1_targets.json",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/logs/jobs/P2_targets.json",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/logs/planar30_P1_targets.log",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/logs/planar30_P2_targets.log",
+    "runs/exp2_P/planar30_initcheck_20261216-0132/scenes.json"
+   ],
+   "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "diff_file": "P1_greedy_state_greedy_s0.diff"
+  },
+  "frame_convention": "m1_at_zero_roll=R_e_y",
+  "config_resolved": {
+   "env": {
+    "ph_warn_deg": 80.0,
+    "ph_eps": 1e-06
+   },
+   "materials": {
+    "aluminum_tube": {
+     "R_outer": 0.013,
+     "r_inner": 0.011,
+     "E_al": 70000000000.0,
+     "rho_al": 2700,
+     "poisson": 0.33
+    },
+    "soft_strip": {
+     "R_outer": 0.003,
+     "r_inner": 0.0,
+     "E_al": 2000000000.0,
+     "rho_al": 1200,
+     "poisson": 0.4
+    },
+    "steel_tube": {
+     "R_outer": 0.013,
+     "r_inner": 0.011,
+     "E_al": 200000000000.0,
+     "rho_al": 7850,
+     "poisson": 0.3
+    },
+    "silicone_cord": {
+     "R_outer": 0.005,
+     "r_inner": 0.0,
+     "E_al": 5000000.0,
+     "rho_al": 1100,
+     "poisson": 0.49
+    },
+    "pp_rod": {
+     "R_outer": 0.002,
+     "r_inner": 0.0,
+     "E_al": 1500000000.0,
+     "rho_al": 900,
+     "poisson": 0.42
+    },
+    "tpu_cord_8mm": {
+     "R_outer": 0.004,
+     "r_inner": 0.0,
+     "E_al": 100000000.0,
+     "rho_al": 1200,
+     "poisson": 0.45
+    },
+    "cord_2mm": {
+     "R_outer": 0.001,
+     "r_inner": 0.0,
+     "E_al": 100000000.0,
+     "rho_al": 1200,
+     "poisson": 0.45
+    }
+   },
+   "rod": {
+    "material": "cord_2mm",
+    "nv": 31,
+    "dt": 0.01,
+    "total_time": 2.0,
+    "rod_length": 0.3,
+    "max_newton_iter": 200,
+    "gravity": [
+     0.0,
+     0.0,
+     -9.81
+    ]
+   },
+   "energy": {
+    "custom": false,
+    "type": null,
+    "params": {}
+   },
+   "start": {
+    "init_x": null,
+    "init_y": 0.0,
+    "init_z": 0.0,
+    "init_theta": 0.0,
+    "init_phi": 0.0,
+    "init_yaw": 0.0,
+    "u_left": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     -1.2,
+     0.0
+    ],
+    "u_right": [
+     0.22,
+     0.0,
+     0.0,
+     0.0,
+     1.2,
+     0.0
+    ],
+    "approach_steps": 60
+   },
+   "task": {
+    "target_xyz": [
+     0.35,
+     0.1,
+     0.1
+    ],
+    "shape_targets": {},
+    "shape_init": {
+     "seed_base": 1000,
+     "rms_band": [
+      0.03,
+      0.05
+     ],
+     "require_contact": true,
+     "end_pos": 0.02,
+     "end_ang": 0.05,
+     "end_yaw": 0.05,
+     "bump_pos": 0.02,
+     "bump_ang": 0.05,
+     "bump_yaw": 0.05
+    },
+    "path_targets": {
+     "P1": {
+      "kind": "arc",
+      "center": [
+       0.0,
+       0.0
+      ],
+      "sweep_deg": -25.0,
+      "timing": "const",
+      "build": "path",
+      "touch": [
+       0,
+       1
+      ],
+      "gripper_keepout": 0.0,
+      "description": "P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end"
+     }
+    },
+    "start_as_shape": false,
+    "path_init": {
+     "seed_base": 2000,
+     "rms_band": [
+      0.005,
+      0.01
+     ],
+     "require_contact": true,
+     "side_sequence": false,
+     "twist_branch": false,
+     "end_pos": [
+      0.01,
+      0.0,
+      0.01
+     ],
+     "end_ang": [
+      0.0,
+      0.05
+     ],
+     "end_yaw": 0.0,
+     "bump_pos": [
+      0.01,
+      0.0,
+      0.01
+     ],
+     "bump_ang": [
+      0.0,
+      0.05
+     ],
+     "bump_yaw": 0.0
+    },
+    "path_tracker": {
+     "damping": 0.03,
+     "angle_scale": 0.1,
+     "max_step": 0.01,
+     "alphas": [
+      1.0,
+      0.5,
+      0.25
+     ],
+     "dofs": [
+      "x",
+      "z",
+      "phi"
+     ],
+     "ffb_cap": 0.003
+    },
+    "target_criteria": {
+     "start_clearance": 0.005,
+     "free_fraction": 0.25,
+     "max_penetration": 0.00025,
+     "mid_clearance": 0.0075,
+     "min_contact_fraction": 0.3,
+     "e_fit_ratio": 0.2,
+     "max_bend_strain": null,
+     "max_stretch": 0.005,
+     "max_out_of_plane": 0.015
+    }
+   },
+   "peg": {
+    "enabled": true,
+    "center_xz": [
+     0.004,
+     -0.056
+    ],
+    "center_y": 0.0,
+    "half_length_y": 0.06,
+    "radius": 0.015,
+    "k_contact": 762140.0,
+    "model": "smooth",
+    "smoothing": 5e-05,
+    "samples_per_edge": 4,
+    "extra": [
+     {
+      "center_xz": [
+       0.12,
+       -0.116
+      ],
+      "center_y": 0.0
+     }
+    ]
+   },
+   "workspace": {
+    "enabled": true,
+    "position_min_3d": [
+     -0.3,
+     -0.2,
+     -0.3
+    ],
+    "position_max_3d": [
+     0.4,
+     0.2,
+     0.4
+    ],
+    "orientation_limits_3d": [
+     [
+      -1.0,
+      1.0
+     ],
+     [
+      -1.5,
+      1.5
+     ]
+    ]
+   },
+   "greedy": {
+    "schedule": "homotopy",
+    "dlam": 0.01,
+    "advance_tol": 0.01,
+    "step_cap": 0.005,
+    "step_min": 5e-05,
+    "angle_scale": 0.05,
+    "alphas": [
+     1.0,
+     0.5,
+     0.25
+    ],
+    "damping": 0.0001,
+    "reg": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "ref_final": null,
+    "max_steps": 800,
+    "patience": 50,
+    "rel_tol": 0.001,
+    "time_limit": null,
+    "max_retreats": 0,
+    "retreat": 0.05
+   },
+   "newton": {
+    "line_search": true,
+    "max_backtrack": 12,
+    "nonmonotone_memory": 8,
+    "reg": 0.0,
+    "verbose": false,
+    "initial_equilibrium": true,
+    "continuation": true,
+    "early_snap": false,
+    "max_substeps": 64,
+    "stability_check": true,
+    "snap_rule": true,
+    "snap_max_iter": 500,
+    "snap_kick": 0.0005,
+    "max_node_step": 0.01,
+    "predictor": "tangent",
+    "snap_disp_ratio": 10.0,
+    "snap_disp_eps": 0.05
+   },
+   "train": {
+    "epochs": 500,
+    "lr": 0.001,
+    "hidden": 64,
+    "seed": 42,
+    "jac_reg": 0.0,
+    "grad_method": "state",
+    "grad_impl": "online",
+    "optimizer": "lbfgs",
+    "param": "net",
+    "init": "designed",
+    "stop_margin": 5e-05,
+    "stop_rms": 0.0001,
+    "max_rollouts": 500,
+    "max_failures": 20,
+    "solve_rms": 0.001,
+    "max_penetration": 0.00025,
+    "penetration_limit": null,
+    "workspace": "reject",
+    "reject_snap": true,
+    "keepout": "penalty",
+    "keepout_penalty": {
+     "weight": "1.0e3",
+     "smoothing": 0.001,
+     "samples": [
+      0.0,
+      0.5,
+      1.0
+     ],
+     "offset": 0.0,
+     "hard_margin": 0.0,
+     "near": {
+      "enabled": true,
+      "radius_factor": 2.0,
+      "weight": 1e-05
+     }
+    },
+    "max_stretch": 0.005,
+    "max_out_of_plane": 0.015,
+    "planar_penalty": {
+     "enabled": true,
+     "w_y": 1.0,
+     "w_tilt": 0.04,
+     "w_phi": 0.0
+    },
+    "adam": {
+     "lr": 0.0003
+    },
+    "lbfgs": {
+     "history": 10,
+     "c1": 0.0001,
+     "c2": 0.9,
+     "max_ls": 20,
+     "first_step": 0.1
+    }
+   },
+   "output": {
+    "experiment_name": "path_P1_planar30",
+    "run_log": true,
+    "save_gif": true,
+    "gif_fps": 20,
+    "gif_dpi": 100,
+    "gif_max_frames": 200
+   },
+   "audit": {
+    "enabled": false,
+    "tolerances": [
+     1e-12,
+     1e-10,
+     1e-08,
+     1e-06,
+     0.0001,
+     0.01
+    ],
+    "trace_kernels": false,
+    "max_indexed": 200000,
+    "save_records": true,
+    "report_every": 0
+   }
+  },
+  "seed": 0,
+  "argv": [
+   "/home/sciarm20/neural-control/scripts/train_path.py",
+   "greedy",
+   "--no-gif",
+   "--cap",
+   "0.01",
+   "--config",
+   "/home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/config/task_path_P1_planar30.yaml",
+   "--out",
+   "/home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P1",
+   "--target",
+   "P1"
+  ],
+  "started": "2026-12-16T01:47:26",
+  "versions": {
+   "python": "3.14.7",
+   "numpy": "2.5.2",
+   "scipy": "1.18.1"
+  },
+  "blas": {
+   "env": {
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1"
+   },
+   "threadpools": null
+  },
+  "machine": {
+   "hostname": "sciarm20-desktop",
+   "platform": "Linux-5.15.0-139-generic-x86_64-with-glibc2.31",
+   "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+   "cpu_count": 16
+  }
+ },
+ "counters_total": {
+  "equilibrium_solves": 4216,
+  "newton_iterations": 23553,
+  "stability_factorizations": 4261,
+  "predictor_solves": 1000,
+  "predictor_factorizations": 0,
+  "adjoint_factorizations": 0,
+  "adjoint_triangular_solves": 0
+ },
+ "wall_time": 105.96528625488281
+}

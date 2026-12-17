@@ -1,0 +1,434 @@
+diff --git a/configs/task_path_P2_planar30.yaml b/configs/task_path_P2_planar30.yaml
+index 2b0e719..7ae795c 100644
+--- a/configs/task_path_P2_planar30.yaml
++++ b/configs/task_path_P2_planar30.yaml
+@@ -44,11 +44,15 @@ task:
+         - [0.128, 0.0, 1.45]
+         - [0.128, 0.07, 1.45]
+         - [0.17, 0.06, 1.2]
+-      init_polyline:                # train --init polyline: straight segments from the start to the end
++      # train --init polyline, the main initialization of ours: the gripper threads the gap along
++      # straight segments in the first half of lambda and then holds -- it ends where the design
++      # does, but far off the target (initial mid-node error about 30 mm RMS, 62 mm max)
++      init_polyline:
+         - [0.16, -0.08, 1.2]
+         - [0.128, 0.0, 1.45]
+         - [0.128, 0.07, 1.45]
+         - [0.17, 0.06, 1.2]
++      init_polyline_until: 0.5
+       touch: [0]                    # A from lambda 0.75; B is passed, not touched
+       gripper_keepout: 0.0
+       description: "P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A"
+diff --git a/scripts/exp2_P/planar30.py b/scripts/exp2_P/planar30.py
+index 746789c..a301f0a 100644
+--- a/scripts/exp2_P/planar30.py
++++ b/scripts/exp2_P/planar30.py
+@@ -72,35 +72,58 @@ def report_penalty(env, cfg):
+                               float(near.get("weight", 1e-5)), 1.0 / env.Nsteps, samples=samples)})
+ 
+ 
+-def measure(cfg, env, cp, U, ref):
+-    """Roll ``U`` out with the pegs and measure it (module docstring)."""
++def _crosses(P, a, b):
++    """Whether the x-z polyline ``P`` (n, 2) crosses the segment ``a``-``b``."""
++    def orient(p, q, r):
++        return np.sign((q[..., 0] - p[..., 0]) * (r[..., 1] - p[..., 1]) - (q[..., 1] - p[..., 1]) * (r[..., 0] - p[..., 0]))
++    p, q = P[:-1], P[1:]
++    return bool(np.any((orient(p, q, a) * orient(p, q, b) < 0) & (orient(a, b, p) * orient(a, b, q) < 0)))
++
++
++def measure(cfg, env, cp, U, ref, peg_env=None):
++    """Roll ``U`` out in ``env`` and measure it (module docstring); the gripper's distances
++    from the pegs and the gap checks use ``peg_env``'s pegs (default ``env``'s), so a
++    run without the pegs is measured against the same geometry.
++
++    ``gripper_crosses_gap`` / ``rod_crosses_gap_end``: the gripper path, or the
++    final rod, crosses the segment between the first two peg centers; ``side_end``:
++    per peg, whether the rod's nearest node at the end is below or above its center.
++    """
++    peg_env = env if peg_env is None else peg_env
++    pegs = T.pegs_of(peg_env)
+     res = T.rollout(env, cp, U, keep_J="none", record=True, reject_snap=False)
+     n = len(res["q_list"])
+     S = np.array([env.positions(q) for q in res["q_list"]])
+     mids = S[:, env.mid_node] if n else np.zeros((0, 3))
+     err = np.linalg.norm(mids - ref[:n], axis=1)
+     F = res["rec"]["force"][:n]
+-    W = rod_weight(cfg)
+-    on = F > CONTACT_SHARE * W
++    on = F > CONTACT_SHARE * rod_weight(cfg)
+     M = len(U)
+-    k_end = U.shape[1] // 2
+-    pen = report_penalty(env, cfg)
+-    V = np.asarray(U)[:, k_end:]
+-    near = pen.terms["near"].report(V)
+-    strain = RT.strain_history(S, env.R_outer) if n else {"max": np.nan}
+-    return {"ok": bool(res["ok"]), "reason": res["reason"], "steps": n, "rms": float(np.sqrt(np.mean(err ** 2))),
+-            "max": float(err.max()), "end": float(err[-1]), "snaps": int(res["snaps"]),
+-            "contact": [[round((int(np.flatnonzero(c)[0]) + 1) / M, 2), round((int(np.flatnonzero(c)[-1]) + 1) / M, 2)]
+-                        if c.any() else None for c in on.T],
+-            "final_force": F[-1].tolist(), "max_out_of_plane": float(res["max_out_of_plane"]),
+-            "max_stretch": float(res["max_stretch"]), "max_bend_strain": float(strain["max"]),
+-            "max_penetration": float(res["max_penetration"]),
+-            "phi": [float(V[:, 4].min()), float(V[:, 4].max())],
+-            "min_center_distance": near["min_center_distance"], "near_fraction": near["near_fraction"],
+-            "loss_parts": pen.parts(V),
+-            "min_collision_clearance": float(np.min(np.array(near["min_center_distance"])
+-                                                    - np.array([p.radius + env.R_outer for p in T.pegs_of(env)]))),
+-            "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
++    V = np.asarray(U)[:, U.shape[1] // 2:]
++    out = {"ok": bool(res["ok"]), "reason": res["reason"], "steps": n, "rms": float(np.sqrt(np.mean(err ** 2))),
++           "max": float(err.max()), "end": float(err[-1]), "snaps": int(res["snaps"]),
++           "contact": [[round((int(np.flatnonzero(c)[0]) + 1) / M, 2), round((int(np.flatnonzero(c)[-1]) + 1) / M, 2)]
++                       if c.any() else None for c in on.T],
++           "final_force": F[-1].tolist(), "max_out_of_plane": float(res["max_out_of_plane"]),
++           "max_stretch": float(res["max_stretch"]),
++           "max_bend_strain": float(RT.strain_history(S, env.R_outer)["max"]) if n else np.nan,
++           "max_penetration": float(res["max_penetration"]), "phi": [float(V[:, 4].min()), float(V[:, 4].max())],
++           "arrays": {"S": S, "mids": mids, "err": err, "F": F, "U": np.asarray(U)}}
++    if pegs:
++        pen = report_penalty(peg_env, cfg)
++        near = pen.terms["near"].report(V)
++        X = S[-1]
++        out.update(min_center_distance=near["min_center_distance"], near_fraction=near["near_fraction"],
++                   loss_parts=pen.parts(V),
++                   min_collision_clearance=float(np.min(np.array(near["min_center_distance"])
++                                                        - np.array([p.radius + env.R_outer for p in pegs]))),
++                   side_end=["below" if X[np.argmin(np.hypot(X[:, 0] - p.cx, X[:, 2] - p.cz)), 2] < p.cz else "above"
++                             for p in pegs])
++        if len(pegs) >= 2:
++            a, b = np.array([pegs[0].cx, pegs[0].cz]), np.array([pegs[1].cx, pegs[1].cz])
++            out.update(gripper_crosses_gap=_crosses(V[:, [0, 2]], a, b),
++                       rod_crosses_gap_end=_crosses(X[:, [0, 2]], a, b))
++    return out
+ 
+ 
+ def load_run(path):
+@@ -196,16 +219,22 @@ def cmd_table(args):
+ 
+ def cmd_figure(args):
+     cfg, env, cp, ref = scene(args)
+-    runs = parse_runs(args.runs)
++    data = [(label, measure(cfg, env, cp, load_run(path)[0], ref)) for label, path in parse_runs(args.runs)]
++    draw(cfg, env, cp, ref, data, Path(args.out) / f"{args.target}_planar30", f"{args.target}: x-z plane",
++         args.snapshots)
++
++
++def draw(cfg, env, cp, ref, data, stem, title, snapshots=4):
++    """The x-z figure of a scene (TRO style): (a) the pegs and their buffer circles, the
++    target, the start rod, rod snapshots and the final rod of the first run, every run's
++    mid-node path (solid) and gripper path (dotted); (b) the mid-node error and (c) each
++    peg's contact force over lambda.  ``data``: ``(label, measure(...))`` pairs."""
+     pegs = T.pegs_of(env)
+     f_near = float(((cfg.train.get("keepout_penalty") or {}).get("near") or {}).get("radius_factor", 2.0))
+-    data = []
+-    for label, path in runs:
+-        U, _ = load_run(path)
+-        data.append((label, measure(cfg, env, cp, U, ref)))
+     X0 = env.positions(cp["q"])
+     lam = np.arange(1, len(ref) + 1) / len(ref)
+     colors = [ts.VERMILION, ts.BLUE, ts.GREEN, ts.PURPLE, ts.ORANGE, ts.SKY]
++    dashes = ("-", (0, (4, 2)), ":")
+     with ts.style():
+         fig = plt.figure(figsize=(ts.DBL_W, 3.0))
+         gs = fig.add_gridspec(2, 2, width_ratios=[1.25, 1.0], hspace=0.55, wspace=0.28)
+@@ -215,29 +244,29 @@ def cmd_figure(args):
+             ax.add_patch(Circle((p.cx, p.cz), f_near * p.radius, fill=False, **ts.ROLE["workspace"]))
+         a0 = data[0][1]["arrays"]
+         n = len(a0["S"])
+-        ax.plot(X0[:, 0], X0[:, 2], **ts.ROLE["rod_init"], label="Start")
+-        idx = np.linspace(0, n - 1, args.snapshots + 2).round().astype(int)[1:-1]
++        ax.plot(X0[:, 0], X0[:, 2], **ts.ROLE["rod_init"], label="Start rod")
++        idx = np.linspace(0, n - 1, snapshots + 2).round().astype(int)[1:-1]
+         for c, k in zip(ts.snapshot_colors(len(idx)), idx):
+             ax.plot(a0["S"][k, :, 0], a0["S"][k, :, 2], color=c, linewidth=0.8)
+-        ax.plot(a0["S"][-1, :, 0], a0["S"][-1, :, 2], **ts.ROLE["rod"], label=f"Rod, {data[0][0]}")
++        ax.plot(a0["S"][-1, :, 0], a0["S"][-1, :, 2], **ts.ROLE["rod"], label=f"Final rod, {data[0][0]}")
+         ax.plot(ref[:, 0], ref[:, 2], **ts.ROLE["reference"], label="Target")
+         for (label, m), c in zip(data, colors):
+             A = m["arrays"]
+             ax.plot(A["mids"][:, 0], A["mids"][:, 2], color=c, linewidth=1.0, label=f"Mid node, {label}")
+             ax.plot(A["U"][:, -6], A["U"][:, -4], color=c, linestyle=(0, (1, 1.2)), linewidth=0.9)
+-        ax.plot([], [], color=ts.GRAY, linestyle=(0, (1, 1.2)), linewidth=0.9, label="Gripper")
++        ax.plot([], [], color=ts.GRAY, linestyle=(0, (1, 1.2)), linewidth=0.9, label="Gripper (dotted)")
+         ax.plot(*X0[env.mid_node, [0, 2]], **ts.ROLE["start"])
+         ax.plot(*ref[-1, [0, 2]], **ts.ROLE["goal"])
+         ax.set_aspect("equal")
+         ax.set_xlabel(r"$x$ (m)")
+         ax.set_ylabel(r"$z$ (m)")
+         ts.style_2d(ax, nticks=5)
+-        ts.panel_title(ax, "(a)", f"{args.target}: x-z plane")
++        ts.panel_title(ax, "(a)", title)
+         ax.legend(loc="best", fontsize=ts.FS_TICK, frameon=False)
+         ae = fig.add_subplot(gs[0, 1])
+         for (label, m), c in zip(data, colors):
+             e = m["arrays"]["err"]
+-            ae.plot(lam[:len(e)], e * 1e3, color=c, linewidth=1.0, label=label)
++            ae.plot(lam[:len(e)], np.maximum(e, 1e-6) * 1e3, color=c, linewidth=1.0, label=label)
+         ae.set_yscale("log")
+         ae.set_ylabel("Mid-node error (mm)")
+         ts.style_2d(ae)
+@@ -246,9 +275,9 @@ def cmd_figure(args):
+         af = fig.add_subplot(gs[1, 1], sharex=ae)
+         for (label, m), c in zip(data, colors):
+             F = m["arrays"]["F"]
+-            for j, ls in zip(range(F.shape[1]), ("-", (0, (4, 2)), ":")):
++            for j, ls in zip(range(F.shape[1]), dashes):
+                 af.plot(lam[:len(F)], F[:, j], color=c, linestyle=ls, linewidth=1.0)
+-        for j, ls in zip(range(len(pegs)), ("-", (0, (4, 2)), ":")):
++        for j, ls in zip(range(len(pegs)), dashes):
+             af.plot([], [], color=ts.GRAY, linestyle=ls, linewidth=1.0, label=f"Peg {'ABC'[j]}")
+         af.axhline(CONTACT_SHARE * rod_weight(cfg), color=ts.LIGHT_GRAY, linewidth=0.5)
+         af.set_xlabel(r"$\lambda$")
+@@ -256,7 +285,7 @@ def cmd_figure(args):
+         ts.style_2d(af)
+         ts.panel_title(af, "(c)")
+         af.legend(loc="best", fontsize=ts.FS_TICK, frameon=False)
+-        ts.save(fig, str(Path(args.out) / f"{args.target}_planar30"), width=ts.DBL_W)
++        ts.save(fig, str(stem), width=ts.DBL_W)
+     plt.close(fig)
+ 
+ 
+diff --git a/scripts/exp2_P/run_planar30.sh b/scripts/exp2_P/run_planar30.sh
+index 9df7f1c..2aae9fb 100755
+--- a/scripts/exp2_P/run_planar30.sh
++++ b/scripts/exp2_P/run_planar30.sh
+@@ -1,82 +1,126 @@
+ #!/usr/bin/env bash
+-# Planar 30 cm path scenes P1 / P2 (configs/task_path_P*_planar30.yaml): designed motions,
+-# greedy, our runs with their ablations, the free-rod comparison of P1, figures and tables.
++# Planar 30 cm path scenes P1 / P2 (configs/task_path_P*_planar30.yaml): designed motions, greedy, ours
++# and its ablations (scripts/exp2_P/planar30_batch.py). Batch runs/exp2_P/planar30_<YYYYMMDD-HHMM>, tmux
++# session exp2_planar30; the session stays open at the end until Enter is pressed.
+ #
+-#   bash scripts/exp2_P/run_planar30.sh [OUT] [--plan]
++#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2]                 start a new batch
++#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --plan [DIR]    list the jobs, run nothing
++#   bash scripts/exp2_P/run_planar30.sh --resume DIR                     continue a stopped batch (done jobs skipped)
++#   bash scripts/exp2_P/run_planar30.sh --trial DIR                      one short job (P1 targets + P1 hold s0,
++#                                                                        3 rollouts) in DIR
++#   bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] --init-check DIR
++#                                       targets, then the initializations of ours (P1 hold; P2 thread and
++#                                       hold) as training starts from them: numbers and figures, no training
+ #
+-# OUT defaults to runs/exp2_P/planar30_<stamp>; P1 and P2 go to OUT/P1, OUT/P2.
+-# Greedy: the reference tracker on x, z, phi with cap 0.01 (the planar design's).
+-# Ours: state gradient, L-BFGS, network, from the common (perturbed designed) initialization;
+-#   P1: planar penalty on / off, seeds 0-2;
+-#   P2: seeds 0-2 with both penalties, and on seed 0 the planar / buffer penalty off, both off,
+-#       and the initializations hold and polyline.
++# Workers: $PLANAR30_WORKERS (default 6). Python: $PYTHON, else the conda env neural-control.
+ set -euo pipefail
+ cd "$(dirname "$0")/../.."
+-python_bin=${PYTHON:-python}
+-out=${1:-runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)}
+-plan=false
+-[[ "${2:-}" == "--plan" || "${1:-}" == "--plan" ]] && plan=true
+-jobs_max=${JOBS:-6}
+-export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2
+-
+-run() {   # run LOG CMD...
+-  local log=$1; shift
+-  if $plan; then echo "$* > $log"; else "$@" > "$log" 2>&1; fi
++workers=${PLANAR30_WORKERS:-6}
++session=exp2_planar30
++batch_py=scripts/exp2_P/planar30_batch.py
++usage() {
++    printf 'Usage: bash scripts/exp2_P/run_planar30.sh [--scenes P1|P2] [--plan [DIR] | --resume DIR | --trial DIR | --init-check DIR]\n' >&2
++    exit 2
++}
++find_python() {
++    if [[ -n ${PYTHON:-} ]]; then
++        [[ -x $PYTHON ]] || command -v "$PYTHON" >/dev/null 2>&1 || { printf 'PYTHON=%s not found.\n' "$PYTHON" >&2; exit 1; }
++        printf '%s\n' "$PYTHON"
++        return
++    fi
++    local candidates=()
++    if command -v conda >/dev/null 2>&1; then
++        candidates+=("$(conda info --base 2>/dev/null)/envs/neural-control/bin/python")
++    fi
++    candidates+=("$HOME/miniconda3/envs/neural-control/bin/python" "$HOME/anaconda3/envs/neural-control/bin/python")
++    local p
++    for p in "${candidates[@]}"; do
++        if [[ -x $p ]]; then
++            printf '%s\n' "$p"
++            return
++        fi
++    done
++    printf 'No python of the conda env neural-control found (tried: %s); set PYTHON=...\n' "${candidates[*]}" >&2
++    exit 1
++}
++# exp* experiment processes and tmux sessions other than this one
++other_experiments() {
++    tmux ls -F '#S' 2>/dev/null | grep -E '^exp' | grep -vx "$session" | sed 's/^/tmux session: /' || true
++    ps -eo pid=,pcpu=,etime=,args= | grep -E 'scripts/(exp[0-9]|run_exp|train_(path|shape)\.py)' \
++        | grep -vE "grep|planar30" | sed 's/^/process: /' || true
+ }
+-wait_slot() { while (( $(jobs -rp | wc -l) >= jobs_max )); do wait -n; done; }
+-
+-P1=configs/task_path_P1_planar30.yaml
+-P2=configs/task_path_P2_planar30.yaml
+-mkdir -p "$out/P1" "$out/P2" "$out/logs"
+-TP="$python_bin scripts/train_path.py"
+-PL="$python_bin scripts/exp2_P/planar30.py"
+ 
+-# designed motions and the common initializations (cached, before the parallel jobs)
+-run "$out/logs/P1_targets.log" $TP targets --config $P1 --out "$out/P1" &
+-run "$out/logs/P2_targets.log" $TP targets --config $P2 --out "$out/P2" &
+-wait
+-run "$out/logs/P1_inits.log" $TP inits --config $P1 --out "$out/P1" --target P1 --seeds 0 1 2 &
+-run "$out/logs/P2_inits.log" $TP inits --config $P2 --out "$out/P2" --target P2 --seeds 0 1 2 &
+-run "$out/logs/P1_free.log" $PL free --config $P1 --out "$out/P1" --target P1 &
+-wait
++scenes=()
++if [[ ${1:-} == --scenes ]]; then
++    [[ ${2:-} == P1 || ${2:-} == P2 ]] || usage
++    scenes=(--scenes "$2")
++    shift 2
++fi
++python_bin=$(find_python)
++"$python_bin" -c 'import numpy, scipy, yaml, matplotlib' || { printf '%s cannot import numpy/scipy/yaml/matplotlib.\n' "$python_bin" >&2; exit 1; }
+ 
+-train() {   # train SCENE CONFIG SEED TAG [extra args]
+-  local s=$1 c=$2 seed=$3 tag=$4; shift 4
+-  wait_slot
+-  run "$out/logs/${s}_train${tag}_s${seed}.log" $TP train --config "$c" --out "$out/$s" --target "$s" \
+-      --seed "$seed" --tag "$tag" --batch-output "$@" &
+-}
+-for seed in 0 1 2; do
+-  train P1 $P1 $seed ""
+-  train P1 $P1 $seed _noplane --no-planar-penalty
+-  train P2 $P2 $seed ""
+-done
+-train P2 $P2 0 _noplane --no-planar-penalty
+-train P2 $P2 0 _nonear --no-near-penalty
+-train P2 $P2 0 _nopen --no-planar-penalty --no-near-penalty
+-train P2 $P2 0 _hold --init hold
+-train P2 $P2 0 _polyline --init polyline
+-wait_slot
+-run "$out/logs/P1_greedy.log" $TP greedy --config $P1 --out "$out/P1" --target P1 --cap 0.01 --no-gif &
+-wait_slot
+-run "$out/logs/P2_greedy.log" $TP greedy --config $P2 --out "$out/P2" --target P2 --cap 0.01 --no-gif &
+-wait
+-$plan && exit 0
++case ${1:-} in
++    --plan)
++        [[ $# -le 2 ]] || usage
++        dir=${2:-runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)}
++        exec "$python_bin" "$batch_py" plan --workers "$workers" --directory "$dir" "${scenes[@]}" ;;
++    --init-check)
++        [[ $# -eq 2 ]] || usage
++        exec "$python_bin" "$batch_py" init-check --directory "$2" "${scenes[@]}" ;;
++esac
+ 
+-# figures and tables
+-d=$out/P1
+-runs1=(ours="$d/P1_net_state_lbfgs_s0.npz" greedy="$d/P1_greedy_state_greedy_s0.npz"
+-       free_replay="$d/P1_replay.npz" ours_noplane="$d/P1_net_state_lbfgs_noplane_s0.npz")
+-$PL figure --config $P1 --out "$d" --target P1 --runs "${runs1[@]:0:3}"
+-$PL table --config $P1 --out "$d" --target P1 --runs designed="$d/targets/P1.npz" "${runs1[@]}" \
+-    ours_s1="$d/P1_net_state_lbfgs_s1.npz" ours_s2="$d/P1_net_state_lbfgs_s2.npz" \
+-    ours_noplane_s1="$d/P1_net_state_lbfgs_noplane_s1.npz" ours_noplane_s2="$d/P1_net_state_lbfgs_noplane_s2.npz"
+-d=$out/P2
+-runs2=(ours="$d/P2_net_state_lbfgs_s0.npz" greedy="$d/P2_greedy_state_greedy_s0.npz" ffb="$d/targets/P2.npz")
+-$PL figure --config $P2 --out "$d" --target P2 --runs "${runs2[@]}"
+-$PL table --config $P2 --out "$d" --target P2 --runs "${runs2[@]}" \
+-    ours_s1="$d/P2_net_state_lbfgs_s1.npz" ours_s2="$d/P2_net_state_lbfgs_s2.npz" \
+-    ours_noplane="$d/P2_net_state_lbfgs_noplane_s0.npz" ours_nonear="$d/P2_net_state_lbfgs_nonear_s0.npz" \
+-    ours_nopen="$d/P2_net_state_lbfgs_nopen_s0.npz" ours_hold="$d/P2_net_state_lbfgs_hold_s0.npz" \
+-    ours_polyline="$d/P2_net_state_lbfgs_polyline_s0.npz"
+-echo "done -> $out"
++trial=0
++if [[ $# -eq 0 ]]; then
++    batch="runs/exp2_P/planar30_$(date +%Y%m%d-%H%M)"
++    new=1
++elif [[ $# -eq 2 && $1 == --resume ]]; then
++    [[ -d $2/logs && -f $2/scenes.json ]] || { printf '%s is not a planar30 batch.\n' "$2" >&2; exit 1; }
++    batch=$2
++    new=0
++elif [[ $# -eq 2 && $1 == --trial ]]; then
++    batch=$2
++    new=1
++    trial=1
++else
++    usage
++fi
++command -v tmux >/dev/null 2>&1 || { printf 'tmux is required to start the planar30 batch.\n' >&2; exit 1; }
++if tmux has-session -t "=$session" 2>/dev/null; then
++    printf 'tmux session %s already exists (attach: tmux attach -t %s); not starting another batch.\n' "$session" "$session" >&2
++    exit 1
++fi
++if [[ $new -eq 1 && -e $batch/config ]]; then
++    printf '%s is already prepared; use --resume %s\n' "$batch" "$batch" >&2
++    exit 1
++fi
++dirty=$(git status --porcelain -- src scripts configs)
++if [[ -n $dirty && $trial -eq 0 && -z ${PLANAR30_ALLOW_DIRTY:-} ]]; then
++    printf 'src/, scripts/ or configs/ have uncommitted changes (recorded in DIR/config/git.diff):\n%s\n' "$dirty"
++    printf 'Continue with this worktree? [y/N] '
++    read -r reply
++    [[ $reply == y ]] || exit 1
++fi
++others=$(other_experiments)
++if [[ -n $others ]]; then
++    printf 'Other experiments running now (check that the CPUs suffice for %s more workers; %s cores, load %s):\n%s\n' \
++        "$workers" "$(nproc)" "$(cut -d' ' -f1-3 /proc/loadavg)" "$others"
++else
++    printf 'No other exp* experiment running (%s cores, load %s).\n' "$(nproc)" "$(cut -d' ' -f1-3 /proc/loadavg)"
++fi
++root=$PWD
++if [[ $new -eq 1 ]]; then
++    prep=()
++    [[ $trial -eq 1 ]] && prep=(--trial)
++    "$python_bin" "$batch_py" prepare --directory "$batch" "${scenes[@]}" "${prep[@]}"
++fi
++printf -v command '%q ' "$python_bin" "$root/$batch_py" run --workers "$workers" --directory "$batch" "${scenes[@]}"
++tmux new-session -d -s "$session" -c "$root" \
++    "$command; rc=\$?; printf '\\nBatch supervisor ended (exit %s). Summary: %s/summary.md\\nPress Enter to close this tmux session.\\n' \$rc $(printf '%q' "$batch"); read -r _"
++printf 'Experiment: %s\n' "$batch"
++printf 'Python:     %s (workers %s)\n' "$python_bin" "$workers"
++printf 'Progress:   watch -n 10 bash scripts/exp2_P/planar30_status.sh %q\n' "$batch"
++printf 'Attach:     tmux attach -t %s   (detach: Ctrl-b d)\n' "$session"
++printf 'Stop:       tmux send-keys -t %s C-c   (running jobs end within 30 s; completed ones are kept)\n' "$session"
++printf 'Resume:     bash scripts/exp2_P/run_planar30.sh --resume %q\n' "$batch"
++printf 'Summary:    %s/summary.md   (written at the end; again: %s %s summary --directory %q)\n' \
++    "$batch" "$python_bin" "$batch_py" "$batch"
+diff --git a/scripts/train_path.py b/scripts/train_path.py
+index 8637615..c288fb4 100644
+--- a/scripts/train_path.py
++++ b/scripts/train_path.py
+@@ -747,7 +747,7 @@ def setup(args, cfg):
+         U_init, rec = calib
+         # a frozen designed motion may have rate jumps: the network is first fitted with
+         # jump features, exactly when it can (as for the frozen targets of S)
+-        piecewise = trec.get("build") == "frozen" and param.kind == "net"
++        piecewise = (trec.get("build") == "frozen" or init == "polyline") and param.kind == "net"
+         xi0, fit = (param.from_piecewise_rates if piecewise else param.from_rates)(rates_of(U_init, u0, k_end, M))
+         init_info = {"init": init, **fit,
+                      "calibration": {kk: rec.get(kk) for kk in ("attempt", "scale", "rms", "rms_band")}}
+@@ -766,7 +766,8 @@ def plain_init(kind, cfg, target, U_ref, u0, M):
+     designed motion itself, unperturbed; ``polyline``: the gripper along the
+     straight segments through the target spec's ``init_polyline`` (rows over
+     ``task.path_tracker.dofs``, from the start pose), uniform in their length
+-    over lambda.
++    over lambda up to ``init_polyline_until`` (default 1) and held at the last
++    point after it.
+     """
+     k_end = len(u0) // 2
+     if kind == "hold":
+@@ -783,11 +784,12 @@ def plain_init(kind, cfg, target, U_ref, u0, M):
+         if np.abs(P[0] - np.asarray(u0)[k_end:][mask]).max() > 1e-9:
+             raise SystemExit("init_polyline must start at start.u_right")
+         d = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))])
+-        lam = np.arange(1, M + 1) / M
++        until = float(spec.get("init_polyline_until", 1.0))
++        s = np.clip(np.arange(1, M + 1) / M / until, 0.0, 1.0)
+         U = np.repeat(np.asarray(u0, float)[None, :], M, axis=0)
+-        U[:, k_end + np.flatnonzero(mask)] = np.column_stack([np.interp(lam, d / d[-1], P[:, c])
++        U[:, k_end + np.flatnonzero(mask)] = np.column_stack([np.interp(s, d / d[-1], P[:, c])
+                                                              for c in range(P.shape[1])])
+-        return U, {"init": "polyline", "points": P.tolist()}
++        return U, {"init": "polyline", "points": P.tolist(), "until": until}
+     raise SystemExit(f"unknown init {kind!r}")
+ 
+ 

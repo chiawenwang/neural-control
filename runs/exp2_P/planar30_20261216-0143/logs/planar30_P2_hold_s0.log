@@ -1,0 +1,15 @@
+Task: 3D path tracking, target P2 -- P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A
+Trajectory: net (P = 4678), init hold (fit rms 0.00e+00)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.0682004 mm (e_fit 0.018 + 0.05 mm) | 500 updates | 500 rollouts | 20 failed rollouts;  workspace: reject
+Initial trajectory: rms 54.40 mm, max 85.23 mm, contact 0 % of the steps, snaps 0
+[P2_net_state_lbfgs_hold_s0 it 001] rms=  17.132 mm  rollouts=3  snaps=0  pen=0.044 mm  t=    5.7s  L_bnd=0 keepout=+46.69 mm (edge +46.69 mm)  alpha=0.143 ls=3
+[P2_net_state_lbfgs_hold_s0 it 002] rms=  14.998 mm  rollouts=4  snaps=0  pen=0.911 mm  t=    7.5s  L_bnd=0 keepout=+46.44 mm (edge +46.44 mm)  alpha=1 ls=1
+[P2_net_state_lbfgs_hold_s0 it 003] rms=  14.454 mm  rollouts=6  snaps=0  pen=0.936 mm  t=   11.3s  L_bnd=0 keepout=+45.38 mm (edge +45.38 mm)  alpha=2 ls=2
+[P2_net_state_lbfgs_hold_s0 it 004] rms=  14.067 mm  rollouts=26  snaps=0  pen=1.007 mm  t=   64.4s  L_bnd=0 keepout=+44.46 mm (edge +44.46 mm)  alpha=0.0681 ls=20
+[P2_net_state_lbfgs_hold_s0] stopped: 20 failed rollouts (last: newton_failed at step 198)
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_path.{pdf,svg}  3.50 x 3.11 in (88.9 x 79.0 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_hold_s0_rms.{pdf,svg}  3.50 x 1.79 in (88.9 x 45.5 mm), font: Times New Roman
+[P2_net_state_lbfgs_hold_s0] final rms 14.067 mm (best 14.067 mm), solved False, 4 updates, 33 rollouts, 20 failed (0 by the snap rule), 88s -> /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2

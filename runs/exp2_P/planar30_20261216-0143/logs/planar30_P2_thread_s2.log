@@ -1,0 +1,20 @@
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 80.022 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+Task: 3D path tracking, target P2 -- P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A
+Trajectory: net (P = 4678), init polyline (fit rms 6.88e-16)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.0682004 mm (e_fit 0.018 + 0.05 mm) | 500 updates | 500 rollouts | 20 failed rollouts;  workspace: reject
+Initial trajectory: rms 30.12 mm, max 62.30 mm, contact 63 % of the steps, snaps 0
+[P2_net_state_lbfgs_thread_s2 it 001] rms=  24.466 mm  rollouts=3  snaps=0  pen=0.000 mm  t=    5.4s  L_bnd=3.87e-22 keepout=+19.08 mm (edge +19.08 mm)  alpha=0.173 ls=2
+[P2_net_state_lbfgs_thread_s2 it 002] rms=  21.926 mm  rollouts=4  snaps=0  pen=0.000 mm  t=    7.3s  L_bnd=1.59e-08 keepout=+11.92 mm (edge +11.92 mm)  alpha=1 ls=1
+[P2_net_state_lbfgs_thread_s2 it 003] rms=  19.343 mm  rollouts=5  snaps=0  pen=0.035 mm  t=    9.3s  L_bnd=4.23e-08 keepout=+10.56 mm (edge +10.56 mm)  alpha=1 ls=1
+[P2_net_state_lbfgs_thread_s2 it 004] rms=  12.021 mm  rollouts=7  snaps=0  pen=0.108 mm  t=   15.1s  L_bnd=3.61e-08 keepout=+8.68 mm (edge +8.68 mm)  alpha=0.5 ls=2
+[P2_net_state_lbfgs_thread_s2 it 005] rms=   9.784 mm  rollouts=9  snaps=0  pen=0.688 mm  t=   20.7s  L_bnd=6.82e-08 keepout=+7.07 mm (edge +7.07 mm)  alpha=0.5 ls=2
+[P2_net_state_lbfgs_thread_s2 it 006] rms=   9.392 mm  rollouts=12  snaps=0  pen=0.919 mm  t=   29.1s  L_bnd=7.4e-08 keepout=+6.84 mm (edge +6.84 mm)  alpha=0.25 ls=3
+[P2_net_state_lbfgs_thread_s2 it 007] rms=   9.268 mm  rollouts=32  snaps=0  pen=1.000 mm  t=   87.0s  L_bnd=7.6e-08 keepout=+6.75 mm (edge +6.75 mm)  alpha=0.089 ls=20
+[P2_net_state_lbfgs_thread_s2] stopped: 20 failed rollouts (last: newton_failed at step 199)
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s2_path.{pdf,svg}  3.50 x 4.19 in (88.9 x 106.5 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s2_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2/P2_net_state_lbfgs_thread_s2_rms.{pdf,svg}  3.50 x 1.81 in (88.9 x 45.9 mm), font: Times New Roman
+[P2_net_state_lbfgs_thread_s2] final rms 9.268 mm (best 9.268 mm), solved False, 7 updates, 38 rollouts, 20 failed (0 by the snap rule), 108s -> /home/sciarm20/neural-control/runs/exp2_P/planar30_20261216-0143/P2

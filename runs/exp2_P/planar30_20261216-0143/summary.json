@@ -1,0 +1,865 @@
+{
+  "P1": [
+    {
+      "run": "same target without the pegs",
+      "init_rms": null,
+      "init_max": null,
+      "rms": 5.877890298373186e-07,
+      "max": 7.880058453344572e-07,
+      "ok": true,
+      "snaps": 0,
+      "contact": [],
+      "final_force": [],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3177141090725542e-05,
+      "max_bend_strain": 0.020467444762921796,
+      "min_center_distance": [
+        0.1497384891005162,
+        0.08942996600210987
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": null,
+      "solved": null,
+      "held_steps": null,
+      "rejected": null,
+      "time": 3.6110243797302246
+    },
+    {
+      "run": "no-peg plan replayed with the pegs",
+      "init_rms": null,
+      "init_max": null,
+      "rms": 0.003369075200245829,
+      "max": 0.008200880257672898,
+      "ok": true,
+      "snaps": 2,
+      "contact": [
+        [
+          0.4,
+          1.0
+        ],
+        [
+          0.33,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.06110735872947545,
+        0.0336416577337846
+      ],
+      "max_out_of_plane": 0.006921402708418825,
+      "max_stretch": 1.3177141090725542e-05,
+      "max_bend_strain": 0.026679254747441965,
+      "min_center_distance": [
+        0.1497384891005162,
+        0.08942996600210987
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": null,
+      "solved": null,
+      "held_steps": null,
+      "rejected": null,
+      "time": null
+    },
+    {
+      "run": "greedy (cap 0.01)",
+      "init_rms": null,
+      "init_max": null,
+      "rms": 0.0009186238010019043,
+      "max": 0.004530074113103626,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.43,
+          1.0
+        ],
+        [
+          0.33,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.061682537643897924,
+        0.05424621402241202
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3177141090725542e-05,
+      "max_bend_strain": 0.025889941448688156,
+      "min_center_distance": [
+        0.15068642105045377,
+        0.09534199880259125
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": "end of the path",
+      "solved": true,
+      "held_steps": 15,
+      "rejected": {
+        "newton": 0,
+        "unstable": 2,
+        "error": 0,
+        "snap": 42,
+        "tunnel": 0,
+        "gripper_keepout": 0,
+        "stretch": 0,
+        "out_of_plane": 0,
+        "workspace_clip": 0
+      },
+      "time": 103.40247702598572
+    },
+    {
+      "run": "ours, hold init, s0",
+      "init_rms": 0.035366440118546956,
+      "init_max": 0.0608350684493646,
+      "rms": 0.01890143717787646,
+      "max": 0.03368070119548613,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.82,
+          1.0
+        ],
+        [
+          0.59,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.017482395910806376,
+        0.03862091011290994
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3334519995522598e-05,
+      "max_bend_strain": 0.016180331172068116,
+      "min_center_distance": [
+        0.1927177171383742,
+        0.11706317374974484
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "above",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: snap at step 177 (descent))",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 73.50568103790283,
+      "variant": "hold",
+      "seed": 0
+    },
+    {
+      "run": "ours, hold init, s1",
+      "init_rms": 0.035366440118546956,
+      "init_max": 0.0608350684493646,
+      "rms": 0.018801198351969643,
+      "max": 0.03369176621592684,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.81,
+          1.0
+        ],
+        [
+          0.59,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.017461127758607625,
+        0.03862533928902783
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3334284302501942e-05,
+      "max_bend_strain": 0.016175434754040985,
+      "min_center_distance": [
+        0.19274317611789266,
+        0.11706475319418715
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "above",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: snap at step 117 (descent))",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 69.50602459907532,
+      "variant": "hold",
+      "seed": 1
+    },
+    {
+      "run": "ours, hold init, s2",
+      "init_rms": 0.035366440118546956,
+      "init_max": 0.0608350684493646,
+      "rms": 0.018771055472359237,
+      "max": 0.03366573896640907,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.81,
+          1.0
+        ],
+        [
+          0.58,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.017511370408298536,
+        0.03861515968260227
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3333983935659433e-05,
+      "max_bend_strain": 0.016186969483681295,
+      "min_center_distance": [
+        0.1926834356578084,
+        0.11706097624342363
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "above",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: snap at step 86 (descent))",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 66.64071607589722,
+      "variant": "hold",
+      "seed": 2
+    },
+    {
+      "run": "ours, hold init, no planar penalty, s0",
+      "init_rms": 0.035366440118546956,
+      "init_max": 0.0608350684493646,
+      "rms": 0.01890143717787646,
+      "max": 0.03368070119548613,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.82,
+          1.0
+        ],
+        [
+          0.59,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.017482395910806376,
+        0.03862091011290994
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3334519995522598e-05,
+      "max_bend_strain": 0.016180331172068116,
+      "min_center_distance": [
+        0.1927177171383742,
+        0.11706317374974484
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "above",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: snap at step 177 (descent))",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 73.93211698532104,
+      "variant": "hold_noplane",
+      "seed": 0
+    },
+    {
+      "run": "ours, hold init, no planar penalty, s1",
+      "init_rms": 0.035366440118546956,
+      "init_max": 0.0608350684493646,
+      "rms": 0.018801198351969643,
+      "max": 0.03369176621592684,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.81,
+          1.0
+        ],
+        [
+          0.59,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.017461127758607625,
+        0.03862533928902783
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3334284302501942e-05,
+      "max_bend_strain": 0.016175434754040985,
+      "min_center_distance": [
+        0.19274317611789266,
+        0.11706475319418715
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "above",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: snap at step 117 (descent))",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 69.4940414428711,
+      "variant": "hold_noplane",
+      "seed": 1
+    },
+    {
+      "run": "ours, hold init, no planar penalty, s2",
+      "init_rms": 0.035366440118546956,
+      "init_max": 0.0608350684493646,
+      "rms": 0.018771055472359237,
+      "max": 0.03366573896640907,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.81,
+          1.0
+        ],
+        [
+          0.58,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.017511370408298536,
+        0.03861515968260227
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3333983935659433e-05,
+      "max_bend_strain": 0.016186969483681295,
+      "min_center_distance": [
+        0.1926834356578084,
+        0.11706097624342363
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "above",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: snap at step 86 (descent))",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 66.3170394897461,
+      "variant": "hold_noplane",
+      "seed": 2
+    }
+  ],
+  "P2": [
+    {
+      "run": "ffb design (reachability only)",
+      "init_rms": null,
+      "init_max": null,
+      "rms": 1.8200413145124355e-05,
+      "max": 9.484048337592951e-05,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.76,
+          1.0
+        ],
+        null
+      ],
+      "final_force": [
+        0.1702434759627355,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.000323728016611291,
+      "max_bend_strain": 0.032348944965844166,
+      "min_center_distance": [
+        0.0600847036156687,
+        0.0341144336177467
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 2.9859923616690237e-21,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": null,
+      "solved": null,
+      "held_steps": null,
+      "rejected": null,
+      "time": 3.996471881866455
+    },
+    {
+      "run": "greedy (cap 0.01)",
+      "init_rms": null,
+      "init_max": null,
+      "rms": 0.03982543655694684,
+      "max": 0.06573564786487927,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        null,
+        [
+          0.39,
+          1.0
+        ]
+      ],
+      "final_force": [
+        0.0,
+        0.00036063647076496435
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 5.440396467770725e-06,
+      "max_bend_strain": 0.02014786368377032,
+      "min_center_distance": [
+        0.07549213735845316,
+        0.01611874165492068
+      ],
+      "near_fraction": [
+        0.0,
+        0.665
+      ],
+      "loss_parts": {
+        "collision": 0.00012558453720190133,
+        "near": 2.7024388361016008e-06
+      },
+      "side_end": [
+        "below",
+        "below"
+      ],
+      "stop": "end of the path",
+      "solved": false,
+      "held_steps": 141,
+      "rejected": {
+        "newton": 0,
+        "unstable": 0,
+        "error": 0,
+        "snap": 0,
+        "tunnel": 0,
+        "gripper_keepout": 370,
+        "stretch": 0,
+        "out_of_plane": 0,
+        "workspace_clip": 0
+      },
+      "time": 1.9877488613128662
+    },
+    {
+      "run": "ours, thread init, s0",
+      "init_rms": 0.030124142478435326,
+      "init_max": 0.06230354026379064,
+      "rms": 0.009241168294781714,
+      "max": 0.021882448150159124,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.84,
+          1.0
+        ],
+        null
+      ],
+      "final_force": [
+        13.101142456574088,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.020830705850042763,
+      "max_bend_strain": 0.06923976855391709,
+      "min_center_distance": [
+        0.04283669944805167,
+        0.033662840607465015
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 3.0155873416438574e-21,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: tunneled through peg [0] at step 199)",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 96.11273908615112,
+      "variant": "thread",
+      "seed": 0
+    },
+    {
+      "run": "ours, thread init, s1",
+      "init_rms": 0.030124142478435326,
+      "init_max": 0.06230354026379064,
+      "rms": 0.00916049140810736,
+      "max": 0.019074291513948904,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.86,
+          1.0
+        ],
+        [
+          0.7,
+          0.88
+        ]
+      ],
+      "final_force": [
+        13.378652229295337,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.023242811269571284,
+      "max_bend_strain": 0.06965455369678498,
+      "min_center_distance": [
+        0.043146057662895275,
+        0.023146446779075482
+      ],
+      "near_fraction": [
+        0.0,
+        0.175
+      ],
+      "loss_parts": {
+        "collision": 7.41881120095705e-12,
+        "near": 6.670247879768573e-08
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: newton_failed at step 197)",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 102.10872888565063,
+      "variant": "thread",
+      "seed": 1
+    },
+    {
+      "run": "ours, thread init, s2",
+      "init_rms": 0.030124142478435326,
+      "init_max": 0.06230354026379064,
+      "rms": 0.009267915391791748,
+      "max": 0.01986699473932612,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.86,
+          1.0
+        ],
+        [
+          0.66,
+          0.89
+        ]
+      ],
+      "final_force": [
+        13.29421412724533,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.02321757774489419,
+      "max_bend_strain": 0.06962187616441788,
+      "min_center_distance": [
+        0.043413879818249734,
+        0.022750109816218896
+      ],
+      "near_fraction": [
+        0.0,
+        0.18
+      ],
+      "loss_parts": {
+        "collision": 1.5938986608639276e-11,
+        "near": 7.597239185316605e-08
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: newton_failed at step 199)",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 108.30175375938416,
+      "variant": "thread",
+      "seed": 2
+    },
+    {
+      "run": "ours, thread init, no planar penalty, s0",
+      "init_rms": 0.030124142478435326,
+      "init_max": 0.06230354026379064,
+      "rms": 0.009241168294781714,
+      "max": 0.021882448150159124,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.84,
+          1.0
+        ],
+        null
+      ],
+      "final_force": [
+        13.101142456574088,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.020830705850042763,
+      "max_bend_strain": 0.06923976855391709,
+      "min_center_distance": [
+        0.04283669944805167,
+        0.033662840607465015
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 3.0155873416438574e-21,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: tunneled through peg [0] at step 199)",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 95.10926532745361,
+      "variant": "thread_noplane",
+      "seed": 0
+    },
+    {
+      "run": "ours, thread init, no buffer penalty, s0",
+      "init_rms": 0.030124142478435326,
+      "init_max": 0.06230354026379064,
+      "rms": 0.009120967330845164,
+      "max": 0.02138025001863661,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.84,
+          1.0
+        ],
+        null
+      ],
+      "final_force": [
+        14.599060152001023,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.02309399990138239,
+      "max_bend_strain": 0.06922309031830923,
+      "min_center_distance": [
+        0.04261336571832042,
+        0.03342321894215596
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 4.772373877668038e-21,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: newton_failed at step 190)",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 100.634192943573,
+      "variant": "thread_nonear",
+      "seed": 0
+    },
+    {
+      "run": "ours, thread init, no planar / buffer penalty, s0",
+      "init_rms": 0.030124142478435326,
+      "init_max": 0.06230354026379064,
+      "rms": 0.009120967330845164,
+      "max": 0.02138025001863661,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.84,
+          1.0
+        ],
+        null
+      ],
+      "final_force": [
+        14.599060152001023,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.02309399990138239,
+      "max_bend_strain": 0.06922309031830923,
+      "min_center_distance": [
+        0.04261336571832042,
+        0.03342321894215596
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 4.772373877668038e-21,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "stop": "20 failed rollouts (last: newton_failed at step 190)",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 100.26204562187195,
+      "variant": "thread_nopen",
+      "seed": 0
+    },
+    {
+      "run": "ours, hold init, s0",
+      "init_rms": 0.05439627335423084,
+      "init_max": 0.08523228036563238,
+      "rms": 0.014066801428211973,
+      "max": 0.018177148910629597,
+      "ok": true,
+      "snaps": 0,
+      "contact": [
+        [
+          0.7,
+          1.0
+        ],
+        null
+      ],
+      "final_force": [
+        8.645417115025673,
+        0.0
+      ],
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.025846864164013716,
+      "max_bend_strain": 0.09121771691074902,
+      "min_center_distance": [
+        0.07934324022058317,
+        0.060460168564796676
+      ],
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "loss_parts": {
+        "collision": 0.0,
+        "near": 0.0
+      },
+      "side_end": [
+        "below",
+        "below"
+      ],
+      "stop": "20 failed rollouts (last: newton_failed at step 198)",
+      "solved": false,
+      "held_steps": null,
+      "rejected": null,
+      "time": 87.91003108024597,
+      "variant": "hold",
+      "seed": 0
+    }
+  ]
+}

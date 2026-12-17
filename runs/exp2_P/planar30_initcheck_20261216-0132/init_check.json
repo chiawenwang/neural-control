@@ -1,0 +1,118 @@
+{
+  "P1": [
+    {
+      "init": "hold init",
+      "rms": 0.035366440118546956,
+      "max": 0.0608350684493646,
+      "ok": true,
+      "snaps": 0,
+      "max_out_of_plane": 0.0,
+      "max_stretch": 1.3380490069048179e-05,
+      "min_center_distance": [
+        0.21744592597787954,
+        0.14376701225108174
+      ],
+      "min_collision_clearance": 0.12776701225108172,
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "contact": [
+        null,
+        null
+      ],
+      "side_end": [
+        "above",
+        "above"
+      ],
+      "gripper_crosses_gap": false,
+      "rod_crosses_gap_end": false,
+      "fit": {
+        "fit_method": "piecewise_tanh_least_squares",
+        "fit_max_pos": 0.0,
+        "fit_max_ang": 0.0
+      }
+    }
+  ],
+  "P2": [
+    {
+      "init": "thread init",
+      "rms": 0.030124142478435326,
+      "max": 0.06230354026379064,
+      "ok": true,
+      "snaps": 0,
+      "max_out_of_plane": 0.0,
+      "max_stretch": 0.000338224326257075,
+      "min_center_distance": [
+        0.06443497556577996,
+        0.030646652904940397
+      ],
+      "min_collision_clearance": 0.014646652904940397,
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "contact": [
+        [
+          0.38,
+          1.0
+        ],
+        null
+      ],
+      "side_end": [
+        "below",
+        "above"
+      ],
+      "gripper_crosses_gap": true,
+      "rod_crosses_gap_end": true,
+      "fit": {
+        "fit_method": "piecewise_tanh_least_squares",
+        "fit_max_pos": 3.1759317398183386e-16,
+        "fit_max_ang": 2.4369395390522185e-15
+      },
+      "requirements": {
+        "rms >= 15 mm": true,
+        "max >= 30 mm": true,
+        "gripper passes between the pegs": true,
+        "rod ends below A, through the gap": true,
+        "gripper outside the collision layer": true,
+        "no snap": true,
+        "|y| = 0": true,
+        "stretch < 0.5 %": true
+      }
+    },
+    {
+      "init": "hold init",
+      "rms": 0.05439627335423085,
+      "max": 0.08523228036563238,
+      "ok": true,
+      "snaps": 0,
+      "max_out_of_plane": 0.0,
+      "max_stretch": 5.440396467770725e-06,
+      "min_center_distance": [
+        0.07903338656384472,
+        0.07017834423809101
+      ],
+      "min_collision_clearance": 0.05417834423809101,
+      "near_fraction": [
+        0.0,
+        0.0
+      ],
+      "contact": [
+        null,
+        null
+      ],
+      "side_end": [
+        "below",
+        "below"
+      ],
+      "gripper_crosses_gap": false,
+      "rod_crosses_gap_end": false,
+      "fit": {
+        "fit_method": "piecewise_tanh_least_squares",
+        "fit_max_pos": 0.0,
+        "fit_max_ang": 0.0
+      }
+    }
+  ]
+}
