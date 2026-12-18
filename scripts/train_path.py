@@ -1041,11 +1041,14 @@ def cmd_train(args):
                         boundary=env.command_penalty, state_penalty=S["state_penalty"],
                         count_ws_failures=bool(tr.get("count_workspace_failures", True)),
                         count_collision_failures=bool(tr.get("count_collision_failures", True)),
-                        stability_margin=tr.get("stability_margin"), stability_penalty=S["stability_penalty"])
+                        stability_margin=tr.get("stability_margin"), stability_penalty=S["stability_penalty"],
+                        keep_xi=args.save_iterates)
     t0 = time.time()
     iters, final_ev = T.optimize(ev_fn, S["xi0"], optimizer, int(tr.epochs), ocfg, tag=name)
     t_train = time.time() - t0
     print(f"[{name}] stopped: {ev_fn.stop}", flush=True)
+    if args.save_iterates:
+        T.save_iterates(out / f"{name}_iterates.npz", ev_fn, iters)
     xi_final = S["xi0"] if final_ev is None else final_ev["xi"]
     xi_best = S["xi0"] if ev_fn.best is None else ev_fn.best["xi"]
     fin = evaluation(S, commands_of(S, xi_final))
@@ -1666,6 +1669,8 @@ def main():
                         help="train.planar_penalty off")
         ap.add_argument("--no-near-penalty", dest="no_near_penalty", action="store_true",
                         help="the keepout's buffer layer off (train.keepout_penalty.near)")
+        ap.add_argument("--save-iterates", dest="save_iterates", action="store_true",
+                        help="xi of every accepted iterate to <run>_iterates.npz (experiment 3)")
     if cmd == "greedy":
         ap.add_argument("--target", required=True)
         ap.add_argument("--cap", type=float, default=None,

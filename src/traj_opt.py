@@ -1336,6 +1336,8 @@ class Evaluator:
     the simulated failures (snap, Newton, instability, tunneling, ...).
     ``stability_margin``: a trial with a step closer to a fold than that is
     infeasible (:func:`rollout`).
+    ``keep_xi``: ``xi_log[idx]`` keeps the parameters of every evaluation
+    (recording only; off by default).
     """
 
     LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "min_keepout_edge", "gnorm", "ok",
@@ -1352,7 +1354,8 @@ class Evaluator:
                  stop_rms=0.0, max_rollouts=500, max_failures=20, verbose=True, tag="",
                  objective=None, reject_snap=False, grad_impl="reverse", online_record=True,
                  log_path=None, boundary=None, state_penalty=None, count_ws_failures=True,
-                 stability_margin=None, stability_penalty=None, count_collision_failures=True):
+                 stability_margin=None, stability_penalty=None, count_collision_failures=True,
+                 keep_xi=False):
         if grad_impl not in GRAD_IMPLS:
             raise ValueError(f"grad_impl must be one of {GRAD_IMPLS}, got {grad_impl!r}")
         if grad_impl == "online":
@@ -1393,6 +1396,8 @@ class Evaluator:
         self.best = None                 # lowest-loss admissible evaluation
         self.threshold_eval = None
         self.grad_time = []
+        # keep_xi: the parameters of every evaluation, by its index (experiment 3: the accepted iterates)
+        self.xi_log = {} if keep_xi else None
         # recording only: what the optimizer is evaluating (init / ls / step),
         # and a JSON-lines file with one record per evaluation and per iterate
         self.kind = "eval"
@@ -1545,6 +1550,8 @@ class Evaluator:
               "g": None, "rms": np.nan, "res": res, "idx": self.n_evals - 1,
               "loss_task": np.nan, "loss_bnd": np.nan, "min_keepout": np.nan, "min_keepout_edge": np.nan,
               "loss_pen": np.nan, "loss_stretch": np.nan, "loss_stab": np.nan}
+        if self.xi_log is not None:
+            self.xi_log[ev["idx"]] = xi
         if res["ok"]:
             try:
                 if acc is not None:
@@ -1881,6 +1888,14 @@ def _say(ev_fn, tag, it, e, failed=False, extra=""):
     print(f"[{tag} it {it:03d}] rms={e['rms'] * 1e3:8.3f} mm  rollouts={ev_fn.n_rollouts}  "
           f"snaps={e['res']['snaps']}  pen={e['res']['max_penetration'] * 1e3:.3f} mm  "
           f"t={time.time() - ev_fn.t0:7.1f}s  {extra}", flush=True)
+
+
+def save_iterates(path, ev_fn, iters):
+    """``xi`` of the accepted iterates (an Evaluator with ``keep_xi``), with their eval index, loss, rms."""
+    np.savez_compressed(path, xi=np.array([ev_fn.xi_log[it["eval"]] for it in iters]),
+                        eval=np.array([it["eval"] for it in iters], int),
+                        loss=np.array([it["loss"] for it in iters], float),
+                        rms=np.array([it["rms"] for it in iters], float))
 
 
 def optimize(ev_fn, xi0, optimizer, max_iters, opt_cfg, tag=""):
