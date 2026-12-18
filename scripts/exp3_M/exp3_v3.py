@@ -290,7 +290,8 @@ def a_point(sc, xi, seed):
     lam, k_lam = stiffness_min(sc.env, f["res"]["J_list"])
     rec = {"ok": True, "rms": e["rms"], "loss": e["loss"], **compare(e["g"], f["g"]),
            "max_D": float(Dn.max()), "max_D_step": int(np.argmax(Dn)) + 1, "min_eig": lam, "min_eig_step": k_lam,
-           "snaps": e["res"]["snaps"], "ws_projected": e["res"].get("ws_projected"),
+           "snaps": e["res"]["snaps"], "max_substeps": e["res"]["max_substeps"], "descents": e["res"].get("descents"),
+           "ws_projected": e["res"].get("ws_projected"),
            "clipped_entries": 0 if free is None else int((~free).sum())}
     return rec, {"exact": e["g"], "frozen": f["g"], "base": e}
 
@@ -397,7 +398,8 @@ def b_job(out, scene, seed, M):
     Dn = X.spectral_norm_rows(arrays["D"])
     lam, k_lam = stiffness_min(sc.env, fr["res"]["J_list"])
     rec.update(ok=True, rms=e["rms"], loss=e["loss"], snaps=e["res"]["snaps"], onset=e["res"]["onset"],
-               newton_iterations=e["res"]["newton_iterations"], **compare(e["g"], fr["g"]),
+               newton_iterations=e["res"]["newton_iterations"], max_substeps=e["res"]["max_substeps"],
+               descents=e["res"].get("descents"), slips=e["res"].get("slips"), **compare(e["g"], fr["g"]),
                max_D=float(Dn.max()), max_D_step=int(np.argmax(Dn)) + 1, min_eig=lam, min_eig_step=k_lam,
                frozen=fa, ws_projected=e["res"].get("ws_projected"))
     rec["dirs"] = central_differences(sc, xi, e, {"exact": e["g"], "frozen": fr["g"]}, seed)
@@ -535,6 +537,7 @@ def report(out):
         if r.get("ok"):
             fa = r["frozen"]
             row.update(rms=r["rms"], snaps=r["snaps"], newton_iterations_per_step=r["newton_iterations"] / r["M"],
+                       max_substeps=r.get("max_substeps"), descents=r.get("descents"),
                        gnorm_exact=r["gnorm_exact"], gnorm_frozen=r["gnorm_frozen"], rel_diff=r["rel_diff"],
                        angle_deg=r["angle_deg"], inner_sign=r["inner_sign"], max_D=r["max_D"],
                        max_D_step=r["max_D_step"], min_eig=r["min_eig"], max_dD=fa["max_dD"], bound=fa["bound"],
