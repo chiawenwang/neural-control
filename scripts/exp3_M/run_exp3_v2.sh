@@ -50,7 +50,8 @@ find_python() {
 # exp* experiment processes and tmux sessions other than exp3's own
 other_experiments() {
     tmux ls -F '#S' 2>/dev/null | grep -E '^exp' | grep -vE '^exp3(_|$)' | sed 's/^/tmux session: /' || true
-    ps -eo pid=,args= | grep -E 'scripts/(run_)?exp[0-9]' | grep -vE 'exp3|grep' | sed 's/^/process: /' || true
+    # (a status script or a watch on one is not an experiment)
+    ps -eo pid=,args= | grep -E 'scripts/(run_)?exp[0-9]' | grep -vE 'exp3|grep|_status\.sh' | sed 's/^/process: /' || true
 }
 dirty_warning() {
     local dirty

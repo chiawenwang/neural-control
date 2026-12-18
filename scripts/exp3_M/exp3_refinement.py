@@ -406,11 +406,39 @@ def spectral_norm_rows(X):
 
 
 def frozen_analysis(sc, ev_fr, g_state, g_frozen):
-    """Costates, per-rate bias, D_k changes and the bound, from the frozen run's Hessians."""
+    """Costates, per-rate bias, D_k changes and the bound, from the frozen run's Hessians.
+
+    As traj_opt.Evaluator.gradient makes the gradient: with ``train.workspace: project`` a
+    clipped command component has no derivative, so D_k loses those columns (the sensitivity of
+    the projected commands; the bound then holds as derived, with these D_k); the rows are the
+    task's plus the state and stability penalties' (``penalty_rows``: their share), and the
+    penalties' direct part on the clamped nodes, exact in both gradients, is added to both
+    reconstructions and cancels in the bias."""
     env, M, dlam, xi = sc.env, sc.M, sc.dlam, sc.xi
     res, U = ev_fr["res"], ev_fr["U"]
-    D = sensitivities(env, U, res["J_list"], sc.S["k_end"])
+    k_end = sc.S["k_end"]
+    D = sensitivities(env, U, res["J_list"], k_end)
+    free = res.get("ws_free")
+    if free is not None:
+        D = D * free[:, None, :]
     _, A, _ = sc.objective(env, res, dlam)                      # rows w_k a_k (M, N_f)
+    A_task = np.array(A, dtype=float, copy=True)
+    Ddir = None
+    if sc.S.get("state_penalty") is not None:
+        _, Ap, Ddir = sc.S["state_penalty"](env, res["q_list"], dlam)
+        A = A + Ap
+    if sc.S.get("stability_penalty") is not None:
+        stab = res["stab"]
+        A = np.array(A, dtype=float, copy=True)
+        Ddir = np.zeros((M, len(env.fixed_index))) if Ddir is None else np.array(Ddir, dtype=float, copy=True)
+        for k, row in stab["A"].items():
+            A[k] += row
+            Ddir[k] += stab["D"][k]
+    direct = np.zeros((M, U.shape[1] - k_end))
+    if Ddir is not None:
+        direct = T.StatePenalty.direct(Ddir, U, env.deltaL)[:, k_end:]
+        if free is not None:
+            direct = direct * free
     w = np.zeros(M)
     if sc.terminal:
         w[-1] = 1.0
@@ -419,7 +447,8 @@ def frozen_analysis(sc, ev_fr, g_state, g_frozen):
     a = np.divide(A, w[:, None], out=np.zeros_like(A), where=w[:, None] != 0)
     ghat = np.einsum("kia,ki->ka", D, revcumsum(A))             # D_j^T sum_{k>=j} w_k a_k
     g = revcumsum(np.einsum("kia,ki->ka", D, A))                # sum_{k>=j} w_k D_k^T a_k
-    g_rec, gh_rec = sc.param.vjp(xi, dlam * g), sc.param.vjp(xi, dlam * ghat)
+    g_rec = sc.param.vjp(xi, dlam * (g + revcumsum(direct)))
+    gh_rec = sc.param.vjp(xi, dlam * (ghat + revcumsum(direct)))
     e_rate = np.linalg.norm(ghat - g, axis=1) / np.maximum(np.linalg.norm(g, axis=1), 1e-300)
     R_norm = np.array([np.sqrt(max(np.linalg.eigvalsh(R @ R.T)[-1], 0.0))
                        for R in (sc.param.rate_jacobian(xi, j) for j in range(M))])
@@ -427,7 +456,7 @@ def frozen_analysis(sc, ev_fr, g_state, g_frozen):
     dD = np.full((M, M), np.nan)
     for j in range(M):
         dD[j, j:] = spectral_norm_rows(D[j:] - D[j][None])
-    weight = np.abs(w) * a_norm
+    weight = np.linalg.norm(A, axis=1)                          # |w_k a_k|, penalty rows included
     inner = np.array([np.nansum(dD[j, j:] * weight[j:]) for j in range(M)])
     bound = float(dlam * np.sum(R_norm * inner))
     bound_costate = float(dlam * np.sum(R_norm * np.linalg.norm(ghat - g, axis=1)))
@@ -442,7 +471,10 @@ def frozen_analysis(sc, ev_fr, g_state, g_frozen):
                "max_dD": float(np.nanmax(dD)), "max_dD_to_last": float(np.nanmax(dD[:, -1])),
                "e_rate_median": float(np.median(e_rate)), "e_rate_max": float(np.max(e_rate)),
                "e_rate_last": float(e_rate[-1]),
-               "reconstruct_state_rel": rel(g_rec, g_state), "reconstruct_frozen_rel": rel(gh_rec, g_frozen)}
+               "reconstruct_state_rel": rel(g_rec, g_state), "reconstruct_frozen_rel": rel(gh_rec, g_frozen),
+               "clipped_entries": 0 if free is None else int((~free).sum()),
+               "penalty_rows": float(np.linalg.norm(A - A_task) / max(np.linalg.norm(A), 1e-300)),
+               "penalty_direct": float(np.linalg.norm(direct))}
     return summary, arrays
 
 
