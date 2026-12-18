@@ -700,7 +700,16 @@ def theory_bytes(impl, terminal, M, dims):
 
 
 def d_job(out, scene, M, impl):
-    sc = Scene(scene, 0)
+    rec = memory(Scene(scene, 0), M, impl)
+    write_json(out / "raw" / "D" / f"{scene}_M{M}_{impl}.json", rec)
+    print(f"[D {scene} M{M} {impl}] peak {rec['tracemalloc']['peak_total'] / 2**20:.2f} MiB, retained "
+          f"{rec['tracemalloc']['retained_after_rollout'] / 2**20:.2f} MiB, maxrss +{rec['ru_maxrss_kb']['delta'] / 1024:.1f} MiB "
+          f"(theory {rec['theory_bytes']['total'] / 2**20:.2f} MiB), {rec['time']:.1f} s", flush=True)
+
+
+def memory(sc, M, impl):
+    """Peak memory of one implementation at ``M`` steps (tracemalloc started after the setup)."""
+    scene = sc.name
     sc.set_M(M)
     env, xi = sc.env, sc.xi
     dims = {"n_dof": int(env.n_dof), "N_free": int(len(env.free_index)), "P": int(xi.size),
@@ -743,10 +752,7 @@ def d_job(out, scene, M, impl):
                             "peak_gradient_pass_above_retained": None if peak_grad is None else peak_grad - cur},
                ru_maxrss_kb={"before": rss_before, "after": rss_after, "delta": rss_after - rss_before},
                grad_sha=None if g is None else _digest(g), gnorm=None if g is None else float(np.linalg.norm(g)))
-    write_json(out / "raw" / "D" / f"{scene}_M{M}_{impl}.json", rec)
-    print(f"[D {scene} M{M} {impl}] peak {rec['tracemalloc']['peak_total'] / 2**20:.2f} MiB, retained "
-          f"{rec['tracemalloc']['retained_after_rollout'] / 2**20:.2f} MiB, maxrss +{rec['ru_maxrss_kb']['delta'] / 1024:.1f} MiB "
-          f"(theory {rec['theory_bytes']['total'] / 2**20:.2f} MiB), {elapsed:.1f} s", flush=True)
+    return rec
 
 
 def cmd_D(args):

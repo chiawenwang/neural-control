@@ -531,13 +531,15 @@ def plot_targets(out, names, env=None):
     plt.close(fig)
 
 
-def load_target(out, name, cfg, env):
+def load_target(out, name, cfg, env, any_nv=False):
+    """``(ref, U_ref, record)`` of a built target.  ``any_nv``: accept a target built for
+    another node count (experiment 3, part C: the mid node's path does not depend on it)."""
     f = Path(out) / "targets" / f"{name}.json"
     if not f.exists():
         raise SystemExit(f"no target {name} in {f.parent}; build it with the `targets` command")
     rec = json.load(open(f))
     z = np.load(f.with_suffix(".npz"))
-    if rec["nv"] != env.nv or rec["N"] != env.Nsteps:
+    if (rec["nv"] != env.nv and not any_nv) or rec["N"] != env.Nsteps:
         raise SystemExit(f"target {name} was built for nv={rec['nv']}, N={rec['N']}; "
                          f"this config has nv={env.nv}, N={env.Nsteps}")
     if rec.get("contact_model") != cfg.peg.get("model", "smooth"):
