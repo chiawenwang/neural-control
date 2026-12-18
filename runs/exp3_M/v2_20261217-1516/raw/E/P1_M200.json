@@ -1,0 +1,527 @@
+{
+ "scene": "P1",
+ "M": 200,
+ "seed": 0,
+ "tol": 8.726646259971649e-07,
+ "warmup": 1,
+ "repeats": 5,
+ "loadavg_before": [
+  1.49,
+  1.63,
+  1.54
+ ],
+ "loadavg_after": [
+  1.96,
+  1.72,
+  1.57
+ ],
+ "fingerprints": {
+  "xi": "12bfefdf64d3d0f8",
+  "u0": "0abe340850203d3e",
+  "checkpoint": "9145bfac4103b4aa",
+  "pegs": "f30f46aa63724700",
+  "model": "5dbf906e83b9f783",
+  "N_free": 109,
+  "task": "d52a9c7d594e00c4"
+ },
+ "threads": {
+  "OMP_NUM_THREADS": "1",
+  "OPENBLAS_NUM_THREADS": "1",
+  "MKL_NUM_THREADS": "1"
+ },
+ "impls": {
+  "online": {
+   "all_ok": true,
+   "deterministic": true,
+   "t_total": {
+    "median": 1.8400248438119888,
+    "q1": 1.8389584561809897,
+    "q3": 1.8546250443905592,
+    "iqr": 0.015666588209569454,
+    "values": [
+     1.8546250443905592,
+     1.910209714435041,
+     1.814597207121551,
+     1.8400248438119888,
+     1.8389584561809897
+    ]
+   },
+   "t_mech": {
+    "median": 1.7425494603812695,
+    "q1": 1.7411999460309744,
+    "q3": 1.7558206273242831,
+    "iqr": 0.014620681293308735,
+    "values": [
+     1.7558206273242831,
+     1.8079847199842334,
+     1.718466904014349,
+     1.7425494603812695,
+     1.7411999460309744
+    ]
+   },
+   "t_grad": {
+    "median": 0.09775851015001535,
+    "q1": 0.09747538343071938,
+    "q3": 0.09880441706627607,
+    "iqr": 0.0013290336355566978,
+    "values": [
+     0.09880441706627607,
+     0.10222499445080757,
+     0.09613030310720205,
+     0.09747538343071938,
+     0.09775851015001535
+    ]
+   },
+   "newton_iterations_per_step": 1.57,
+   "steps": 200,
+   "counters": {
+    "equilibrium_solves": 200,
+    "newton_iterations": 314,
+    "stability_factorizations": 200,
+    "predictor_solves": 200,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 0,
+    "adjoint_triangular_solves": 400
+   },
+   "linalg": {
+    "ok": true,
+    "gradient:cho_solve@newton.solve": 200,
+    "gradient:triangular_solves": 400,
+    "mechanics:cho_factor@newton.factor_free": 200,
+    "mechanics:cho_solve@newton.solve": 200,
+    "mechanics:cholesky@traj_opt.modes": 200,
+    "mechanics:factorizations": 714,
+    "mechanics:solve@newton.solve_equilibrium": 314,
+    "mechanics:triangular_solves": 1028,
+    "grad_sha": "d9487ffae952284a"
+   },
+   "runs": [
+    {
+     "ok": true,
+     "t_total": 1.8546250443905592,
+     "t_grad": 0.09880441706627607,
+     "t_mech": 1.7558206273242831,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 0,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642967e-07,
+     "grad_sha": "d9487ffae952284a"
+    },
+    {
+     "ok": true,
+     "t_total": 1.910209714435041,
+     "t_grad": 0.10222499445080757,
+     "t_mech": 1.8079847199842334,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 0,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642967e-07,
+     "grad_sha": "d9487ffae952284a"
+    },
+    {
+     "ok": true,
+     "t_total": 1.814597207121551,
+     "t_grad": 0.09613030310720205,
+     "t_mech": 1.718466904014349,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 0,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642967e-07,
+     "grad_sha": "d9487ffae952284a"
+    },
+    {
+     "ok": true,
+     "t_total": 1.8400248438119888,
+     "t_grad": 0.09747538343071938,
+     "t_mech": 1.7425494603812695,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 0,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642967e-07,
+     "grad_sha": "d9487ffae952284a"
+    },
+    {
+     "ok": true,
+     "t_total": 1.8389584561809897,
+     "t_grad": 0.09775851015001535,
+     "t_mech": 1.7411999460309744,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 0,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642967e-07,
+     "grad_sha": "d9487ffae952284a"
+    }
+   ]
+  },
+  "reverse_state": {
+   "all_ok": true,
+   "deterministic": true,
+   "t_total": {
+    "median": 1.8168102754279971,
+    "q1": 1.811922357417643,
+    "q3": 1.8381282640621066,
+    "iqr": 0.02620590664446354,
+    "values": [
+     1.8596742805093527,
+     1.8381282640621066,
+     1.7944137062877417,
+     1.811922357417643,
+     1.8168102754279971
+    ]
+   },
+   "t_mech": {
+    "median": 1.761225844733417,
+    "q1": 1.7543750265613198,
+    "q3": 1.7833728147670627,
+    "iqr": 0.028997788205742836,
+    "values": [
+     1.7965040858834982,
+     1.7833728147670627,
+     1.7380653824657202,
+     1.7543750265613198,
+     1.761225844733417
+    ]
+   },
+   "t_grad": {
+    "median": 0.056348323822021484,
+    "q1": 0.05558443069458008,
+    "q3": 0.05754733085632324,
+    "iqr": 0.001962900161743164,
+    "values": [
+     0.06317019462585449,
+     0.054755449295043945,
+     0.056348323822021484,
+     0.05754733085632324,
+     0.05558443069458008
+    ]
+   },
+   "newton_iterations_per_step": 1.57,
+   "steps": 200,
+   "counters": {
+    "equilibrium_solves": 200,
+    "newton_iterations": 314,
+    "stability_factorizations": 200,
+    "predictor_solves": 200,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 200,
+    "adjoint_triangular_solves": 400
+   },
+   "linalg": {
+    "ok": true,
+    "gradient:cho_factor@implicit_grad_tools.adjoint_pull": 200,
+    "gradient:cho_solve@implicit_grad_tools.adjoint_pull": 200,
+    "gradient:factorizations": 200,
+    "gradient:triangular_solves": 400,
+    "mechanics:cho_factor@newton.factor_free": 200,
+    "mechanics:cho_solve@newton.solve": 200,
+    "mechanics:cholesky@traj_opt.modes": 200,
+    "mechanics:factorizations": 714,
+    "mechanics:solve@newton.solve_equilibrium": 314,
+    "mechanics:triangular_solves": 1028,
+    "grad_sha": "af1d663f7b4a84a5"
+   },
+   "runs": [
+    {
+     "ok": true,
+     "t_total": 1.8596742805093527,
+     "t_grad": 0.06317019462585449,
+     "t_mech": 1.7965040858834982,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "af1d663f7b4a84a5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.8381282640621066,
+     "t_grad": 0.054755449295043945,
+     "t_mech": 1.7833728147670627,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "af1d663f7b4a84a5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.7944137062877417,
+     "t_grad": 0.056348323822021484,
+     "t_mech": 1.7380653824657202,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "af1d663f7b4a84a5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.811922357417643,
+     "t_grad": 0.05754733085632324,
+     "t_mech": 1.7543750265613198,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "af1d663f7b4a84a5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.8168102754279971,
+     "t_grad": 0.05558443069458008,
+     "t_mech": 1.761225844733417,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "af1d663f7b4a84a5"
+    }
+   ]
+  },
+  "reverse_frozen": {
+   "all_ok": true,
+   "deterministic": true,
+   "t_total": {
+    "median": 1.8100594943389297,
+    "q1": 1.7955633336678147,
+    "q3": 1.8206002060323954,
+    "iqr": 0.02503687236458063,
+    "values": [
+     1.7955633336678147,
+     1.8206002060323954,
+     1.8100594943389297,
+     1.824538809247315,
+     1.7886496474966407
+    ]
+   },
+   "t_mech": {
+    "median": 1.7551528876647353,
+    "q1": 1.738946788944304,
+    "q3": 1.7600490394979715,
+    "iqr": 0.021102250553667545,
+    "values": [
+     1.738946788944304,
+     1.7600490394979715,
+     1.7551528876647353,
+     1.767595392651856,
+     1.7335911681875587
+    ]
+   },
+   "t_grad": {
+    "median": 0.05661654472351074,
+    "q1": 0.05505847930908203,
+    "q3": 0.056943416595458984,
+    "iqr": 0.0018849372863769531,
+    "values": [
+     0.05661654472351074,
+     0.06055116653442383,
+     0.054906606674194336,
+     0.056943416595458984,
+     0.05505847930908203
+    ]
+   },
+   "newton_iterations_per_step": 1.57,
+   "steps": 200,
+   "counters": {
+    "equilibrium_solves": 200,
+    "newton_iterations": 314,
+    "stability_factorizations": 200,
+    "predictor_solves": 200,
+    "predictor_factorizations": 0,
+    "adjoint_factorizations": 200,
+    "adjoint_triangular_solves": 400
+   },
+   "linalg": {
+    "ok": true,
+    "gradient:cho_factor@implicit_grad_tools.adjoint_pull": 200,
+    "gradient:cho_solve@implicit_grad_tools.adjoint_pull": 200,
+    "gradient:factorizations": 200,
+    "gradient:triangular_solves": 400,
+    "mechanics:cho_factor@newton.factor_free": 200,
+    "mechanics:cho_solve@newton.solve": 200,
+    "mechanics:cholesky@traj_opt.modes": 200,
+    "mechanics:factorizations": 714,
+    "mechanics:solve@newton.solve_equilibrium": 314,
+    "mechanics:triangular_solves": 1028,
+    "grad_sha": "a6968a990d6077f5"
+   },
+   "runs": [
+    {
+     "ok": true,
+     "t_total": 1.7955633336678147,
+     "t_grad": 0.05661654472351074,
+     "t_mech": 1.738946788944304,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "a6968a990d6077f5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.8206002060323954,
+     "t_grad": 0.06055116653442383,
+     "t_mech": 1.7600490394979715,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "a6968a990d6077f5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.8100594943389297,
+     "t_grad": 0.054906606674194336,
+     "t_mech": 1.7551528876647353,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "a6968a990d6077f5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.824538809247315,
+     "t_grad": 0.056943416595458984,
+     "t_mech": 1.767595392651856,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "a6968a990d6077f5"
+    },
+    {
+     "ok": true,
+     "t_total": 1.7886496474966407,
+     "t_grad": 0.05505847930908203,
+     "t_mech": 1.7335911681875587,
+     "newton_iterations": 314,
+     "steps": 200,
+     "counters": {
+      "equilibrium_solves": 200,
+      "newton_iterations": 314,
+      "stability_factorizations": 200,
+      "predictor_solves": 200,
+      "predictor_factorizations": 0,
+      "adjoint_factorizations": 200,
+      "adjoint_triangular_solves": 400
+     },
+     "loss": 3.338908289642971e-07,
+     "grad_sha": "a6968a990d6077f5"
+    }
+   ]
+  }
+ }
+}

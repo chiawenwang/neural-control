@@ -1,0 +1,30 @@
+[15:16:37] exp3 all: runs/exp3_M/v2_20261217-1516, python /home/sciarm20/miniconda3/envs/neural-control/bin/python
+[15:16:37] == C: start
+Stage C failed (exit 1). Last lines of logs/C.log:
+  C_S1_s4_M100: ok (76 s)
+  C_S1_s3_M100: ok (78 s)
+  C_P1_s0_M200: ok (117 s)
+  C_P1_s1_M200: ok (118 s)
+  C_P1_s3_M200: ok (115 s)
+  C_P1_s4_M200: ok (133 s)
+  C_P1_s2_M200: ok (354 s)
+batch checks not reproduced at the native M: [('S1', 0, 5.198272129902648e-05), ('S1', 1, 9.265892153344412e-05), ('S1', 2, 2.9483058143945745e-06), ('S1', 3, 3.7297601795938107e-06), ('S1', 4, 9.70643108333391e-06)]; C stops (see raw/C/*/M*/s*.json, 'repro'); --force runs the other M anyway
+[15:23:42] FAILED at C (exit 1); see runs/exp3_M/v2_20261217-1516/logs/all_FAILED.txt
+[15:23:42]   C: 425 s
+[15:23:42] total 425 s
+[15:56:45] exp3 all: runs/exp3_M/v2_20261217-1516, python /home/sciarm20/miniconda3/envs/neural-control/bin/python
+[15:56:45] == C: start
+[16:06:33] == C: done (588 s)
+[16:06:33] == D: start
+[16:15:34] == D: done (541 s)
+E not started: other experiments are running (E must run alone on the machine):
+process:  606844 watch -n 5 bash scripts/exp1_S/exp1_status.sh runs/exp1_S/v3_20261217-1217
+C and D are complete; start E later with: bash scripts/exp3_M/run_exp3_v2.sh E runs/exp3_M/v2_20261217-1516
+[16:15:35] STOPPED before E; see runs/exp3_M/v2_20261217-1516/logs/all_FAILED.txt
+[16:15:35]   C: 588 s
+[16:15:35]   D: 541 s
+[16:15:35] total 1130 s
+[09:27:17] == E: start (run by Claude; load 2.69 1.70 1.54)
+[09:32:41] == E: done
+[09:35:50] == C: rerun (frozen analysis with the workspace clip and the penalty rows; run by Claude)
+[09:52:37] == C: rerun done
