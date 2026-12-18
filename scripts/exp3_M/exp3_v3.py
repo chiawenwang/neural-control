@@ -83,8 +83,11 @@ N_DIRS = 4
 TOL_FACTOR = 1e-3
 TRAIN_TOL = 1e-12              # [m] |iter_rms - batch| allowed (same interpreter: expected bitwise)
 P1_S0_START = (35.37, 19.83, 6.68, 2.76, 2.41)      # mm, the prompt's check
-#: max_k |D_k| grows in proportion to M where its log-log slope over B_MS is at least this
-PROPORTIONAL_SLOPE = 0.8
+#: max_k |D_k| grows in proportion to M where it still grows by this factor from M = 200 to 400
+#: (2 if proportional; a sharp dip of the stiffness is resolved once and then the ratio is 1)
+PROPORTIONAL_RATIO = 1.6
+#: an exact gradient below this times the initialization's is "vanishing" (the relative difference is undefined)
+VANISHING = 1e-9
 C_NS = (31, 61, 121)
 C_MS = (50, 100, 200, 400, 800)
 D_SCENES = ("S1", "P1", "P2")
@@ -851,12 +854,18 @@ def report(out):
                          f"{X._median_range([r['rel_diff'] for r in g])} | "
                          f"{X._median_range([r['angle_deg'] for r in g], '{:.1f}')} | "
                          f"{X._median_range([r['min_eig'] for r in g])} |")
+        g0 = {(r["scene"], r["seed"]): r["gnorm_exact"] for r in ok if r["iterate"] == 0}
+        van = [r for r in ok if r["gnorm_exact"] < VANISHING * g0.get((r["scene"], r["seed"]), np.inf)]
+        L += ["", f"Exact gradient vanishing (< {VANISHING:g} x the initialization's; relative difference undefined there): "
+              + ("; ".join(f"{r['scene']} s{r['seed']} it {r['iterate']} (|g| {r['gnorm_exact']:.1e}, frozen {r['gnorm_frozen']:.1e}, "
+                           f"{r['rms'] * 1e3:.2f} mm, angle {r['angle_deg']:.0f} deg)" for r in van) if van else "none")]
         bad = [r for r in A_rows if not r.get("ok")]
         L += ["", "Failed evaluations: " + ("; ".join(f"{r['scene']} s{r['seed']} it {r['iterate']}: {r.get('reason')}"
                                                      for r in bad) if bad else "none")]
         fdok = [r for r in A_fd if r.get("fd") is not None]
         L += ["", "Central differences (h = 1e-6, Newton tolerance x 1e-3, 4 directions) at iterates 1, 3, 8 and "
-              "the last: relative error of the directional derivative, median [min, max] over directions and seeds.", "",
+              "the last: relative error of the directional derivative, median [min, max] over the directions (and seeds) whose "
+              "perturbed rollouts stay on the base branch.", "",
               "| scene | iterate | directions | exact | frozen | off-branch / failed |", "|---|---|---|---|---|---|"]
         for scene in SCENES:
             for i in list(A_FD_ITERS) + ["last"]:
@@ -864,9 +873,10 @@ def report(out):
                 if not g:
                     continue
                 v = [r for r in g if r.get("fd") is not None]
-                L.append(f"| {scene} | {i} | {len(v)} | {X._median_range([r['exact_relerr'] for r in v], '{:.1e}')} | "
-                         f"{X._median_range([r['frozen_relerr'] for r in v])} | "
-                         f"{sum(not r.get('same_branch') for r in v)} / {len(g) - len(v)} |")
+                sb = [r for r in v if r.get("same_branch")]
+                L.append(f"| {scene} | {i} | {len(sb)} | {X._median_range([r['exact_relerr'] for r in sb], '{:.1e}')} | "
+                         f"{X._median_range([r['frozen_relerr'] for r in sb])} | "
+                         f"{len(v) - len(sb)} / {len(g) - len(v)} |")
         _ = fdok
     else:
         L.append("(not run yet)")
@@ -887,7 +897,7 @@ def report(out):
                        bias_actual=fa["bias_actual"], bound_over_actual=fa["bound_over_actual"],
                        bound_holds=fa["bound_holds"], reconstruct_state_rel=fa["reconstruct_state_rel"],
                        clipped_entries=fa["clipped_entries"])
-            fds = [d for d in r["dirs"] if d["fd"] is not None]
+            fds = [d for d in r["dirs"] if d["fd"] is not None and d["same_branch"]]
             row.update(fd_dirs=len(fds), off_branch=sum(not d["same_branch"] for d in r["dirs"]),
                        exact_relerr_med=float(np.median([d["exact_relerr"] for d in fds])) if fds else None,
                        exact_relerr_max=float(np.max([d["exact_relerr"] for d in fds])) if fds else None,
@@ -905,27 +915,31 @@ def report(out):
     for r in B_rows:
         same = [x for x in B_rows if (x["scene"], x["seed"]) == (r["scene"], r["seed"])]
         r["max_D_slope_vs_M"] = _slope([x["M"] for x in same], [x.get("max_D") for x in same])
+        d = {x["M"]: x.get("max_D") for x in same}
+        r["max_D_ratio_400_200"] = d[400] / d[200] if d.get(400) and d.get(200) else None
     X._write_csv(out / "B_refinement.csv", B_rows)
     L += ["", "## B -- refinement in mid-training (Newton tolerance x 1e-3)", ""]
     if B_rows:
         L += ["Point: S at the initialization, P at the first accepted iterate with a task error below 10 mm. "
-              "Δ = frozen − exact (parameter space); max ‖D_k‖ slope = log-log slope over M "
-              f"(≥ {PROPORTIONAL_SLOPE:g}: grows in proportion to M, Proposition 3 does not apply).", "",
+              "Δ = frozen − exact (parameter space). max ‖D_k‖ (r) with r = max ‖D_k‖(400) / max ‖D_k‖(200): "
+              f"≥ {PROPORTIONAL_RATIO:g} means it still grows in proportion to M (Proposition 3 does not apply). "
+              "Final shape vs M = 400: largest node distance. Central differences over the same-branch directions.", "",
               "| scene | seed | M | iterate | task error [mm] | rel diff | angle [deg] | ‖Δ_M−Δ_400‖/‖Δ_400‖ | "
-              "max ‖D_j−D_k‖ | bound / actual | max ‖D_k‖ (slope) | exact vs fd (median, max) | frozen vs fd | off-branch |",
-              "|" + "---|" * 14]
+              "final shape vs M=400 [mm] | max ‖D_j−D_k‖ | bound / actual | max ‖D_k‖ (r) | exact vs fd (median, max) | "
+              "frozen vs fd | off-branch |",
+              "|" + "---|" * 15]
         for r in B_rows:
             if not r["ok"]:
                 L.append(f"| {r['scene']} | {r['seed']} | {r['M']} | {X._fmt(r['iterate'], '{}')} | FAILED: {r['reason']} |"
-                         + " |" * 9)
+                         + " |" * 10)
                 continue
             L.append(f"| {r['scene']} | {r['seed']} | {r['M']} | {r['iterate']} | {r['rms'] * 1e3:.2f} | {r['rel_diff']:.3f} | "
-                     f"{r['angle_deg']:.1f} | {X._fmt(r.get('bias_vs_M400'))} | {r['max_dD']:.3g} | "
-                     f"{r['bound_over_actual']:.3g} | {r['max_D']:.3g} ({X._fmt(r['max_D_slope_vs_M'], '{:.2f}')}) | "
+                     f"{r['angle_deg']:.1f} | {X._fmt(r.get('bias_vs_M400'))} | {X._fmt(r.get('final_node_vs_M400_mm'), '{:.2f}')} | "
+                     f"{r['max_dD']:.3g} | {r['bound_over_actual']:.3g} | {r['max_D']:.3g} ({X._fmt(r['max_D_ratio_400_200'], '{:.2f}')}) | "
                      f"{X._fmt(r['exact_relerr_med'], '{:.1e}')}, {X._fmt(r['exact_relerr_max'], '{:.1e}')} | "
                      f"{X._fmt(r['frozen_relerr_med'])} | {r['off_branch']} |")
         ok = [r for r in B_rows if r["ok"]]
-        prop = sorted({(r["scene"], r["seed"]) for r in ok if (r["max_D_slope_vs_M"] or 0) >= PROPORTIONAL_SLOPE})
+        prop = sorted({(r["scene"], r["seed"]) for r in ok if (r["max_D_ratio_400_200"] or 0) >= PROPORTIONAL_RATIO})
         L += ["", "Bound holds in every run: " + str(all(r["bound_holds"] for r in ok)),
               "", "max ‖D_k‖ grows in proportion to M (Proposition 3 does not apply): "
               + (", ".join(f"{s} s{sd}" for s, sd in prop) if prop else "nowhere"),
