@@ -29,9 +29,21 @@ Subcommands
             tolerance x 1e-3; relative difference, angle, |Delta_M - Delta_400| / |Delta_400|
             (Delta = frozen - exact), max |D_j - D_k|, the bound, max_k |D_k|, central
             differences (h = 1e-6, 4 directions).  A failed rollout stays in the table.
+``C``       peak memory against M and N: P1 with the gripper at rest, N in {31, 61, 121}, M in
+            {50, ..., 800}; rollout without gradient, online, reverse state, reverse frozen; one job
+            at a time, tracemalloc after the setup (exp3_refinement.memory).  N != 31: P1's config
+            with that nv (OUT/C_setup/n<N>), P1's target through train_path.load_target(any_nv=True),
+            m0 the start mid node of that N.
+``D``       vanilla BPTT through every Newton iteration (exp3_bptt), settings (a) first-order
+            prediction and (b) Newton from the previous equilibrium, ours with the same setting.
+            Accuracy: S1 at the initialization, P1 and P2 at the point of B, seeds 0-4, native M,
+            training tolerance and x1e-3 (with central differences).  Memory: seed 0, M in
+            {50, ..., 800} at N = 31, and P1 at N = 61, 121 for M = 100, 200; one job at a time.
+            ``--time``: seed 0, M in {50, 100, 200, 400}, one process, median of 5 -- NOTHING ELSE
+            MAY RUN.  Item 6 of the prompt: raw/D/investigate_S1_M50_b.json.
 ``report``  CSVs and summary.md from raw/ (nothing is rerun).
 
-    bash scripts/exp3_M/run_exp3_v3.sh train|A|B|report [DIR]
+    bash scripts/exp3_M/run_exp3_v3.sh train|AB|C|D|Dtime|report [DIR]
 """
 import os
 import sys
@@ -75,6 +87,12 @@ P1_S0_START = (35.37, 19.83, 6.68, 2.76, 2.41)      # mm, the prompt's check
 PROPORTIONAL_SLOPE = 0.8
 C_NS = (31, 61, 121)
 C_MS = (50, 100, 200, 400, 800)
+D_SCENES = ("S1", "P1", "P2")
+D_SETTINGS = {"a": "tangent", "b": "none"}     # (a) the paper's solver, (b) Newton from the previous equilibrium
+D_IMPLS = ("mech", "online", "bptt", "bptt_iterates")
+D_TIME_MS = (50, 100, 200, 400)
+D_N_EXTRA, D_N_EXTRA_MS = (61, 121), (100, 200)
+D_REPEATS = 5
 
 
 def batch(scene):
@@ -502,6 +520,259 @@ def cmd_C(args):
     X.crashed(rc)
 
 
+# ---------------------------------------------------------------- D
+
+def d_scene(out, scene, seed, N=31):
+    """S1 at the initialization, P at the point of B; N != 31: P1 from C_setup/n<N> (C's option)."""
+    if N != 31:
+        import functools
+        import train_path
+        X.SCENES["P1"] = dict(X.SCENES["P1"], batch=c_dir(out, N))
+        train_path.load_target = functools.partial(train_path.load_target, any_nv=True)
+    i, xi, _ = b_point(out, scene, seed)
+    if xi is None:
+        return None, None
+    sc = task_only(X.Scene(scene, seed))
+    sc.xi = xi
+    return sc, i
+
+
+def d_setting(sc, setting):
+    sc.env.newton_cfg["predictor"] = D_SETTINGS[setting]
+
+
+def d_acc_job(out, scene, seed, setting):
+    """Accuracy at the native M: BPTT against ours (training tolerance, and x1e-3 with central differences)."""
+    import exp3_bptt as BP
+    vers = check_interpreter(scene)
+    f = out / "raw" / "D" / "acc" / f"{scene}_s{seed}_{setting}.json"
+    sc, i = d_scene(out, scene, seed)
+    rec = {"scene": scene, "seed": seed, "setting": setting, "predictor": D_SETTINGS[setting], "versions": vers}
+    if sc is None:
+        rec.update(ok=False, reason=f"no accepted iterate below {B_ERR * 1e3:g} mm")
+        X.write_json(f, rec)
+        return
+    d_setting(sc, setting)
+    sc.set_M(sc.native)
+    rec.update(iterate=i, M=sc.M, tol=sc.env.tol)
+    arrays = {}
+    for tag, factor in (("train_tol", 1.0), ("tight", TOL_FACTOR)):
+        tol0 = sc.env.tol
+        sc.env.tol = tol0 * factor
+        e = sc.evaluator("online", record=False)(sc.xi)
+        g, res, info = BP.bptt(sc, sc.xi)
+        sc.env.tol = tol0
+        r = {"ok": bool(e["ok"] and res["ok"]), "reason": e["reason"] or res.get("reason", ""),
+             "covered": g is not None, "not_covered": info.get("not_covered", [])[:20],
+             "newton_iterations_bptt_forward": info.get("newton_iterations"), "solves": info.get("solves"),
+             "fallback_steps": info.get("fallback_steps"), "regularized_iterations": info.get("regularized_iterations"),
+             "newton_iterations_ours": e["res"].get("newton_iterations"), "rms": e.get("rms")}
+        if g is not None and e["ok"]:
+            r.update(**{k: v for k, v in compare(e["g"], g).items() if k != "gnorm_frozen"}, gnorm_bptt=float(np.linalg.norm(g)),
+                     carry_max=info["carry_max"], carry_median=info["carry_median"], source_max=info["source_max"],
+                     carry_over_source=info["carry_max"] / max(info["source_max"], 1e-300))
+            arrays[f"{tag}_g_ours"], arrays[f"{tag}_g_bptt"], arrays[f"{tag}_carry"] = e["g"], g, info["carry"]
+            if tag == "tight":
+                sc.env.tol = tol0 * factor
+                r["dirs"] = central_differences(sc, sc.xi, e, {"exact": e["g"], "bptt": g}, seed)
+                sc.env.tol = tol0
+        rec[tag] = r
+        print(f"[D acc {scene} s{seed} {setting} {tag}] " + (
+            f"BPTT vs ours {r['rel_diff']:.2e} ({r['angle_deg']:.2g} deg), carry/source {r['carry_over_source']:.2e}, "
+            f"Newton it {r['newton_iterations_bptt_forward']}" if "rel_diff" in r else
+            f"no gradient: {r['reason'] or r['not_covered'][:3]}"), flush=True)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(f.with_suffix(".npz"), **arrays)
+    rec["ok"] = True
+    X.write_json(f, rec)
+
+
+def bptt_memory(sc, M, store_hessians):
+    import gc
+    import time as _t
+    import tracemalloc
+    import exp3_bptt as BP
+    sc.set_M(M)
+    gc.collect()
+    tracemalloc.start()
+    base = tracemalloc.get_traced_memory()[0]
+    tracemalloc.reset_peak()
+    t = _t.perf_counter()
+    g, res, info = BP.bptt(sc, sc.xi, store_hessians)
+    elapsed = _t.perf_counter() - t
+    peak = tracemalloc.get_traced_memory()[1] - base
+    tracemalloc.stop()
+    return {"ok": res["ok"], "reason": res.get("reason", ""), "covered": g is not None,
+            "not_covered": info.get("not_covered", [])[:20], "time": elapsed,
+            "tracemalloc": {"peak_total": peak}, "newton_iterations": info.get("newton_iterations")}, g
+
+
+def d_mem_job(out, scene, M, impl, setting, N):
+    vers = check_interpreter(scene)
+    f = out / "raw" / "D" / "mem" / f"{scene}_N{N}_M{M}_{setting}_{impl}.json"
+    sc, i = d_scene(out, scene, 0, N)
+    d_setting(sc, setting)
+    rec = {"scene": scene, "N": N, "M": M, "impl": impl, "setting": setting, "iterate": i, "versions": vers}
+    if impl in ("mech", "online"):
+        r = X.memory(sc, M, impl)
+        rec.update(ok=r["ok"], reason=r["reason"], time=r["time"], tracemalloc=r["tracemalloc"],
+                   theory_bytes=r["theory_bytes"], dims=r["dims"])
+    else:
+        r, g = bptt_memory(sc, M, impl == "bptt")
+        rec.update(r)
+        if g is not None:                      # its agreement at this M (after the measurement)
+            e = sc.evaluator("online", record=False)(sc.xi)
+            if e["ok"]:
+                rec.update(**{k: v for k, v in compare(e["g"], g).items() if k in ("rel_diff", "angle_deg")})
+    X.write_json(f, rec)
+    print(f"[D mem {scene} N{N} M{M} {setting} {impl}] peak {rec['tracemalloc']['peak_total'] / 2**20:.2f} MiB, "
+          f"{rec['time']:.1f} s" + (f", BPTT vs ours {rec['rel_diff']:.1e}" if "rel_diff" in rec else "")
+          + ("" if rec.get("covered", True) else f", not covered {rec['not_covered'][:2]}"), flush=True)
+
+
+def d_time(out, scenes, Ms, settings, repeats):
+    """One process, round robin over the implementations; rollout + gradient wall time."""
+    import time as _t
+    import exp3_bptt as BP
+    threads = {v: os.environ.get(v) for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")}
+    if any(v != "1" for v in threads.values()):
+        raise SystemExit(f"D time needs single-threaded BLAS: {threads}")
+    for scene in scenes:
+        vers = check_interpreter(scene)
+        sc, i = d_scene(out, scene, 0)
+        for setting in settings:
+            d_setting(sc, setting)
+            for M in Ms:
+                f = out / "raw" / "D" / "time" / f"{scene}_M{M}_{setting}.json"
+                if f.exists():
+                    continue
+                sc.set_M(M)
+                ev = sc.evaluator("online", record=False)
+                calls = {"online": lambda: ev(sc.xi)["ok"],
+                         "bptt": lambda: BP.bptt(sc, sc.xi, True)[0] is not None,
+                         "bptt_iterates": lambda: BP.bptt(sc, sc.xi, False)[0] is not None}
+                load0 = os.getloadavg()
+                for fn in calls.values():          # warmup
+                    fn()
+                runs = {k: [] for k in calls}
+                ok = {k: True for k in calls}
+                for _ in range(repeats):
+                    for k, fn in calls.items():
+                        t = _t.perf_counter()
+                        ok[k] &= bool(fn())
+                        runs[k].append(_t.perf_counter() - t)
+                rec = {"scene": scene, "M": M, "setting": setting, "iterate": i, "versions": vers, "repeats": repeats,
+                       "loadavg_before": load0, "loadavg_after": os.getloadavg(), "threads": threads,
+                       "impls": {k: {"ok": ok[k], **X._quartiles(v)} for k, v in runs.items()}}
+                X.write_json(f, rec)
+                print(f"[D time {scene} M{M} {setting}] " + ", ".join(
+                    f"{k}: {v['median']:.2f} s" + ("" if v["ok"] else " (no gradient)") for k, v in rec["impls"].items())
+                      + f"; load {load0[0]:.2f}", flush=True)
+
+
+def d_investigate(out):
+    """Item 6: setting (b) on S1 at M = 50 -- training tolerance and x1e-3; per-step growth of the
+    carried adjoint; the iterations of the step that grows most against central differences of the
+    iteration map (step lengths fixed); 1- and 3-step segments against the simulator."""
+    import exp3_bptt as BP
+    vers = check_interpreter("S1")
+    sc, _ = d_scene(out, "S1", 0)
+    d_setting(sc, "b")
+    sc.set_M(50)
+    env, fr = sc.env, sc.env.free_index
+    rec = {"scene": "S1", "seed": 0, "M": 50, "setting": "b", "versions": vers}
+    tol0 = env.tol
+    for tag, factor in (("train_tol", 1.0), ("tight", TOL_FACTOR)):
+        env.tol = tol0 * factor
+        e = sc.evaluator("online", record=False)(sc.xi)
+        res, U, free, tape = BP.forward(sc, sc.xi, True)
+        g, info = BP.reverse(sc, sc.xi, res, U, free, tape)
+        carry = info.get("carry")
+        r = {"tol": env.tol, "covered": g is not None, "not_covered": info.get("not_covered", [])[:10],
+             "newton_iterations": info["newton_iterations"],
+             "iterations_per_step": [len(tape.solves[st["first"] + st["n"] - 1]["its"]) - 1 for st in tape.steps]}
+        if g is not None:
+            r.update(rel_diff=float(np.linalg.norm(g - e["g"]) / np.linalg.norm(e["g"])), carry=carry,
+                     source_max=info["source_max"])
+            inflow = np.r_[carry[1:], 0.0] + info["source"]          # what enters step k: from step k+1 and the loss
+            r["step_growth"] = (carry / np.maximum(inflow, 1e-300)).tolist()
+        if tag == "train_tol" and g is not None:
+            k = int(np.argmax(r["step_growth"][1:])) + 1
+            st = tape.steps[k]
+            sol = tape.solves[st["first"] + st["n"] - 1]
+            env.energy.set_frame_state(sol["frame"])
+            its, rows = sol["its"], []
+            rng = np.random.default_rng(1)
+            for i in range(len(its) - 1):
+                q, J, fvec = its[i]
+                al, c, _ = BP.newton_step(J, fvec, q[fr] - its[i + 1][0][fr], fr)
+                ev = np.linalg.eigvalsh(0.5 * (J[np.ix_(fr, fr)] + J[np.ix_(fr, fr)].T))
+                u = rng.standard_normal(len(fr))
+                u /= np.linalg.norm(u)
+                w = rng.standard_normal(len(fr))
+                w /= np.linalg.norm(w)
+                la = BP.back_iteration(env, q, J, fvec, al, c, u)
+                vals = []
+                for sg in (1.0, -1.0):
+                    qq = q.copy()
+                    qq[fr] += sg * 1e-8 * w
+                    Jq, fq = BP.hessian_residual(env, qq)
+                    A = Jq[np.ix_(fr, fr)] + (c * np.eye(len(fr)) if c else 0.0)
+                    vals.append(u @ (qq[fr] - al * np.linalg.solve(A, fq[fr])))
+                rows.append({"iteration": i, "alpha": al, "c": c, "res_norm": float(np.linalg.norm(fvec[fr])),
+                             "min_eig": float(ev[0]), "n_negative": int((ev < 0).sum()), "adjoint_norm": float(np.linalg.norm(la)),
+                             "adjoint_dir": float(la @ w), "fd_dir": float((vals[0] - vals[1]) / 2e-8)})
+            r["worst_step"] = {"step": k, "growth": r["step_growth"][k], "iterations": rows}
+            r["segments"] = [BP.segment_check(sc, sc.xi, k0, n, hs=(1e-5, 1e-6, 1e-7, 1e-8))
+                             for k0, n in ((k, 1), (max(k - 2, 0), 3))]
+        if tag == "tight":
+            r["segments"] = [BP.segment_check(sc, sc.xi, k0, 3, hs=(1e-5, 1e-6, 1e-7, 1e-8)) for k0 in (10, 30)]
+        rec[tag] = r
+        print(f"[D investigate {tag}] covered {r['covered']}, BPTT vs ours {r.get('rel_diff')}", flush=True)
+    env.tol = tol0
+    X.write_json(out / "raw" / "D" / "investigate_S1_M50_b.json", rec)
+
+
+def cmd_D(args):
+    out = Path(args.dir)
+    if args.job:
+        kind = args.job[0]
+        if kind == "acc":
+            d_acc_job(out, args.job[1], int(args.job[2]), args.job[3])
+        elif kind == "mem":
+            d_mem_job(out, args.job[1], int(args.job[2]), args.job[3], args.job[4], int(args.job[5]))
+        elif kind == "investigate":
+            d_investigate(out)
+        return
+    if args.time:
+        for scene in args.scenes:              # one process per interpreter, serially
+            subprocess.run(py_job(scene, ["D", "--dir", str(out), "--time-job", scene]), cwd=ROOT, check=True)
+        report(out)
+        return
+    if args.time_job:
+        d_time(out, [args.time_job], D_TIME_MS, list(D_SETTINGS), D_REPEATS)
+        return
+    prepare(out)
+    refuse_unless_trained(out, args.force)
+    (out / "raw" / "D").mkdir(parents=True, exist_ok=True)
+    acc = [(f"D_acc_{s}_s{sd}_{st}", py_job(s, ["D", "--dir", str(out), "--job", "acc", s, str(sd), st]))
+           for s in args.scenes for sd in SEEDS for st in D_SETTINGS
+           if not (out / "raw" / "D" / "acc" / f"{s}_s{sd}_{st}.json").exists()]
+    if not (out / "raw" / "D" / "investigate_S1_M50_b.json").exists():
+        acc.append(("D_investigate", py_job("S1", ["D", "--dir", str(out), "--job", "investigate"])))
+    print(f"D accuracy: {len(acc)} jobs, {args.workers} at a time", flush=True)
+    rc = X.run_jobs(acc, args.workers, out / "logs")
+    mem = [(s, M, i, st, 31) for s in args.scenes for st in D_SETTINGS for M in C_MS for i in D_IMPLS]
+    mem += [("P1", M, i, st, N) for N in D_N_EXTRA for st in D_SETTINGS for M in D_N_EXTRA_MS for i in D_IMPLS
+            if "P1" in args.scenes]
+    mem = [(f"D_mem_{s}_N{N}_M{M}_{st}_{i}", py_job(s, ["D", "--dir", str(out), "--job", "mem", s, str(M), i, st, str(N)]))
+           for s, M, i, st, N in mem if not (out / "raw" / "D" / "mem" / f"{s}_N{N}_M{M}_{st}_{i}.json").exists()]
+    print(f"D memory: {len(mem)} jobs, one at a time", flush=True)
+    rc.update(X.run_jobs(mem, 1, out / "logs"))
+    report(out)
+    X.crashed(rc)
+
+
 # ---------------------------------------------------------------- report
 
 def _load(f):
@@ -663,6 +934,7 @@ def report(out):
     else:
         L.append("(not run yet)")
     L += c_report(out)
+    L += d_report(out)
     (out / "summary.md").write_text("\n".join(L) + "\n")
     print(f"report -> {out}/summary.md", flush=True)
 
@@ -691,12 +963,114 @@ def c_report(out):
     return L
 
 
+def d_report(out):
+    rows = []
+    for f in sorted((out / "raw" / "D" / "acc").glob("*.json")):
+        r = _load(f)
+        for tag in ("train_tol", "tight"):
+            t = r.get(tag) or {}
+            fds = [d for d in t.get("dirs", []) if d.get("fd") is not None]
+            rows.append({"part": "accuracy", "scene": r["scene"], "seed": r["seed"], "setting": r["setting"],
+                         "tolerance": tag, "M": r.get("M"), "N": 31, "iterate": r.get("iterate"),
+                         "ok": t.get("ok", r.get("ok")), "reason": t.get("reason", r.get("reason")),
+                         "covered": t.get("covered"), "not_covered": t.get("not_covered"),
+                         **{k: t.get(k) for k in ("rel_diff", "angle_deg", "carry_over_source", "carry_max", "source_max",
+                                                  "newton_iterations_bptt_forward", "newton_iterations_ours", "solves",
+                                                  "fallback_steps", "regularized_iterations")},
+                         "fd_bptt_relerr_med": float(np.median([d["bptt_relerr"] for d in fds])) if fds and "bptt_relerr" in fds[0] else None,
+                         "fd_ours_relerr_med": float(np.median([d["exact_relerr"] for d in fds])) if fds else None})
+    for f in sorted((out / "raw" / "D" / "mem").glob("*.json")):
+        r = _load(f)
+        rows.append({"part": "memory", "scene": r["scene"], "seed": 0, "setting": r["setting"], "M": r["M"], "N": r["N"],
+                     "impl": r["impl"], "ok": r["ok"], "covered": r.get("covered"), "peak_MiB": r["tracemalloc"]["peak_total"] / 2 ** 20,
+                     "time_s": r["time"], "rel_diff": r.get("rel_diff"), "newton_iterations": r.get("newton_iterations")})
+    for f in sorted((out / "raw" / "D" / "time").glob("*.json")):
+        r = _load(f)
+        for k, v in r["impls"].items():
+            rows.append({"part": "time", "scene": r["scene"], "seed": 0, "setting": r["setting"], "M": r["M"], "N": 31,
+                         "impl": k, "ok": v["ok"], "time_median_s": v["median"], "time_iqr_s": v["iqr"],
+                         "loadavg_before": r["loadavg_before"][0]})
+    X._write_csv(out / "D_bptt.csv", rows)
+    L = ["", "## D -- vanilla BPTT through every Newton iteration", ""]
+    if not rows:
+        return L + ["(not run yet)"]
+    acc = [r for r in rows if r["part"] == "accuracy"]
+    if acc:
+        L += ["Accuracy at the native M (S1 at the initialization, P at the point of B), median [min, max] over seeds. "
+              "(a) first-order prediction, (b) Newton from the previous equilibrium.", "",
+              "| scene | setting | tolerance | covered | BPTT vs ours | angle [deg] | carried adjoint / loss source | "
+              "Newton it (BPTT fwd / ours) | BPTT vs fd | ours vs fd |", "|" + "---|" * 10]
+        for scene in D_SCENES:
+            for st in D_SETTINGS:
+                for tag in ("train_tol", "tight"):
+                    g = [r for r in acc if (r["scene"], r["setting"], r["tolerance"]) == (scene, st, tag)]
+                    if not g:
+                        continue
+                    c = [r for r in g if r.get("rel_diff") is not None]
+                    L.append(f"| {scene} | {st} | {'training' if tag == 'train_tol' else 'x1e-3'} | {len(c)}/{len(g)} | "
+                             f"{X._median_range([r['rel_diff'] for r in c], '{:.1e}')} | "
+                             f"{X._median_range([r['angle_deg'] for r in c], '{:.2g}')} | "
+                             f"{X._median_range([r['carry_over_source'] for r in c], '{:.1e}')} | "
+                             f"{X._median_range([r['newton_iterations_bptt_forward'] for r in g], '{:.0f}')} / "
+                             f"{X._median_range([r['newton_iterations_ours'] for r in g], '{:.0f}')} | "
+                             f"{X._median_range([r['fd_bptt_relerr_med'] for r in c], '{:.1e}')} | "
+                             f"{X._median_range([r['fd_ours_relerr_med'] for r in c], '{:.1e}')} |")
+        nc = [r for r in acc if r.get("covered") is False]
+        L += ["", "Not covered: " + ("; ".join(f"{r['scene']} s{r['seed']} {r['setting']} {r['tolerance']}: {r['not_covered'][:2]}"
+                                               for r in nc) if nc else "none")]
+    mem = [r for r in rows if r["part"] == "memory"]
+    if mem:
+        L += ["", "Peak memory (seed 0, tracemalloc after the setup, MiB) and wall time of that run (s):", "",
+              "| scene | N | M | setting | rollout only | ours (online) | BPTT | BPTT, Hessians reassembled | BPTT vs ours |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        keys = sorted({(r["scene"], r["N"], r["M"], r["setting"]) for r in mem},
+                      key=lambda k: (D_SCENES.index(k[0]), k[1], k[3], k[2]))
+        for k in keys:
+            by = {r["impl"]: r for r in mem if (r["scene"], r["N"], r["M"], r["setting"]) == k}
+            cell = lambda i: (f"{by[i]['peak_MiB']:.1f} ({by[i]['time_s']:.1f})" + ("" if by[i].get("covered", True) else " n.c.")
+                              if i in by else "")
+            L.append(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {cell('mech')} | {cell('online')} | {cell('bptt')} | "
+                     f"{cell('bptt_iterates')} | {X._fmt((by.get('bptt') or {}).get('rel_diff'), '{:.1e}')} |")
+    tm = [r for r in rows if r["part"] == "time"]
+    if tm:
+        L += ["", f"Time, rollout + gradient (seed 0, one process, BLAS threads 1, median of {D_REPEATS}, s):", "",
+              "| scene | setting | M | ours | BPTT | BPTT / ours | BPTT reassembled | reassembled / ours | load |",
+              "|---|---|---|---|---|---|---|---|---|"]
+        keys = sorted({(r["scene"], r["setting"], r["M"]) for r in tm}, key=lambda k: (D_SCENES.index(k[0]), k[1], k[2]))
+        for k in keys:
+            by = {r["impl"]: r for r in tm if (r["scene"], r["setting"], r["M"]) == k}
+            o = by["online"]["time_median_s"]
+            L.append(f"| {k[0]} | {k[1]} | {k[2]} | {o:.2f} | {by['bptt']['time_median_s']:.2f} | "
+                     f"{by['bptt']['time_median_s'] / o:.2f} | {by['bptt_iterates']['time_median_s']:.2f} | "
+                     f"{by['bptt_iterates']['time_median_s'] / o:.2f} | {by['online']['loadavg_before']:.2f} |")
+    inv = out / "raw" / "D" / "investigate_S1_M50_b.json"
+    if inv.exists():
+        r = _load(inv)
+        a, b = r["train_tol"], r["tight"]
+        L += ["", "Item 6 -- setting (b), S1, M = 50 (raw/D/investigate_S1_M50_b.json): BPTT vs ours "
+              f"{X._fmt(a.get('rel_diff'), '{:.1e}')} at the training tolerance ({a['newton_iterations']} Newton iterations), "
+              f"{X._fmt(b.get('rel_diff'), '{:.1e}')} at x1e-3 ({b['newton_iterations']})."]
+        w = a.get("worst_step")
+        if w:
+            it = w["iterations"]
+            L += [f"Largest growth of the carried adjoint in one step: x{w['growth']:.1e} at step {w['step']} "
+                  f"({len(it)} iterations, Hessian indefinite in {sum(x['n_negative'] > 0 for x in it)}, step lengths "
+                  f"{min(x['alpha'] for x in it):.2g}-{max(x['alpha'] for x in it):.2g}); per iteration, adjoint vs central "
+                  "differences of the iteration map (step length fixed): relative difference median "
+                  f"{np.median([abs(x['adjoint_dir'] - x['fd_dir']) / max(abs(x['fd_dir']), 1e-300) for x in it]):.1e}."]
+            for sg in a.get("segments", []):
+                if sg.get("ok"):
+                    L.append(f"Segment steps {sg['k0']}-{sg['k0'] + sg['nseg'] - 1} against the simulator: BPTT {sg['rows'][0]['bptt']:.2e}, "
+                             "central differences " + ", ".join(f"{x['fd']:.1e} (h={x['h']:.0e})" for x in sg["rows"]) + ".")
+    return L
+
+
 # ---------------------------------------------------------------- main
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("train", "A", "B", "C", "report"):
+    for name in ("train", "A", "B", "C", "D", "report"):
         p = sub.add_parser(name)
         p.add_argument("--dir", required=True, type=Path)
         if name == "report":
@@ -716,8 +1090,14 @@ def main():
             p.add_argument("--Ms", type=int, nargs="+", default=list(C_MS))
             p.add_argument("--job", nargs=3, metavar=("N", "M", "IMPL"))
             p.add_argument("--prepare-job", dest="prepare_job", metavar="N")
+        if name == "D":
+            p.set_defaults(scenes=list(D_SCENES))
+            p.add_argument("--force", action="store_true")
+            p.add_argument("--job", nargs="+", help="acc SCENE SEED SETTING | mem SCENE M IMPL SETTING N | investigate")
+            p.add_argument("--time", action="store_true", help="the timing (nothing else may run)")
+            p.add_argument("--time-job", dest="time_job")
     args = ap.parse_args()
-    {"train": cmd_train, "A": cmd_A, "B": cmd_B, "C": cmd_C, "report": lambda a: report(a.dir)}[args.cmd](args)
+    {"train": cmd_train, "A": cmd_A, "B": cmd_B, "C": cmd_C, "D": cmd_D, "report": lambda a: report(a.dir)}[args.cmd](args)
 
 
 if __name__ == "__main__":

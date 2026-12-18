@@ -186,6 +186,18 @@ def newton_step(J, f, s, fr):
     return float(al), float(c), bool(ok)
 
 
+def back_iteration(env, q, J, f, al, c, la):
+    """The adjoint of the iterate before one Newton iteration, given the one after (free DOFs)."""
+    fr = env.free_index
+    A = J[np.ix_(fr, fr)] + c * np.eye(len(fr)) if c else J[np.ix_(fr, fr)]
+    dq = np.linalg.solve(A, f[fr])
+    mu = np.linalg.solve(A.T, la)
+    d = np.zeros(q.size)
+    d[fr] = dq
+    v = dir_hessian(env, q, d)[fr, :].T @ mu
+    return (1.0 - al) * la + al * c * mu + al * v[fr]
+
+
 def back_step(env, tape, res, k, la, za):
     """The adjoint through step k: from (adjoint of x_k, of b_k) to (adjoint of x_{k-1}, of b_k, of b_{k-1}).
 
