@@ -1,0 +1,234 @@
+{
+ "name": "S2",
+ "description": "S2, 30 cm: thread between both pegs from below (the target shared with S1)",
+ "du": null,
+ "via": [
+  [
+   0.3,
+   0.004866180549573634,
+   -1.8406966509872677e-05,
+   0.008786336025377513,
+   -0.041460842279043224,
+   0.06147773764115297,
+   -0.08735723320765684
+  ],
+  [
+   0.42,
+   -0.041772059858192205,
+   0.015,
+   0.014204018203048984,
+   0.005651455522182533,
+   -0.5811396627009161,
+   -0.027488926425956507
+  ],
+  [
+   0.52,
+   -0.13436374896871564,
+   0.011549607789232905,
+   0.03285116966554864,
+   0.092718868789803,
+   -0.28793293008897236,
+   0.11528609265318951
+  ],
+  [
+   0.65,
+   -0.1082997580400035,
+   0.015,
+   0.1120716712258918,
+   0.09891760589552759,
+   0.398703609021586,
+   -0.14803739999273252
+  ],
+  [
+   0.77,
+   -0.03119653055951516,
+   0.015,
+   0.13476800991068505,
+   0.05617342862995184,
+   -0.3046302770566834,
+   0.0024031300319107066
+  ],
+  [
+   1.0,
+   -0.024830965955835615,
+   -0.005536697964414333,
+   0.12432030736490646,
+   0.30284182324490594,
+   0.2931863491652472,
+   -0.0675879713314063
+  ]
+ ],
+ "require_touch": [
+  0,
+  1
+ ],
+ "allow_snap": true,
+ "N": 100,
+ "nv": 31,
+ "config": "/home/sciarm20/neural-control/runs/exp1_S/prepared_s30/config/task_shape_S2_30cm.yaml",
+ "contact_model": "smooth",
+ "smoothing": 5e-05,
+ "snap_steps": [],
+ "max_substeps": 1,
+ "newton_iterations": 436,
+ "rollout_time": 4.0934202671051025,
+ "u_final": [
+  0.0,
+  0.0,
+  0.25,
+  0.0,
+  1.1,
+  0.0,
+  0.21116903404416437,
+  -0.005536697964414333,
+  0.2723203073649064,
+  0.3428418232449059,
+  0.9931863491652472,
+  -0.0675879713314063
+ ],
+ "mid_final": [
+  0.1028491074960819,
+  0.05986725317318684,
+  0.2419796177199661
+ ],
+ "start_clearance": [
+  0.008098729843005713,
+  0.01971836318341226
+ ],
+ "onset_step": [
+  32,
+  87
+ ],
+ "final_force": [
+  0.026807440730341442,
+  0.026405242927106325
+ ],
+ "touching_nodes_final": [
+  [
+   8,
+   9,
+   10
+  ],
+  [
+   21,
+   22
+  ]
+ ],
+ "max_penetration": 2.493112290537225e-06,
+ "max_strain": 0.00014395109627673985,
+ "max_abs_twist": 3.8586857714646485,
+ "rms_free_vs_target": 0.07971037329971747,
+ "min_self_clearance": 0.01772227331360989,
+ "rms_straight_vs_target": 0.06236000675725715,
+ "straight_move": "ok",
+ "rms_start_vs_target": 0.07204074797257508,
+ "regular": "design_terminal_equilibrium",
+ "fit_params": [],
+ "e_fit": 0.0,
+ "e_fit_max": 0.0,
+ "designed_error": 6.90903921633203e-17,
+ "frozen_target": "runs/exp1_S/prepared_s30/config/task_shape_S30_frozen.json",
+ "max_bend_strain": 0.03874561193914594,
+ "max_bend_strain_step": 0,
+ "max_bend_strain_node": 1,
+ "workspace": "worst at step 0: x = 0.2360 outside [0.0400, 0.3000] by 0.0000; 0 of 101 steps outside (first None), components []",
+ "criteria_values": {
+  "start_clearance": {
+   "value": 0.008098729843005713,
+   "limit": 0.005
+  },
+  "no_contact_first_fraction": {
+   "value": [
+    32,
+    87
+   ],
+   "limit": 30
+  },
+  "required_pegs_touch_at_end": {
+   "value": [
+    true,
+    true
+   ],
+   "limit": true
+  },
+  "max_penetration": {
+   "value": 2.493112290537225e-06,
+   "limit": 0.00025
+  },
+  "no_cap_contact": {
+   "value": false,
+   "limit": false
+  },
+  "no_self_contact": {
+   "value": 0.01772227331360989,
+   "limit": 0.0
+  },
+  "no_snap": {
+   "value": [],
+   "limit": "allowed"
+  },
+  "in_workspace": {
+   "value": 0.0,
+   "limit": "project"
+  },
+  "e_fit": {
+   "value": 0.0,
+   "limit": 0.0004
+  },
+  "designed_error_below_solve": {
+   "value": 6.90903921633203e-17,
+   "limit": 0.001
+  },
+  "max_bend_strain": {
+   "value": 0.03874561193914594,
+   "limit": null
+  },
+  "start_distance": {
+   "value": 0.2570992026436488,
+   "limit": 0.285
+  },
+  "start_stretch": {
+   "value": 0.00012989915643379923,
+   "limit": 0.001
+  },
+  "start_bend": {
+   "value": 0.03874561193914594,
+   "limit": 0.1
+  },
+  "min_contact_steps": {
+   "value": 50,
+   "limit": 50
+  },
+  "no_peg_target_rms": {
+   "value": 0.07971037329971747,
+   "limit": 0.005
+  },
+  "required_pegs_bear_force": {
+   "value": [
+    0.026807440730341442,
+    0.026405242927106325
+   ],
+   "limit": "> 0 N"
+  }
+ },
+ "criteria": {
+  "start_clearance": true,
+  "no_contact_first_fraction": true,
+  "required_pegs_touch_at_end": true,
+  "max_penetration": true,
+  "no_cap_contact": true,
+  "no_self_contact": true,
+  "no_snap": true,
+  "in_workspace": true,
+  "e_fit": true,
+  "designed_error_below_solve": true,
+  "max_bend_strain": true,
+  "start_distance": true,
+  "start_stretch": true,
+  "start_bend": true,
+  "min_contact_steps": true,
+  "no_peg_target_rms": true,
+  "required_pegs_bear_force": true
+ },
+ "criteria_ok": true
+}

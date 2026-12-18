@@ -1,0 +1,176 @@
+{
+ "scene": "P1",
+ "seed": 0,
+ "M": 400,
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.2",
+  "scipy": "1.18.1"
+ },
+ "iterate": 2,
+ "rms_training": 0.006676577358301073,
+ "native_M": 200,
+ "dlam": 0.0025,
+ "tol": 8.72664625997165e-10,
+ "fingerprints": {
+  "xi": "05558c95c273a174",
+  "u0": "0abe340850203d3e",
+  "checkpoint": "9145bfac4103b4aa",
+  "pegs": "f30f46aa63724700",
+  "model": "5dbf906e83b9f783",
+  "N_free": 109,
+  "task": "d52a9c7d594e00c4"
+ },
+ "N_free": 109,
+ "P": 4678,
+ "reference": {
+  "note": "P1 reference: the M=200 reference p(k/200) is kept; other M sample the cubic spline (scipy CubicSpline, not-a-knot) through p(0)=m0 (start mid node) and those points; loss sum_k dlam |x_mid,k - p(lambda_k)|^2, dlam=1/M.",
+  "interpolated": true
+ },
+ "ok": true,
+ "rms": 0.006660438250138182,
+ "loss": 4.4361437683903766e-05,
+ "snaps": 0,
+ "onset": [
+  196,
+  161
+ ],
+ "newton_iterations": 652,
+ "max_substeps": 1,
+ "descents": 0,
+ "slips": 0,
+ "gnorm_exact": 0.03182879943004279,
+ "gnorm_frozen": 0.029793193906299524,
+ "rel_diff": 0.16547954698766612,
+ "cos": 0.9875576196959855,
+ "angle_deg": 9.047752280625437,
+ "inner_sign": 1,
+ "max_D": 283.3155679576984,
+ "max_D_step": 317,
+ "min_eig": 1.182075745320759e-05,
+ "min_eig_step": 317,
+ "frozen": {
+  "bound": 24.750793539042938,
+  "bound_costate": 0.06344709675508245,
+  "bias_actual": 0.0052670153108447665,
+  "bound_holds": true,
+  "bound_over_actual": 4699.206681264271,
+  "max_dD": 281.6110105691397,
+  "max_dD_to_last": 199.18838513423535,
+  "e_rate_median": 0.12290840780900641,
+  "e_rate_max": 0.24927175449247266,
+  "e_rate_last": 0.0,
+  "reconstruct_state_rel": 4.7860040591925355e-14,
+  "reconstruct_frozen_rel": 8.056501494442117e-16,
+  "clipped_entries": 0,
+  "penalty_rows": 0.0,
+  "penalty_direct": 0.0
+ },
+ "ws_projected": 0.0,
+ "dirs": [
+  {
+   "dir": 0,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": 3.422690091553016e-05,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": 3.4226901018602116e-05,
+   "exact_relerr": 3.0114311724065176e-09,
+   "exact_err_over_gnorm": 3.2383237256070807e-12,
+   "frozen": -5.921504970157683e-05,
+   "frozen_relerr": 2.7300733667858466,
+   "frozen_err_over_gnorm": 0.00293576736447396
+  },
+  {
+   "dir": 1,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": 4.315199444244935e-05,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": 4.315199438805087e-05,
+   "exact_relerr": 1.2606248193641943e-09,
+   "exact_err_over_gnorm": 1.7090960442532873e-12,
+   "frozen": 0.00010949157408553397,
+   "frozen_relerr": 1.5373467785263073,
+   "frozen_err_over_gnorm": 0.002084262706449039
+  },
+  {
+   "dir": 2,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": -0.00018141629244314804,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": -0.0001814162925105184,
+   "exact_relerr": 3.713578892339628e-10,
+   "exact_err_over_gnorm": 2.1166482129624013e-12,
+   "frozen": -0.0001937086926701694,
+   "frozen_relerr": 0.06775797290022076,
+   "frozen_err_over_gnorm": 0.00038620370378842224
+  },
+  {
+   "dir": 3,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": 0.0006707905520308261,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": 0.0006707905520941868,
+   "exact_relerr": 9.445670686328316e-11,
+   "exact_err_over_gnorm": 1.9906709544322403e-12,
+   "frozen": 0.0007127407939993321,
+   "frozen_relerr": 0.06253851048065774,
+   "frozen_err_over_gnorm": 0.0013179963655465348
+  }
+ ]
+}

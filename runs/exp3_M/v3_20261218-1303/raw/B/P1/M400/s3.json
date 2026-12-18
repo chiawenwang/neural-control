@@ -1,0 +1,112 @@
+{
+ "scene": "P1",
+ "seed": 3,
+ "M": 400,
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.2",
+  "scipy": "1.18.1"
+ },
+ "iterate": 3,
+ "rms_training": 0.0068564626739839275,
+ "native_M": 200,
+ "dlam": 0.0025,
+ "tol": 8.72664625997165e-10,
+ "fingerprints": {
+  "xi": "d74d33492c858fd5",
+  "u0": "0abe340850203d3e",
+  "checkpoint": "9145bfac4103b4aa",
+  "pegs": "f30f46aa63724700",
+  "model": "5dbf906e83b9f783",
+  "N_free": 109,
+  "task": "d52a9c7d594e00c4"
+ },
+ "N_free": 109,
+ "P": 4678,
+ "reference": {
+  "note": "P1 reference: the M=200 reference p(k/200) is kept; other M sample the cubic spline (scipy CubicSpline, not-a-knot) through p(0)=m0 (start mid node) and those points; loss sum_k dlam |x_mid,k - p(lambda_k)|^2, dlam=1/M.",
+  "interpolated": true
+ },
+ "ok": true,
+ "rms": 0.00684172580596144,
+ "loss": 4.680921200395872e-05,
+ "snaps": 0,
+ "onset": [
+  187,
+  153
+ ],
+ "newton_iterations": 2462,
+ "max_substeps": 64,
+ "descents": 0,
+ "slips": 6,
+ "gnorm_exact": 0.061321367199563014,
+ "gnorm_frozen": 0.023079437862846424,
+ "rel_diff": 1.0165350026859916,
+ "cos": 0.14388808868493183,
+ "angle_deg": 81.72710382681568,
+ "inner_sign": 1,
+ "max_D": 9278.073771761176,
+ "max_D_step": 398,
+ "min_eig": 5.188602956718958e-07,
+ "min_eig_step": 398,
+ "frozen": {
+  "bound": 217.7758238088997,
+  "bound_costate": 0.9087689516678081,
+  "bias_actual": 0.06233531617091646,
+  "bound_holds": true,
+  "bound_over_actual": 3493.6186609173965,
+  "max_dD": 9276.168069992902,
+  "max_dD_to_last": 7760.787672066634,
+  "e_rate_median": 1.0355086340632988,
+  "e_rate_max": 9.76258221012614,
+  "e_rate_last": 0.0,
+  "reconstruct_state_rel": 4.379732018343046e-11,
+  "reconstruct_frozen_rel": 3.618350454186199e-15,
+  "clipped_entries": 0,
+  "penalty_rows": 0.0,
+  "penalty_direct": 0.0
+ },
+ "ws_projected": 0.0,
+ "dirs": [
+  {
+   "dir": 0,
+   "h": 1e-06,
+   "ok_p": false,
+   "ok_m": true,
+   "reason_p": "unstable at step 268",
+   "reason_m": "",
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 1,
+   "h": 1e-06,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "unstable at step 268",
+   "reason_m": "unstable at step 268",
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 2,
+   "h": 1e-06,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "unstable at step 268",
+   "reason_m": "unstable at step 268",
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 3,
+   "h": 1e-06,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "unstable at step 268",
+   "reason_m": "unstable at step 268",
+   "fd": null,
+   "same_branch": false
+  }
+ ]
+}

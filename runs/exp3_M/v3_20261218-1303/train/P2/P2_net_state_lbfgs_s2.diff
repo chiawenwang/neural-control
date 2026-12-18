@@ -1,0 +1,213 @@
+diff --git a/scripts/exp3_M/exp3_refinement.py b/scripts/exp3_M/exp3_refinement.py
+index 2163d2b..51586fe 100644
+--- a/scripts/exp3_M/exp3_refinement.py
++++ b/scripts/exp3_M/exp3_refinement.py
+@@ -700,7 +700,16 @@ def theory_bytes(impl, terminal, M, dims):
+ 
+ 
+ def d_job(out, scene, M, impl):
+-    sc = Scene(scene, 0)
++    rec = memory(Scene(scene, 0), M, impl)
++    write_json(out / "raw" / "D" / f"{scene}_M{M}_{impl}.json", rec)
++    print(f"[D {scene} M{M} {impl}] peak {rec['tracemalloc']['peak_total'] / 2**20:.2f} MiB, retained "
++          f"{rec['tracemalloc']['retained_after_rollout'] / 2**20:.2f} MiB, maxrss +{rec['ru_maxrss_kb']['delta'] / 1024:.1f} MiB "
++          f"(theory {rec['theory_bytes']['total'] / 2**20:.2f} MiB), {rec['time']:.1f} s", flush=True)
++
++
++def memory(sc, M, impl):
++    """Peak memory of one implementation at ``M`` steps (tracemalloc started after the setup)."""
++    scene = sc.name
+     sc.set_M(M)
+     env, xi = sc.env, sc.xi
+     dims = {"n_dof": int(env.n_dof), "N_free": int(len(env.free_index)), "P": int(xi.size),
+@@ -743,10 +752,7 @@ def d_job(out, scene, M, impl):
+                             "peak_gradient_pass_above_retained": None if peak_grad is None else peak_grad - cur},
+                ru_maxrss_kb={"before": rss_before, "after": rss_after, "delta": rss_after - rss_before},
+                grad_sha=None if g is None else _digest(g), gnorm=None if g is None else float(np.linalg.norm(g)))
+-    write_json(out / "raw" / "D" / f"{scene}_M{M}_{impl}.json", rec)
+-    print(f"[D {scene} M{M} {impl}] peak {rec['tracemalloc']['peak_total'] / 2**20:.2f} MiB, retained "
+-          f"{rec['tracemalloc']['retained_after_rollout'] / 2**20:.2f} MiB, maxrss +{rec['ru_maxrss_kb']['delta'] / 1024:.1f} MiB "
+-          f"(theory {rec['theory_bytes']['total'] / 2**20:.2f} MiB), {elapsed:.1f} s", flush=True)
++    return rec
+ 
+ 
+ def cmd_D(args):
+diff --git a/scripts/exp3_M/exp3_v3.py b/scripts/exp3_M/exp3_v3.py
+index 34a695c..1abca47 100644
+--- a/scripts/exp3_M/exp3_v3.py
++++ b/scripts/exp3_M/exp3_v3.py
+@@ -73,6 +73,8 @@ TRAIN_TOL = 1e-12              # [m] |iter_rms - batch| allowed (same interprete
+ P1_S0_START = (35.37, 19.83, 6.68, 2.76, 2.41)      # mm, the prompt's check
+ #: max_k |D_k| grows in proportion to M where its log-log slope over B_MS is at least this
+ PROPORTIONAL_SLOPE = 0.8
++C_NS = (31, 61, 121)
++C_MS = (50, 100, 200, 400, 800)
+ 
+ 
+ def batch(scene):
+@@ -171,7 +173,7 @@ def refuse_unless_trained(out, force):
+ 
+ def prepare(out):
+     out = Path(out)
+-    for d in ("config", "raw/A", "raw/B", "logs", "train"):
++    for d in ("config", "raw/A", "raw/B", "raw/C", "raw/D", "logs", "train"):
+         (out / d).mkdir(parents=True, exist_ok=True)
+     if (out / "config" / "environment.json").exists():
+         return
+@@ -430,6 +432,76 @@ def cmd_B(args):
+     X.crashed(rc)
+ 
+ 
++# ---------------------------------------------------------------- C
++
++def c_dir(out, N):
++    return out / "C_setup" / f"n{N}"
++
++
++def c_prepare_job(out, N):
++    """OUT/C_setup/n<N>: P1's config with nv = N, and P1's target with m0 the start mid node of N."""
++    check_interpreter("P1")
++    import train_path
++    spec, d = X.SCENES["P1"], c_dir(out, N)
++    text = (spec["batch"] / "config" / spec["config"]).read_text()
++    if text.count("\n  nv: 31\n") != 1:
++        raise SystemExit("P1 config: no unique `nv: 31`")
++    (d / "config").mkdir(parents=True, exist_ok=True)
++    (d / "config" / spec["config"]).write_text(
++        f"# exp3_v3 C: {spec['config']} of {spec['batch'].name} with nv = {N}\n" + text.replace("\n  nv: 31\n", f"\n  nv: {N}\n"))
++    shutil.copytree(spec["batch"] / "P1" / "targets", d / "P1" / "targets", dirs_exist_ok=True)
++    cfg = train_path.experiment_config(str(d / "config" / spec["config"]))
++    env, cp = train_path.make_env(cfg)
++    if env.nv != N:
++        raise SystemExit(f"nv = {env.nv}, expected {N}")
++    f = d / "P1" / "targets" / "P1.npz"
++    with np.load(f) as z:
++        arrays = {k: z[k].copy() for k in z.files}
++    m0 = env.positions(cp["q"])[env.mid_node]
++    note = {"N": N, "m0_batch": arrays["m0"], "m0_start": m0, "m0_change_m": float(np.abs(m0 - arrays["m0"]).max())}
++    arrays["m0"] = m0
++    np.savez_compressed(f, **arrays)
++    X.write_json(d / "m0.json", note)
++    print(f"[C setup n{N}] m0 moved by {note['m0_change_m'] * 1e3:.4f} mm (start equilibrium of nv = {N})", flush=True)
++
++
++def c_job(out, N, M, impl):
++    vers = check_interpreter("P1")
++    import functools
++    import train_path
++    X.SCENES["P1"] = dict(X.SCENES["P1"], batch=c_dir(out, N))
++    train_path.load_target = functools.partial(train_path.load_target, any_nv=True)
++    sc = X.Scene("P1", 0)                     # hold: the gripper at rest
++    if sc.env.nv != N:
++        raise SystemExit(f"nv = {sc.env.nv}, expected {N}")
++    rec = X.memory(sc, M, impl)
++    rec.update(N=N, versions=vers)
++    X.write_json(out / "raw" / "C" / f"N{N}_M{M}_{impl}.json", rec)
++    print(f"[C N{N} M{M} {impl}] peak {rec['tracemalloc']['peak_total'] / 2**20:.2f} MiB "
++          f"(theory {rec['theory_bytes']['total'] / 2**20:.2f} MiB), {rec['time']:.1f} s", flush=True)
++
++
++def cmd_C(args):
++    out = Path(args.dir)
++    if args.job:
++        c_job(out, int(args.job[0]), int(args.job[1]), args.job[2])
++        return
++    if args.prepare_job:
++        c_prepare_job(out, int(args.prepare_job))
++        return
++    prepare(out)
++    setup = [(f"C_setup_n{N}", py_job("P1", ["C", "--dir", str(out), "--prepare-job", str(N)]))
++             for N in args.Ns if not (c_dir(out, N) / "m0.json").exists()]
++    X.crashed(X.run_jobs(setup, 1, out / "logs"))
++    jobs = [(f"C_N{N}_M{M}_{i}", py_job("P1", ["C", "--dir", str(out), "--job", str(N), str(M), i]))
++            for N in args.Ns for M in args.Ms for i in X.D_IMPLS
++            if not (out / "raw" / "C" / f"N{N}_M{M}_{i}.json").exists()]
++    print(f"C: {len(jobs)} jobs, one at a time", flush=True)
++    rc = X.run_jobs(jobs, 1, out / "logs")
++    report(out)
++    X.crashed(rc)
++
++
+ # ---------------------------------------------------------------- report
+ 
+ def _load(f):
+@@ -590,16 +662,41 @@ def report(out):
+                                                   for r in B_rows if not r["ok"]) or "none")]
+     else:
+         L.append("(not run yet)")
++    L += c_report(out)
+     (out / "summary.md").write_text("\n".join(L) + "\n")
+     print(f"report -> {out}/summary.md", flush=True)
+ 
+ 
++def c_report(out):
++    rows = []
++    for f in sorted((out / "raw" / "C").glob("*.json")):
++        r = _load(f)
++        rows.append({"N": r["N"], "M": r["M"], "impl": r["impl"], "ok": r["ok"], "time_s": r["time"],
++                     "n_dof": r["dims"]["n_dof"], "N_free": r["dims"]["N_free"],
++                     **{f"tm_{k}": v for k, v in r["tracemalloc"].items()},
++                     **{f"theory_{k}": v for k, v in r["theory_bytes"].items()}})
++    mech = {(r["N"], r["M"]): r["tm_peak_total"] for r in rows if r["impl"] == "mech"}
++    for r in rows:
++        b = mech.get((r["N"], r["M"]))
++        r["tm_peak_above_mech"] = None if b is None else r["tm_peak_total"] - b
++    rows.sort(key=lambda r: (r["N"], r["M"], X.D_IMPLS.index(r["impl"])))
++    X._write_csv(out / "C_memory.csv", rows)
++    L = ["", "## C -- peak memory against M and N (P1, gripper at rest, seed 0; tracemalloc after the setup, MiB)", ""]
++    if not rows:
++        return L + ["(not run yet)"]
++    mib = lambda b: X._fmt(None if b is None else b / 2 ** 20, "{:.2f}")
++    L += ["| N | M | impl | peak | above rollout without gradient | theory | ok |", "|---|---|---|---|---|---|---|"]
++    L += [f"| {r['N']} | {r['M']} | {r['impl']} | {mib(r['tm_peak_total'])} | {mib(r['tm_peak_above_mech'])} | "
++          f"{mib(r['theory_total'])} | {r['ok']} |" for r in rows]
++    return L
++
++
+ # ---------------------------------------------------------------- main
+ 
+ def main():
+     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+     sub = ap.add_subparsers(dest="cmd", required=True)
+-    for name in ("train", "A", "B", "report"):
++    for name in ("train", "A", "B", "C", "report"):
+         p = sub.add_parser(name)
+         p.add_argument("--dir", required=True, type=Path)
+         if name == "report":
+@@ -614,8 +711,13 @@ def main():
+         if name == "B":
+             p.add_argument("--Ms", type=int, nargs="+", default=list(B_MS))
+             p.add_argument("--job", nargs=3, metavar=("SCENE", "SEED", "M"))
++        if name == "C":
++            p.add_argument("--Ns", type=int, nargs="+", default=list(C_NS))
++            p.add_argument("--Ms", type=int, nargs="+", default=list(C_MS))
++            p.add_argument("--job", nargs=3, metavar=("N", "M", "IMPL"))
++            p.add_argument("--prepare-job", dest="prepare_job", metavar="N")
+     args = ap.parse_args()
+-    {"train": cmd_train, "A": cmd_A, "B": cmd_B, "report": lambda a: report(a.dir)}[args.cmd](args)
++    {"train": cmd_train, "A": cmd_A, "B": cmd_B, "C": cmd_C, "report": lambda a: report(a.dir)}[args.cmd](args)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/scripts/train_path.py b/scripts/train_path.py
+index ed2f682..245aedd 100644
+--- a/scripts/train_path.py
++++ b/scripts/train_path.py
+@@ -531,13 +531,15 @@ def plot_targets(out, names, env=None):
+     plt.close(fig)
+ 
+ 
+-def load_target(out, name, cfg, env):
++def load_target(out, name, cfg, env, any_nv=False):
++    """``(ref, U_ref, record)`` of a built target.  ``any_nv``: accept a target built for
++    another node count (experiment 3, part C: the mid node's path does not depend on it)."""
+     f = Path(out) / "targets" / f"{name}.json"
+     if not f.exists():
+         raise SystemExit(f"no target {name} in {f.parent}; build it with the `targets` command")
+     rec = json.load(open(f))
+     z = np.load(f.with_suffix(".npz"))
+-    if rec["nv"] != env.nv or rec["N"] != env.Nsteps:
++    if (rec["nv"] != env.nv and not any_nv) or rec["N"] != env.Nsteps:
+         raise SystemExit(f"target {name} was built for nv={rec['nv']}, N={rec['N']}; "
+                          f"this config has nv={env.nv}, N={env.Nsteps}")
+     if rec.get("contact_model") != cfg.peg.get("model", "smooth"):

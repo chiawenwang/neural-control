@@ -1,0 +1,51 @@
+Task: 3D shape formation, target S2 -- S2, 30 cm: thread between both pegs from below (the target shared with S1)
+Trajectory: net (P = 4678), init designed (fit rms 8.45e-16)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Scene: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Snaps: admitted;  state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Initial trajectory: rms 11.90 mm, pegs touched at the end [True, True], onset [33, 86]
+[S2_net_state_lbfgs_s2 it 001] rms=   3.659 mm  rollouts=4  snaps=0  pen=0.000 mm  t=    8.5s  L_pen=0 L_stretch=0 stretch=0.03 %  box: projected +0 (4 trials)  L_bnd=3.25e-18 keepout=+14.27 mm (edge +14.27 mm)  alpha=0.0402 ls=5
+[S2_net_state_lbfgs_s2 it 002] rms=   2.570 mm  rollouts=5  snaps=0  pen=0.004 mm  t=   10.2s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=7.59e-19 keepout=+14.99 mm (edge +14.99 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 003] rms=   1.384 mm  rollouts=6  snaps=0  pen=0.008 mm  t=   12.1s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=6.21e-20 keepout=+16.26 mm (edge +16.26 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 004] rms=   1.115 mm  rollouts=7  snaps=0  pen=0.008 mm  t=   13.9s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=3.29e-20 keepout=+16.60 mm (edge +16.60 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 005] rms=   0.967 mm  rollouts=8  snaps=0  pen=0.007 mm  t=   15.9s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=3.15e-20 keepout=+16.65 mm (edge +16.65 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 006] rms=   0.889 mm  rollouts=9  snaps=0  pen=0.006 mm  t=   18.7s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=4.55e-20 keepout=+16.47 mm (edge +16.47 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 007] rms=   0.705 mm  rollouts=10  snaps=0  pen=0.005 mm  t=   20.8s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=1.52e-19 keepout=+15.86 mm (edge +15.86 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 008] rms=   0.367 mm  rollouts=11  snaps=0  pen=0.005 mm  t=   22.7s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=1.23e-18 keepout=+14.78 mm (edge +14.78 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 009] rms=   0.282 mm  rollouts=13  snaps=0  pen=0.006 mm  t=   26.7s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=1.73e-18 keepout=+14.60 mm (edge +14.60 mm)  alpha=0.536 ls=2
+[S2_net_state_lbfgs_s2 it 010] rms=   0.263 mm  rollouts=14  snaps=0  pen=0.006 mm  t=   28.6s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=1.99e-18 keepout=+14.52 mm (edge +14.52 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 011] rms=   0.258 mm  rollouts=15  snaps=0  pen=0.007 mm  t=   30.6s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.13e-18 keepout=+14.49 mm (edge +14.49 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 012] rms=   0.257 mm  rollouts=16  snaps=0  pen=0.007 mm  t=   32.6s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.11e-18 keepout=+14.49 mm (edge +14.49 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 013] rms=   0.255 mm  rollouts=17  snaps=0  pen=0.007 mm  t=   34.8s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=1.99e-18 keepout=+14.52 mm (edge +14.52 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 014] rms=   0.250 mm  rollouts=18  snaps=0  pen=0.007 mm  t=   36.7s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=1.75e-18 keepout=+14.59 mm (edge +14.59 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 015] rms=   0.234 mm  rollouts=19  snaps=0  pen=0.008 mm  t=   38.5s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=1.24e-18 keepout=+14.76 mm (edge +14.76 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 016] rms=   0.201 mm  rollouts=20  snaps=0  pen=0.009 mm  t=   40.4s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=6.42e-19 keepout=+15.10 mm (edge +15.10 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 017] rms=   0.170 mm  rollouts=22  snaps=0  pen=0.009 mm  t=   44.2s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=4.07e-19 keepout=+15.34 mm (edge +15.34 mm)  alpha=0.5 ls=2
+[S2_net_state_lbfgs_s2 it 018] rms=   0.146 mm  rollouts=25  snaps=0  pen=0.010 mm  t=   51.5s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=3.1e-19 keepout=+15.48 mm (edge +15.48 mm)  alpha=0.25 ls=3
+[S2_net_state_lbfgs_s2 it 019] rms=   0.132 mm  rollouts=29  snaps=0  pen=0.010 mm  t=   59.6s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.83e-19 keepout=+15.53 mm (edge +15.53 mm)  alpha=0.125 ls=4
+[S2_net_state_lbfgs_s2 it 020] rms=   0.125 mm  rollouts=49  snaps=0  pen=0.010 mm  t=  103.4s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.7e-19 keepout=+15.55 mm (edge +15.55 mm)  alpha=0.0787 ls=20
+[S2_net_state_lbfgs_s2 it 021] rms=   0.115 mm  rollouts=53  snaps=0  pen=0.010 mm  t=  115.5s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.52e-19 keepout=+15.59 mm (edge +15.59 mm)  alpha=0.125 ls=4
+[S2_net_state_lbfgs_s2 it 022] rms=   0.111 mm  rollouts=73  snaps=0  pen=0.010 mm  t=  158.1s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.43e-19 keepout=+15.61 mm (edge +15.61 mm)  alpha=0.0703 ls=20
+[S2_net_state_lbfgs_s2 it 023] rms=   0.104 mm  rollouts=97  snaps=0  pen=0.010 mm  t=  217.6s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.34e-19 keepout=+15.62 mm (edge +15.62 mm)  alpha=0.0473 ls=4
+[S2_net_state_lbfgs_s2 it 024] rms=   0.104 mm  rollouts=117  snaps=0  pen=0.010 mm  t=  265.3s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.34e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=0.375 ls=20
+[S2_net_state_lbfgs_s2 it 025] rms=   0.104 mm  rollouts=137  snaps=0  pen=0.010 mm  t=  308.6s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.34e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=3.81e-05 ls=20
+[S2_net_state_lbfgs_s2 it 026] rms=   0.098 mm  rollouts=139  snaps=0  pen=0.010 mm  t=  314.1s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.33e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=0.5 ls=2
+[S2_net_state_lbfgs_s2 it 027] rms=   0.095 mm  rollouts=140  snaps=0  pen=0.010 mm  t=  317.4s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.31e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 028] rms=   0.095 mm  rollouts=160  snaps=0  pen=0.010 mm  t=  365.9s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.31e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=0.00498 ls=20
+[S2_net_state_lbfgs_s2 it 029] rms=   0.094 mm  rollouts=163  snaps=0  pen=0.010 mm  t=  372.4s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.34e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=0.25 ls=3
+[S2_net_state_lbfgs_s2 it 030] rms=   0.094 mm  rollouts=183  snaps=0  pen=0.010 mm  t=  415.7s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.34e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=0.00201 ls=20
+[S2_net_state_lbfgs_s2 it 031] rms=   0.094 mm  rollouts=209  snaps=0  pen=0.010 mm  t=  481.4s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.34e-19 keepout=+15.63 mm (edge +15.63 mm)  alpha=0.0312 ls=6
+[S2_net_state_lbfgs_s2 it 032] rms=   0.094 mm  rollouts=213  snaps=0  pen=0.010 mm  t=  491.8s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.35e-19 keepout=+15.62 mm (edge +15.62 mm)  alpha=0.125 ls=4
+[S2_net_state_lbfgs_s2 it 033] rms=   0.093 mm  rollouts=216  snaps=0  pen=0.010 mm  t=  499.3s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.38e-19 keepout=+15.62 mm (edge +15.62 mm)  alpha=0.25 ls=3
+[S2_net_state_lbfgs_s2 it 034] rms=   0.093 mm  rollouts=236  snaps=0  pen=0.010 mm  t=  556.7s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.38e-19 keepout=+15.62 mm (edge +15.62 mm)  alpha=0.051 ls=20
+[S2_net_state_lbfgs_s2 it 035] rms=   0.092 mm  rollouts=239  snaps=0  pen=0.010 mm  t=  565.9s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.41e-19 keepout=+15.61 mm (edge +15.61 mm)  alpha=0.25 ls=3
+[S2_net_state_lbfgs_s2 it 036] rms=   0.091 mm  rollouts=240  snaps=0  pen=0.010 mm  t=  569.0s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.55e-19 keepout=+15.58 mm (edge +15.58 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 037] rms=   0.091 mm  rollouts=241  snaps=0  pen=0.010 mm  t=  572.2s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.58e-19 keepout=+15.58 mm (edge +15.58 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 038] rms=   0.090 mm  rollouts=242  snaps=0  pen=0.010 mm  t=  575.3s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.59e-19 keepout=+15.57 mm (edge +15.57 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2 it 039] rms=   0.090 mm  rollouts=243  snaps=0  pen=0.010 mm  t=  578.5s  L_pen=0 L_stretch=0 stretch=0.02 %  box: projected +0 (4 trials)  L_bnd=2.57e-19 keepout=+15.58 mm (edge +15.58 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s2] stopped: rollout budget (250) used
+[tro_style] runs/exp3_M/v3_20261218-1303/train/S2/S2_net_state_lbfgs_s2_shape.{pdf,svg}  3.50 x 3.00 in (88.9 x 76.1 mm), font: Times New Roman
+[tro_style] runs/exp3_M/v3_20261218-1303/train/S2/S2_net_state_lbfgs_s2_error.{pdf,svg}  3.50 x 1.47 in (88.9 x 37.3 mm), font: Times New Roman
+[tro_style] runs/exp3_M/v3_20261218-1303/train/S2/S2_net_state_lbfgs_s2_rms.{pdf,svg}  3.50 x 1.79 in (88.9 x 45.5 mm), font: Times New Roman
+[S2_net_state_lbfgs_s2] final rms 0.090 mm (best 0.090 mm), solved False, 39 updates, 250 rollouts, 1 failed, max penetration 0.010 mm, 596s -> runs/exp3_M/v3_20261218-1303/train/S2

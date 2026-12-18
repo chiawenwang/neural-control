@@ -1,0 +1,176 @@
+{
+ "scene": "P2",
+ "seed": 2,
+ "M": 400,
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.2",
+  "scipy": "1.18.1"
+ },
+ "iterate": 9,
+ "rms_training": 0.009893734559750256,
+ "native_M": 200,
+ "dlam": 0.0025,
+ "tol": 8.72664625997165e-10,
+ "fingerprints": {
+  "xi": "ef4cb6e7c111ca1d",
+  "u0": "6b571bd80d24dd75",
+  "checkpoint": "f7134d78f2ac84c4",
+  "pegs": "8ede6568aa767549",
+  "model": "5dbf906e83b9f783",
+  "N_free": 109,
+  "task": "c35ff56a5275b887"
+ },
+ "N_free": 109,
+ "P": 4678,
+ "reference": {
+  "note": "P1 reference: the M=200 reference p(k/200) is kept; other M sample the cubic spline (scipy CubicSpline, not-a-knot) through p(0)=m0 (start mid node) and those points; loss sum_k dlam |x_mid,k - p(lambda_k)|^2, dlam=1/M.",
+  "interpolated": true
+ },
+ "ok": true,
+ "rms": 0.009902619018609738,
+ "loss": 9.80618634277313e-05,
+ "snaps": 0,
+ "onset": [
+  356,
+  328
+ ],
+ "newton_iterations": 771,
+ "max_substeps": 1,
+ "descents": 0,
+ "slips": 0,
+ "gnorm_exact": 0.011983693079592734,
+ "gnorm_frozen": 0.01075093453517063,
+ "rel_diff": 0.17889959194573887,
+ "cos": 0.9880603216732671,
+ "angle_deg": 8.862719488681515,
+ "inner_sign": 1,
+ "max_D": 21.022870032593897,
+ "max_D_step": 155,
+ "min_eig": 5.625604302326584e-05,
+ "min_eig_step": 86,
+ "frozen": {
+  "bound": 3.808842216605259,
+  "bound_costate": 0.028201580503604974,
+  "bias_actual": 0.002143877801942115,
+  "bound_holds": true,
+  "bound_over_actual": 1776.613486624504,
+  "max_dD": 20.695125452548456,
+  "max_dD_to_last": 20.695125452548456,
+  "e_rate_median": 0.21019412985080826,
+  "e_rate_max": 2.9059225132070625,
+  "e_rate_last": 0.0,
+  "reconstruct_state_rel": 6.578224799880435e-13,
+  "reconstruct_frozen_rel": 1.0093694162531288e-15,
+  "clipped_entries": 0,
+  "penalty_rows": 0.0,
+  "penalty_direct": 0.0
+ },
+ "ws_projected": 0.0,
+ "dirs": [
+  {
+   "dir": 0,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": -5.311572003356604e-06,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": -5.311573079299317e-06,
+   "exact_relerr": 2.0256577767924697e-07,
+   "exact_err_over_gnorm": 8.978390104061412e-11,
+   "frozen": 2.732728306235588e-05,
+   "frozen_relerr": 6.144857877307628,
+   "frozen_err_over_gnorm": 0.002723605723956151
+  },
+  {
+   "dir": 1,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": -1.44378143270593e-05,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": -1.4437811578377321e-05,
+   "exact_relerr": 1.9038075406531516e-07,
+   "exact_err_over_gnorm": 2.2936852274040168e-10,
+   "frozen": 5.599280413296355e-06,
+   "frozen_relerr": 1.3878205029138104,
+   "frozen_err_over_gnorm": 0.0016720300334190983
+  },
+  {
+   "dir": 2,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": -0.00017140678655759968,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": -0.00017140678550066853,
+   "exact_relerr": 6.166215324097693e-09,
+   "exact_err_over_gnorm": 8.819744855829815e-11,
+   "frozen": -0.00015026698927911436,
+   "frozen_relerr": 0.12333115685230754,
+   "frozen_err_over_gnorm": 0.0017640469543136667
+  },
+  {
+   "dir": 3,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "fd": 1.5742111139757566e-05,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "exact": 1.574211115467833e-05,
+   "exact_relerr": 9.478247904760368e-10,
+   "exact_err_over_gnorm": 1.245088896518892e-12,
+   "frozen": 5.518633652516351e-05,
+   "frozen_relerr": 2.5056502927226445,
+   "frozen_err_over_gnorm": 0.0032914916231104327
+  }
+ ]
+}
