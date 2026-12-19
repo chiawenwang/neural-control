@@ -39,7 +39,7 @@ New batches (launchers print the directory):
 | `bash scripts/exp1_S/run_exp1.sh` / `run_exp1_v2.sh` | `runs/exp1_S/v1_<stamp>` / `runs/exp1_S/v2_<stamp>` |
 | `bash scripts/exp2_P/run_exp2.sh` / `run_exp2_v2.sh` | `runs/exp2_P/v1_<stamp>` / `runs/exp2_P/v2_<stamp>` |
 | `bash scripts/exp1_S/run_exp1_s30.sh` (30 cm S scenes) | `runs/exp1_S/v3_<stamp>` |
-| `bash scripts/exp2_P/run_planar30.sh` (planar30 P scenes) | `runs/exp2_P/v3_<stamp>` |
+| `bash scripts/exp2_P/run_planar30.sh --paper` (planar30 P scenes) | `runs/exp2_P/planar30_paper_<stamp>` (v3 was this batch, renamed) |
 | `bash scripts/exp3_M/run_exp3_v1.sh all` | `runs/exp3_M/v1_<stamp>` |
 | `bash scripts/exp3_M/run_exp3_v2.sh all` (S1, P1 of the v3 batches) | `runs/exp3_M/v2_<stamp>` |
 | `bash scripts/exp3_M/run_exp3_v3.sh train`, then `AB`, `C`, `D`, `Dtime` DIR | `runs/exp3_M/v3_<stamp>` |
