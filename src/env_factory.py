@@ -192,13 +192,14 @@ _PEG_KEYS = ("center_xz", "center_y", "radius", "half_length_y", "k_contact")
 _PEG_MODEL_DEFAULTS = {"model": "smooth", "smoothing": 1.0e-4, "samples_per_edge": 4}
 
 
-def attach_peg(env, cfg):
+def attach_peg(env, cfg, X=None):
     """Add the ``peg:`` cylinders (axis along y) to ``env.obstacles``; 3D only.
 
     The ``peg:`` block is the first peg; each ``peg.extra`` entry is another,
     with the block's radius, half length and stiffness unless it sets its own.
     Returns the pegs (empty when ``peg.enabled`` is false).  A rod that starts
-    inside a peg is rejected rather than left to be pushed out.
+    inside a peg is rejected rather than left to be pushed out: the reset rod,
+    or the nodes ``X`` (nv, 3) when the pegs are added to a settled rod.
 
     ``peg.model``: ``smooth`` (default) is the paper's contact model
     (contact.PegObstacle: edge quadrature, squared-softplus penalty with
@@ -214,6 +215,7 @@ def attach_peg(env, cfg):
     if opt["model"] not in ("smooth", "node"):
         raise ValueError(f"peg.model must be smooth or node, got {opt['model']!r}")
     spacing = cfg.rod.rod_length / (cfg.rod.nv - 1)
+    nodes = env.nodes if X is None else np.asarray(X, dtype=float)
     pegs = []
     for i, extra in enumerate([{}] + list(p.get("extra") or [])):
         bad = sorted(set(extra) - set(_PEG_KEYS))
@@ -228,14 +230,14 @@ def attach_peg(env, cfg):
             if peg.radius <= spacing:
                 raise ValueError(f"{name} radius {peg.radius} m is not above the node spacing "
                                  f"{spacing:.4g} m: the rod could slip between two nodes")
-            inside = any(peg.node_energy(*x) > 0.0 for x in env.nodes.reshape(-1, 3))
+            inside = any(peg.node_energy(*x) > 0.0 for x in nodes.reshape(-1, 3))
         else:
             peg = PegObstacle(cx, float(q["center_y"]), cz, float(q["radius"]),
                               float(q["half_length_y"]), rod_radius=env.R_outer,
                               nv=env.nv, deltaL=env.deltaL, k_contact=float(q["k_contact"]),
                               smoothing=float(opt["smoothing"]),
                               samples_per_edge=int(opt["samples_per_edge"]))
-            inside = peg.report(env.nodes.reshape(-1))["max_penetration"] > 0.0
+            inside = peg.report(nodes.reshape(-1))["max_penetration"] > 0.0
         if inside:
             raise ValueError(f"the initial rod penetrates {name}; move its center_xz / center_y")
         env.add_obstacle(peg)

@@ -1,0 +1,165 @@
+{
+ "scene": "P2",
+ "seed": 0,
+ "setting": "b",
+ "predictor": "none",
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.2",
+  "scipy": "1.18.1"
+ },
+ "iterate": 10,
+ "M": 200,
+ "tol": 8.726646259971649e-07,
+ "train_tol": {
+  "ok": true,
+  "reason": "",
+  "covered": true,
+  "not_covered": [],
+  "newton_iterations_bptt_forward": 990,
+  "solves": 200,
+  "fallback_steps": 0,
+  "regularized_iterations": 0,
+  "newton_iterations_ours": 990,
+  "rms": 0.009660393069572854,
+  "gnorm_exact": 0.012827448979883067,
+  "rel_diff": 5.821102595154138e-06,
+  "cos": 0.9999999999971471,
+  "angle_deg": 0.00013686233884768653,
+  "inner_sign": 1,
+  "gnorm_bptt": 0.012827517073294981,
+  "carry_max": 2.5283538885279243e-07,
+  "carry_median": 1.397415214691465e-09,
+  "source_max": 0.00018426557049458996,
+  "carry_over_source": 0.0013721249616743551
+ },
+ "tight": {
+  "ok": true,
+  "reason": "",
+  "covered": true,
+  "not_covered": [],
+  "newton_iterations_bptt_forward": 1149,
+  "solves": 200,
+  "fallback_steps": 0,
+  "regularized_iterations": 0,
+  "newton_iterations_ours": 1149,
+  "rms": 0.009660393121454407,
+  "gnorm_exact": 0.012827453531575566,
+  "rel_diff": 4.4856785179164745e-09,
+  "cos": 1.0,
+  "angle_deg": 0.0,
+  "inner_sign": 1,
+  "gnorm_bptt": 0.012827453587931305,
+  "carry_max": 3.1902166606424466e-10,
+  "carry_median": 1.1089746566160635e-15,
+  "source_max": 0.00018426556991257508,
+  "carry_over_source": 1.7313145706797242e-06,
+  "dirs": [
+   {
+    "dir": 0,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": 0.0003522470421222319,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": 0.0003522470408740852,
+    "exact_relerr": 3.5433845136124485e-09,
+    "exact_err_over_gnorm": 9.730276636351234e-11,
+    "bptt": 0.0003522470424050014,
+    "bptt_relerr": 8.027591092598112e-10,
+    "bptt_err_over_gnorm": 2.2044088569675304e-11
+   },
+   {
+    "dir": 1,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": 0.0001608138965755409,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": 0.00016081389563151423,
+    "exact_relerr": 5.8703053442176555e-09,
+    "exact_err_over_gnorm": 7.359423865134911e-11,
+    "bptt": 0.00016081389644134877,
+    "bptt_relerr": 8.344560975572425e-10,
+    "bptt_err_over_gnorm": 1.0461323148751051e-11
+   },
+   {
+    "dir": 2,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": -9.08930210556571e-06,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": -9.089302365531153e-06,
+    "exact_relerr": 2.860125455729583e-08,
+    "exact_err_over_gnorm": 2.0266332879673185e-11,
+    "bptt": -9.089302233696356e-06,
+    "bptt_relerr": 1.4096863030621973e-08,
+    "bptt_err_over_gnorm": 9.98878277053994e-12
+   },
+   {
+    "dir": 3,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": -0.0001519233882983249,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": -0.00015192338769903465,
+    "exact_relerr": 3.94468727882482e-09,
+    "exact_err_over_gnorm": 4.671934735145803e-11,
+    "bptt": -0.00015192338853789081,
+    "bptt_relerr": 1.5768862913534252e-09,
+    "bptt_err_over_gnorm": 1.8676030106356317e-11
+   }
+  ]
+ },
+ "ok": true
+}

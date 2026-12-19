@@ -1,0 +1,37 @@
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 80.022 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+Task: 3D path tracking, target P2 -- P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A
+Trajectory: net (P = 4678), init polyline (fit rms 7.31e-16)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial); state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Gradient: state   Optimizer: adam {'lr': '3e-05'};  stability penalty (onset 4e-06, weight 0.0001)
+Stop: rms <= 0.0682004 mm (e_fit 0.018 + 0.05 mm) | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Initial trajectory: rms 30.12 mm, max 62.30 mm, contact 63 % of the steps, snaps 0
+[P2_net_state_adam_s1 it 010] rms=  27.740 mm  rollouts=11  snaps=0  pen=0.018 mm  t=   23.9s  L_pen=0 L_stretch=0 stretch=0.01 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=5.11e-20 keepout=+16.59 mm (edge +16.59 mm)  
+[P2_net_state_adam_s1 it 020] rms=  25.215 mm  rollouts=21  snaps=0  pen=0.000 mm  t=   44.5s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=8.97e-22 keepout=+18.64 mm (edge +18.64 mm)  
+[P2_net_state_adam_s1 it 030] rms=  23.181 mm  rollouts=31  snaps=0  pen=0.000 mm  t=   64.5s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=1.49e-23 keepout=+20.71 mm (edge +20.71 mm)  
+[P2_net_state_adam_s1 it 040] rms=  21.805 mm  rollouts=41  snaps=0  pen=0.000 mm  t=   85.5s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=6.01e-25 keepout=+22.32 mm (edge +22.32 mm)  
+[P2_net_state_adam_s1 it 050] rms=  20.532 mm  rollouts=51  snaps=0  pen=0.000 mm  t=  106.0s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=7.21e-26 keepout=+23.40 mm (edge +23.40 mm)  
+[P2_net_state_adam_s1 it 060] rms=  19.283 mm  rollouts=61  snaps=0  pen=0.000 mm  t=  126.7s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=1.58e-26 keepout=+24.18 mm (edge +24.18 mm)  
+[P2_net_state_adam_s1 it 070] rms=  18.110 mm  rollouts=71  snaps=0  pen=0.000 mm  t=  147.2s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=4.18e-27 keepout=+24.93 mm (edge +24.93 mm)  
+[P2_net_state_adam_s1 it 080] rms=  16.993 mm  rollouts=81  snaps=0  pen=0.000 mm  t=  167.6s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=6.5e-27 keepout=+25.52 mm (edge +25.52 mm)  
+[P2_net_state_adam_s1 it 090] rms=  15.928 mm  rollouts=91  snaps=0  pen=0.000 mm  t=  188.1s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=8.93e-26 keepout=+24.10 mm (edge +24.10 mm)  
+[P2_net_state_adam_s1 it 100] rms=  14.932 mm  rollouts=101  snaps=0  pen=0.013 mm  t=  209.1s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=1.55e-24 keepout=+22.62 mm (edge +22.62 mm)  
+[P2_net_state_adam_s1 it 110] rms=  14.009 mm  rollouts=111  snaps=0  pen=0.048 mm  t=  231.3s  L_pen=0 L_stretch=0 stretch=0.01 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=2.82e-23 keepout=+21.12 mm (edge +21.12 mm)  
+[P2_net_state_adam_s1 it 120] rms=  13.160 mm  rollouts=121  snaps=0  pen=0.088 mm  t=  253.0s  L_pen=0 L_stretch=0 stretch=0.03 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=5.8e-22 keepout=+19.57 mm (edge +19.57 mm)  
+[P2_net_state_adam_s1 it 130] rms=  12.388 mm  rollouts=131  snaps=0  pen=0.129 mm  t=  275.3s  L_pen=0 L_stretch=0 stretch=0.06 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=1.4e-20 keepout=+17.94 mm (edge +17.94 mm)  
+[P2_net_state_adam_s1 it 140] rms=  11.698 mm  rollouts=141  snaps=0  pen=0.193 mm  t=  298.9s  L_pen=1.15e-08 L_stretch=0 stretch=0.16 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=3.76e-19 keepout=+16.25 mm (edge +16.25 mm)  
+[P2_net_state_adam_s1 it 150] rms=  11.284 mm  rollouts=151  snaps=0  pen=0.161 mm  t=  323.7s  L_pen=6.88e-10 L_stretch=0 stretch=0.12 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=2.21e-17 keepout=+14.25 mm (edge +14.25 mm)  
+[P2_net_state_adam_s1 it 160] rms=  10.955 mm  rollouts=161  snaps=0  pen=0.192 mm  t=  346.8s  L_pen=1.1e-08 L_stretch=0 stretch=0.16 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=1.36e-09 keepout=+13.00 mm (edge +13.00 mm)  
+[P2_net_state_adam_s1 it 170] rms=  11.750 mm  rollouts=171  snaps=0  pen=0.085 mm  t=  370.0s  L_pen=0 L_stretch=0 stretch=0.03 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=2.82e-08 keepout=+10.72 mm (edge +10.72 mm)  
+[P2_net_state_adam_s1 it 180] rms=  12.632 mm  rollouts=181  snaps=0  pen=0.013 mm  t=  392.7s  L_pen=0 L_stretch=0 stretch=0.01 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=6.47e-08 keepout=+9.69 mm (edge +9.69 mm)  
+[P2_net_state_adam_s1 it 190] rms=  12.232 mm  rollouts=191  snaps=0  pen=0.052 mm  t=  415.1s  L_pen=0 L_stretch=0 stretch=0.01 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=4.24e-08 keepout=+10.27 mm (edge +10.27 mm)  
+[P2_net_state_adam_s1 it 200] rms=  11.534 mm  rollouts=201  snaps=0  pen=0.093 mm  t=  437.4s  L_pen=0 L_stretch=0 stretch=0.03 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=1.74e-08 keepout=+11.23 mm (edge +11.23 mm)  
+[P2_net_state_adam_s1 it 210] rms=  10.998 mm  rollouts=211  snaps=0  pen=0.134 mm  t=  459.9s  L_pen=0 L_stretch=0 stretch=0.07 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=6.94e-09 keepout=+11.96 mm (edge +11.96 mm)  
+[P2_net_state_adam_s1 it 220] rms=  10.650 mm  rollouts=221  snaps=0  pen=0.185 mm  t=  482.4s  L_pen=7.69e-09 L_stretch=0 stretch=0.15 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=3.93e-09 keepout=+12.29 mm (edge +12.29 mm)  
+[P2_net_state_adam_s1 it 230] rms=  10.412 mm  rollouts=231  snaps=0  pen=0.277 mm  t=  504.5s  L_pen=2.5e-07 L_stretch=2.95e-06 stretch=0.32 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=3.66e-09 keepout=+12.25 mm (edge +12.25 mm)  
+[P2_net_state_adam_s1 it 240] rms=  10.418 mm  rollouts=241  snaps=0  pen=0.214 mm  t=  526.8s  L_pen=2.92e-08 L_stretch=0 stretch=0.19 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=1.11e-08 keepout=+11.35 mm (edge +11.35 mm)  
+[P2_net_state_adam_s1] stopped: rollout budget (250) used
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0251/P2/P2_net_state_adam_s1_path.{pdf,svg}  3.50 x 3.81 in (88.9 x 96.9 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0251/P2/P2_net_state_adam_s1_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0251/P2/P2_net_state_adam_s1_rms.{pdf,svg}  3.50 x 1.82 in (88.9 x 46.2 mm), font: Times New Roman
+[P2_net_state_adam_s1] final rms 10.297 mm (best 10.297 mm), solved False, 249 updates, 250 rollouts, 0 failed (0 by the snap rule), 547s -> /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0251/P2

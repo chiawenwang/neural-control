@@ -1,0 +1,13 @@
+Task: 3D path tracking, target P1 -- P1, planar 30 cm: the mid node along an arc about the fixed end, the rod pressed onto pegs A and B from mid-path to the end
+Trajectory: net (P = 4678), init hold (fit rms 0.00e+00)
+Objective: trajectory (mid node, 200 terms); snap-through: rejected (infeasible trial); state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Gradient: proxy   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1};  stability penalty (onset 4e-06, weight 0.0001)
+Stop: rms <= 0.1 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Initial trajectory: rms 35.37 mm, max 60.84 mm, contact 0 % of the steps, snaps 0
+[P1_net_proxy_lbfgs_s3 it 001] rms=  19.454 mm  rollouts=5  snaps=0  pen=0.029 mm  t=   11.2s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=0  box: projected +0 (0 trials)  L_bnd=0 keepout=+87.26 mm (edge +87.26 mm)  alpha=0.0845 ls=4
+[P1_net_proxy_lbfgs_s3 it 002] rms=  17.024 mm  rollouts=25  snaps=0  pen=0.030 mm  t=   80.9s  L_pen=0 L_stretch=0 stretch=0.00 %  L_stab=4.81e-07  box: projected +0 (0 trials)  L_bnd=0 keepout=+88.66 mm (edge +88.66 mm)  alpha=0.494 ls=20
+[P1_net_proxy_lbfgs_s3] stopped: 20 failed rollouts (last: snap at step 105 (descent))
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_lbfgs_s3_path.{pdf,svg}  3.50 x 2.93 in (88.9 x 74.3 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_lbfgs_s3_error.{pdf,svg}  3.50 x 1.49 in (88.9 x 37.8 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1/P1_net_proxy_lbfgs_s3_rms.{pdf,svg}  3.50 x 1.78 in (88.9 x 45.2 mm), font: Times New Roman
+[P1_net_proxy_lbfgs_s3] final rms 17.024 mm (best 17.024 mm), solved False, 2 updates, 34 rollouts, 20 failed (20 by the snap rule), 103s -> /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0214/P1

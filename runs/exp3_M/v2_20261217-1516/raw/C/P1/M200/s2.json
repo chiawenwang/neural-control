@@ -1,0 +1,1007 @@
+{
+ "scene": "P1",
+ "seed": 2,
+ "M": 200,
+ "dlam": 0.005,
+ "native_M": 200,
+ "P": 4678,
+ "N_free": 109,
+ "tol": 8.72664625997165e-10,
+ "tol_factor": 0.001,
+ "hs": [
+  0.0001,
+  1e-05,
+  1e-06,
+  1e-07,
+  1e-08
+ ],
+ "n_dirs": 4,
+ "fingerprints": {
+  "xi": "aba389e2fedc47d1",
+  "u0": "0abe340850203d3e",
+  "checkpoint": "9145bfac4103b4aa",
+  "pegs": "f30f46aa63724700",
+  "model": "5dbf906e83b9f783",
+  "N_free": 109,
+  "task": "d52a9c7d594e00c4"
+ },
+ "init_info": {
+  "init": "hold",
+  "fit_rms_pose": 0.0,
+  "fit_max_pos": 0.0,
+  "fit_max_ang": 0.0,
+  "fit_iters": 0,
+  "fit_method": "piecewise_tanh_least_squares",
+  "fit_rate_jump_steps": [],
+  "calibration": {
+   "attempt": null,
+   "scale": null,
+   "rms": null,
+   "rms_band": null
+  }
+ },
+ "xi_from": "/home/sciarm20/neural-control/runs/exp2_P/v3_20261217-0214/P1/P1_net_state_lbfgs_s2.npz",
+ "setup_time": 2.300028085708618,
+ "reference": {
+  "note": "P1 reference: the M=200 reference p(k/200) is kept; other M sample the cubic spline (scipy CubicSpline, not-a-knot) through p(0)=m0 (start mid node) and those points; loss sum_k dlam |x_mid,k - p(lambda_k)|^2, dlam=1/M.",
+  "m0_vs_start_mid": 0.0,
+  "interpolated": false
+ },
+ "ok": true,
+ "loss": 6.474227087066276e-06,
+ "rms": 0.0023644221289104666,
+ "rms_online": 0.002364422128910348,
+ "snaps": 0,
+ "snap_steps": [],
+ "onset": [
+  85,
+  71
+ ],
+ "final_touching": [
+  true,
+  true
+ ],
+ "newton_iterations": 1351,
+ "max_substeps": 64,
+ "base_times": {
+  "reverse_state": 8.811720371246338,
+  "reverse_frozen": 8.715595245361328,
+  "online": 8.672806739807129
+ },
+ "gnorm_state": 0.07324905762673015,
+ "gnorm_state_reverse": 0.07324905497688614,
+ "gnorm_frozen": 28.024974711303088,
+ "online_vs_reverse_rel": 6.230466790299612e-08,
+ "bias_rel": 383.2599394716179,
+ "bias_rel_reverse": 383.2599532752802,
+ "cos": -0.6607708755623601,
+ "angle_deg": 131.35869067131821,
+ "penalties": {
+  "loss_pen": 0.0,
+  "loss_stretch": 0.0,
+  "loss_stab": 8.837350833847728e-07
+ },
+ "ws_projected": 0.0,
+ "online_record_bitwise": true,
+ "frozen": {
+  "bound": 4333827.7659550095,
+  "bound_costate": 395.6889238874095,
+  "bias_actual": 28.073429387899814,
+  "bound_holds": true,
+  "bound_over_actual": 154374.71874465654,
+  "max_dD": 3797.060631656283,
+  "max_dD_to_last": 3754.2116567754933,
+  "e_rate_median": 2.74703919909825,
+  "e_rate_max": 55.85085872839582,
+  "e_rate_last": 0.0,
+  "reconstruct_state_rel": 2.1445431647441172e-13,
+  "reconstruct_frozen_rel": 7.258410657892881e-15,
+  "clipped_entries": 0,
+  "penalty_rows": 0.9999998275609402,
+  "penalty_direct": 1.3344202759940498
+ },
+ "analysis_time": 0.2795281410217285,
+ "fd_time": 311.63620138168335,
+ "dirs": [
+  {
+   "dir": 0,
+   "h": 0.0001,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "unstable at step 137",
+   "reason_m": "snap at step 127 (descent)",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": null,
+   "loss_p": null,
+   "snaps_m": [
+    127
+   ],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 0,
+   "h": 1e-05,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "snap at step 127 (descent)",
+   "reason_m": "unstable at step 127",
+   "snaps_p": [
+    127
+   ],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": null,
+   "loss_p": null,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 0,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023644564688083645,
+   "loss_p": 6.472736308321078e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.002364387775067796,
+   "loss_m": 6.475720696155154e-06,
+   "fd": -0.0014921939170379536,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 0.00015489843629015593,
+   "online": -0.0014829015364609954,
+   "online_relerr": 0.006227327742632645,
+   "online_relerr_gnorm": 0.0001268600699863084,
+   "reverse_state": -0.001482901415341445,
+   "reverse_state_relerr": 0.006227408911406346,
+   "reverse_state_relerr_gnorm": 0.0001268617235168014,
+   "reverse_frozen": 0.7903848486302694,
+   "reverse_frozen_relerr": 530.6797149523336,
+   "reverse_frozen_relerr_gnorm": 10.810747171419369
+  },
+  {
+   "dir": 0,
+   "h": 1e-07,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.002364425563527233,
+   "loss_p": 6.474077155035799e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.0023644186941541626,
+   "loss_m": 6.474376942960228e-06,
+   "fd": -0.001498939622144399,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 1.5489844529015595e-05,
+   "online": -0.0014829015364609954,
+   "online_relerr": 0.010699620882967506,
+   "online_relerr_gnorm": 0.00021895279206364827,
+   "reverse_state": -0.001482901415341445,
+   "reverse_state_relerr": 0.010699701686455905,
+   "reverse_state_relerr_gnorm": 0.00021895444559414127,
+   "reverse_frozen": 0.7903848486302694,
+   "reverse_frozen_relerr": 528.295987746015,
+   "reverse_frozen_relerr_gnorm": 10.810839264141448
+  },
+  {
+   "dir": 0,
+   "h": 1e-08,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023644224723784525,
+   "loss_p": 6.474216486107052e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.002364421785441133,
+   "loss_m": 6.474243031017496e-06,
+   "fd": -0.001327245522205061,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 1.5489853529015596e-06,
+   "online": -0.0014829015364609954,
+   "online_relerr": 0.11727748306683336,
+   "online_relerr_gnorm": 0.002125024120434994,
+   "reverse_state": -0.001482901415341445,
+   "reverse_state_relerr": 0.11727739181050711,
+   "reverse_state_relerr_gnorm": 0.002125022466904501,
+   "reverse_frozen": 0.7903848486302694,
+   "reverse_frozen_relerr": 596.5076400010291,
+   "reverse_frozen_relerr_gnorm": 10.808495287228949
+  },
+  {
+   "dir": 1,
+   "h": 0.0001,
+   "ok_p": true,
+   "ok_m": false,
+   "reason_p": "",
+   "reason_m": "snap at step 127 (descent)",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023574982336092387,
+   "loss_p": 6.7022459387980824e-06,
+   "snaps_m": [
+    127
+   ],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 1,
+   "h": 1e-05,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "snap at step 137 (descent)",
+   "reason_m": "snap at step 127 (descent)",
+   "snaps_p": [
+    137
+   ],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": null,
+   "loss_p": null,
+   "snaps_m": [
+    127
+   ],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 1,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023643545222443284,
+   "loss_p": 6.476199007691685e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.0023644897028519954,
+   "loss_m": 6.4722541370461995e-06,
+   "fd": 0.001972435322742637,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 0.00015489843629015593,
+   "online": 0.0019637138153718783,
+   "online_relerr": 0.004421694982947145,
+   "online_relerr_gnorm": 0.00011906647885086491,
+   "reverse_state": 0.001963713619752816,
+   "reverse_state_relerr": 0.004421794159361158,
+   "reverse_state_relerr_gnorm": 0.00011906914945262444,
+   "reverse_frozen": -1.1423232440984632,
+   "reverse_frozen_relerr": 580.143574913312,
+   "reverse_frozen_relerr_gnorm": 15.621984998802604
+  },
+  {
+   "dir": 1,
+   "h": 1e-07,
+   "ok_p": true,
+   "ok_m": false,
+   "reason_p": "",
+   "reason_m": "unstable at step 137",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.002364415369717684,
+   "loss_p": 6.474427262475048e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 1,
+   "h": 1e-08,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023644214530059438,
+   "loss_p": 6.474249357082235e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.0023644228048117083,
+   "loss_m": 6.474209398000483e-06,
+   "fd": 0.0019979540876011344,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 1.5489853529015596e-06,
+   "online": 0.0019637138153718783,
+   "online_relerr": 0.01713766719753159,
+   "online_relerr_gnorm": 0.0004674500032988972,
+   "reverse_state": 0.001963713619752816,
+   "reverse_state_relerr": 0.017137765107220003,
+   "reverse_state_relerr_gnorm": 0.0004674526739006567,
+   "reverse_frozen": -1.1423232440984632,
+   "reverse_frozen_relerr": 572.7464936694347,
+   "reverse_frozen_relerr_gnorm": 15.622333382327053
+  },
+  {
+   "dir": 2,
+   "h": 0.0001,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "snap at step 137 (descent)",
+   "reason_m": "snap at step 127 (descent)",
+   "snaps_p": [
+    137
+   ],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": null,
+   "loss_p": null,
+   "snaps_m": [
+    127
+   ],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 2,
+   "h": 1e-05,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "unstable at step 137",
+   "reason_m": "snap at step 127 (descent)",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": null,
+   "loss_p": null,
+   "snaps_m": [
+    127
+   ],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 2,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.002364399253654343,
+   "loss_p": 6.4760370556755865e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.002364444990686313,
+   "loss_m": 6.4724239586348105e-06,
+   "fd": 0.0018065485203879914,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 0.00015489843629015593,
+   "online": 0.0017994106488221984,
+   "online_relerr": 0.003951109801501488,
+   "online_relerr_gnorm": 9.744659927458563e-05,
+   "reverse_state": 0.0017994105401092659,
+   "reverse_state_relerr": 0.00395116997864664,
+   "reverse_state_relerr_gnorm": 9.74480834292773e-05,
+   "reverse_frozen": -0.6899802754922637,
+   "reverse_frozen_relerr": 382.9328779190924,
+   "reverse_frozen_relerr_gnorm": 9.444310226323019
+  },
+  {
+   "dir": 2,
+   "h": 1e-07,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023644198419926284,
+   "loss_p": 6.474408182379355e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.002364424415693264,
+   "loss_m": 6.474045932403795e-06,
+   "fd": 0.0018112498777990555,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 1.5489844529015595e-05,
+   "online": 0.0017994106488221984,
+   "online_relerr": 0.006536496770530363,
+   "online_relerr_gnorm": 0.00016162977873638407,
+   "reverse_state": 0.0017994105401092659,
+   "reverse_state_relerr": 0.006536556791477151,
+   "reverse_state_relerr_gnorm": 0.00016163126289107574,
+   "reverse_frozen": -0.6899802754922637,
+   "reverse_frozen_relerr": 381.9415166562743,
+   "reverse_frozen_relerr_gnorm": 9.444374409502482
+  },
+  {
+   "dir": 2,
+   "h": 1e-08,
+   "ok_p": true,
+   "ok_m": false,
+   "reason_p": "",
+   "reason_m": "unstable at step 127",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.002364421900224692,
+   "loss_p": 6.47424648032226e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 3,
+   "h": 0.0001,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "snap at step 127 (descent)",
+   "reason_m": "snap at step 127 (descent)",
+   "snaps_p": [
+    127
+   ],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": null,
+   "loss_p": null,
+   "snaps_m": [
+    127
+   ],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 3,
+   "h": 1e-05,
+   "ok_p": false,
+   "ok_m": false,
+   "reason_p": "unstable at step 127",
+   "reason_m": "unstable at step 127",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": null,
+   "loss_p": null,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": null,
+   "loss_m": null,
+   "fd": null,
+   "same_branch": false
+  },
+  {
+   "dir": 3,
+   "h": 1e-06,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023644327603607415,
+   "loss_p": 6.474637914481554e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.0023644114976005015,
+   "loss_m": 6.473813394597928e-06,
+   "fd": 0.0004122599418131056,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 0.00015489843629015593,
+   "online": 0.00041586647554730816,
+   "online_relerr": 0.008748203180598053,
+   "online_relerr_gnorm": 4.923658885252986e-05,
+   "reverse_state": 0.0004158664897376917,
+   "reverse_state_relerr": 0.008748237601559383,
+   "reverse_state_relerr_gnorm": 4.923678258039441e-05,
+   "reverse_frozen": 0.2044510444867482,
+   "reverse_frozen_relerr": 494.9275053200155,
+   "reverse_frozen_relerr_gnorm": 2.7855482535310734
+  },
+  {
+   "dir": 3,
+   "h": 1e-07,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.0023644231920491167,
+   "loss_p": 6.474268961171544e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.0023644210657731376,
+   "loss_m": 6.474185568075189e-06,
+   "fd": 0.00041696548177333687,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 1.5489844529015595e-05,
+   "online": 0.00041586647554730816,
+   "online_relerr": 0.0026357247159997078,
+   "online_relerr_gnorm": 1.5003690991208859e-05,
+   "reverse_state": 0.0004158664897376917,
+   "reverse_state_relerr": 0.0026356906834859033,
+   "reverse_state_relerr_gnorm": 1.5003497263344307e-05,
+   "reverse_frozen": 0.2044510444867482,
+   "reverse_frozen_relerr": 489.3308629223369,
+   "reverse_frozen_relerr_gnorm": 2.7854840132512293
+  },
+  {
+   "dir": 3,
+   "h": 1e-08,
+   "ok_p": true,
+   "ok_m": true,
+   "reason_p": "",
+   "reason_m": "",
+   "snaps_p": [],
+   "onset_p": [
+    85,
+    71
+   ],
+   "rms_p": 0.00236442223522415,
+   "loss_p": 6.474235273808014e-06,
+   "snaps_m": [],
+   "onset_m": [
+    85,
+    71
+   ],
+   "rms_m": 0.002364422022596598,
+   "loss_m": 6.474219147741058e-06,
+   "fd": 0.0008063033477838415,
+   "same_branch": true,
+   "branch_checks_p": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "branch_checks_m": {
+    "snaps": true,
+    "onset": true,
+    "rms": true
+   },
+   "rms_tol": 1.5489853529015596e-06,
+   "online": 0.00041586647554730816,
+   "online_relerr": 0.48423074678985945,
+   "online_relerr_gnorm": 0.005330264782738374,
+   "reverse_state": 0.0004158664897376917,
+   "reverse_state_relerr": 0.48423072919054827,
+   "reverse_state_relerr_gnorm": 0.005330264589010509,
+   "reverse_frozen": 0.2044510444867482,
+   "reverse_frozen_relerr": 252.56591293920638,
+   "reverse_frozen_relerr_gnorm": 2.7801687521594824
+  }
+ ],
+ "off_branch": [
+  {
+   "dir": 0,
+   "h": 0.0001,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "unstable at step 137",
+   "reason_m": "snap at step 127 (descent)"
+  },
+  {
+   "dir": 0,
+   "h": 1e-05,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "snap at step 127 (descent)",
+   "reason_m": "unstable at step 127"
+  },
+  {
+   "dir": 1,
+   "h": 0.0001,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "",
+   "reason_m": "snap at step 127 (descent)"
+  },
+  {
+   "dir": 1,
+   "h": 1e-05,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "snap at step 137 (descent)",
+   "reason_m": "snap at step 127 (descent)"
+  },
+  {
+   "dir": 1,
+   "h": 1e-07,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "",
+   "reason_m": "unstable at step 137"
+  },
+  {
+   "dir": 2,
+   "h": 0.0001,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "snap at step 137 (descent)",
+   "reason_m": "snap at step 127 (descent)"
+  },
+  {
+   "dir": 2,
+   "h": 1e-05,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "unstable at step 137",
+   "reason_m": "snap at step 127 (descent)"
+  },
+  {
+   "dir": 2,
+   "h": 1e-08,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "",
+   "reason_m": "unstable at step 127"
+  },
+  {
+   "dir": 3,
+   "h": 0.0001,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "snap at step 127 (descent)",
+   "reason_m": "snap at step 127 (descent)"
+  },
+  {
+   "dir": 3,
+   "h": 1e-05,
+   "checks_p": null,
+   "checks_m": null,
+   "reason_p": "unstable at step 127",
+   "reason_m": "unstable at step 127"
+  }
+ ],
+ "repro": {
+  "batch_check": "/home/sciarm20/neural-control/runs/exp2_P/v3_20261217-0214/checks/P1/check_P1_net_s2_final.json",
+  "h": 1e-06,
+  "tol": 1e-06,
+  "dirs": [
+   {
+    "dir": 0,
+    "fd": 0.0,
+    "reverse_state": 0.0,
+    "reverse_frozen": 0.0,
+    "reverse_state_relerr": 0.0,
+    "reverse_frozen_relerr": 0.0,
+    "online_vs_batch_state": 8.16774123465323e-08,
+    "online_relerr_vs_batch_state_relerr": 1.3034116573257042e-05,
+    "batch": {
+     "fd": -0.0014921939170379536,
+     "state": -0.001482901415341445,
+     "proxy": 0.7903848486302694,
+     "state_relerr": 0.006227408911406346,
+     "proxy_relerr": 530.6797149523336
+    },
+    "now": {
+     "fd": -0.0014921939170379536,
+     "reverse_state": -0.001482901415341445,
+     "reverse_frozen": 0.7903848486302694,
+     "reverse_state_relerr": 0.006227408911406346,
+     "reverse_frozen_relerr": 530.6797149523336
+    }
+   },
+   {
+    "dir": 1,
+    "fd": 0.0,
+    "reverse_state": 0.0,
+    "reverse_frozen": 0.0,
+    "reverse_state_relerr": 0.0,
+    "reverse_frozen_relerr": 0.0,
+    "online_vs_batch_state": 9.961689943672049e-08,
+    "online_relerr_vs_batch_state_relerr": 2.242899837449679e-05,
+    "batch": {
+     "fd": 0.001972435322742637,
+     "state": 0.001963713619752816,
+     "proxy": -1.1423232440984632,
+     "state_relerr": 0.004421794159361158,
+     "proxy_relerr": 580.143574913312
+    },
+    "now": {
+     "fd": 0.001972435322742637,
+     "reverse_state": 0.001963713619752816,
+     "reverse_frozen": -1.1423232440984632,
+     "reverse_state_relerr": 0.004421794159361158,
+     "reverse_frozen_relerr": 580.143574913312
+    }
+   },
+   {
+    "dir": 2,
+    "fd": 0.0,
+    "reverse_state": 0.0,
+    "reverse_frozen": 0.0,
+    "reverse_state_relerr": 0.0,
+    "reverse_frozen_relerr": 0.0,
+    "online_vs_batch_state": 6.041585847870018e-08,
+    "online_relerr_vs_batch_state_relerr": 1.5230209147562135e-05,
+    "batch": {
+     "fd": 0.0018065485203879914,
+     "state": 0.0017994105401092659,
+     "proxy": -0.6899802754922637,
+     "state_relerr": 0.00395116997864664,
+     "proxy_relerr": 382.9328779190924
+    },
+    "now": {
+     "fd": 0.0018065485203879914,
+     "reverse_state": 0.0017994105401092659,
+     "reverse_frozen": -0.6899802754922637,
+     "reverse_state_relerr": 0.00395116997864664,
+     "reverse_frozen_relerr": 382.9328779190924
+    }
+   },
+   {
+    "dir": 3,
+    "fd": 0.0,
+    "reverse_state": 0.0,
+    "reverse_frozen": 0.0,
+    "reverse_state_relerr": 0.0,
+    "reverse_frozen_relerr": 0.0,
+    "online_vs_batch_state": 3.412245002828467e-08,
+    "online_relerr_vs_batch_state_relerr": 3.9346166504835224e-06,
+    "batch": {
+     "fd": 0.0004122599418131056,
+     "state": 0.0004158664897376917,
+     "proxy": 0.2044510444867482,
+     "state_relerr": 0.008748237601559383,
+     "proxy_relerr": 494.9275053200155
+    },
+    "now": {
+     "fd": 0.0004122599418131056,
+     "reverse_state": 0.0004158664897376917,
+     "reverse_frozen": 0.2044510444867482,
+     "reverse_state_relerr": 0.008748237601559383,
+     "reverse_frozen_relerr": 494.9275053200155
+    }
+   }
+  ],
+  "versions": {
+   "batch": {
+    "python": "3.14.7",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1"
+   },
+   "now": {
+    "python": "3.14.7",
+    "numpy": "2.5.2",
+    "scipy": "1.18.1"
+   }
+  },
+  "max_rel_diff": 0.0,
+  "pass": true
+ },
+ "time": 349.200252532959
+}

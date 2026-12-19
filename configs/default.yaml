@@ -128,6 +128,17 @@ materials:
     rho_al: 1200
     poisson: 0.45
 
+  # Thin cord, 2 mm solid (the planar 30 cm scenes, configs/task_path_P*_planar30.yaml).
+  # EI = 7.85e-5 N*m^2, mu = 3.77e-3 kg/m: mu g L^3 / EI = 12.7 at L = 0.30 m.
+  # E and rho are ASSUMED, carried over from tpu_cord_8mm, not measured.
+  # TODO: calibrate EI from static shapes of the real cord (manuscript Sec. VIII-A).
+  cord_2mm:
+    R_outer: 0.001
+    r_inner: 0.0
+    E_al: 1.0e+8
+    rho_al: 1200
+    poisson: 0.45
+
 # Physical / geometric parameters of the manipulated object (elastic rod).
 rod:
   material: soft_strip  # which entry of `materials:` above to use.
@@ -186,6 +197,11 @@ start:
   # --- end poses, 6 entries each: (x, y, z, theta, phi, yaw) ---
   u_left:  [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]    # left-end pose, held fixed
   u_right: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]    # right gripper's initial pose
+  # P only (scripts/train_path.py make_env): > 0 builds the start by planar
+  # continuation -- the straight rod along the left end's tangent, the gripper
+  # moved linearly to u_right in this many quasi-static steps, the pegs added
+  # only then. null: the settle of newton.initial_equilibrium.
+  approach_steps: null
 
 # Control task definition.
 # What the rod is asked to do.
@@ -224,6 +240,14 @@ task:
   # (p(t) = m0 + (dx t, dy t, amp sin(2 pi periods t)), t = lambda), and
   # the common initialization: the designed (tracker) motion plus
   # lambda*e + sin(pi lambda)*b, scaled into rms_band of tracking RMS.
+  # A circular arc in the x-z plane about a given center (path_tracking.reference_path):
+  #   P1: {kind: arc, center: [0.0, 0.0], sweep_deg: -25.0, timing: const, build: path}
+  # (R = |m0 - center|, angle atan2(z - cz, x - cx) + sweep * s(lambda);
+  # timing dwell_minjerk with dwell: [la, lb] holds m0 before la and the end
+  # after lb, minimum jerk between). build: ffb designs the motion as a given
+  # gripper path (gripper_path: [[x, z, phi], ...], clamped cubic spline in
+  # chord length) plus a per-step correction onto the target
+  # (path_tracking.ffb_track).
   path_targets: {}
   # P: build the start as a shape scene of S (train_shape._make_env: the
   # targets' initial_approach, pegs present while settling), so that P starts
@@ -235,6 +259,8 @@ task:
     require_contact: true      # the initial trajectory must touch every peg on the way
     side_sequence: false       # the rod's side of each peg, step by step, as on the designed motion
     twist_branch: false        # no one-step sign flip of the total twist (> 0.3 rad), as on the designed motion
+    # scales of e and b: end_pos/bump_pos a number or [x, y, z], end_ang/bump_ang
+    # a number or [theta, phi]; a zero leaves that component unperturbed
     end_pos: 0.02
     end_ang: 0.05
     end_yaw: 0.05
@@ -249,6 +275,8 @@ task:
     angle_scale: 0.2           # [m per rad]
     max_step: 0.03             # [m] largest position move per step
     alphas: [1.0, 0.5, 0.25]   # trial step lengths (quasi-static steps)
+    dofs: null                 # gripper components the tracker moves, e.g. [x, z, phi]; null: all six
+    ffb_cap: 0.003             # [m] build: ffb, largest correction per step (inf-norm of du / W)
   # Design criteria of a target (paper Appendix C), read by `train_shape.py
   # targets` (S) and `train_path.py targets` (P); distances in metres, so a
   # scene with another rod length sets its own.
@@ -259,7 +287,9 @@ task:
     mid_clearance: 0.015       # [m] P: mid node to every peg surface along the reference
     min_contact_fraction: 0.30 # P: steps with the required pegs touched
     e_fit_ratio: 0.4           # e_fit <= ratio * train.solve_rms (regular targets)
-    max_bend_strain: 0.05      # r |kappa| on every step of the designed motion
+    max_bend_strain: 0.05      # r |kappa| on every step of the designed motion; null: reported only
+    max_stretch: null          # P: largest edge elongation (|e| / deltaL - 1) on the designed motion; null: off
+    max_out_of_plane: null     # [m] P: largest |y| of any node on the designed motion; null: off
 
 # Rigid peg: a cylinder whose axis is parallel to y, i.e. perpendicular to the
 # vertical x-z plane (contact.PegObstacle, built by env_factory.attach_peg; see
@@ -318,6 +348,9 @@ greedy:
   time_limit: null          # [s] stop a run after this wall time (null: no limit)
   max_retreats: 0           # homotopy: on a stall before lam = 1, step lam back by
   retreat: 0.05             #   `retreat`, halve dlam and retry, at most max_retreats times
+  bounds: null              # [lo, hi] over the gripper's controls: held in that box (components
+                            #   pushing out of it are held, trials clipped). train_shape greedy sets
+                            #   it to the workspace box when train.workspace is project or reject
 
 # Equilibrium (Newton-Raphson) solver.
 #
@@ -409,6 +442,20 @@ newton:
                               # to a stable state. Same equilibrium, fewer iterations.
   snap_disp_ratio: 10.0       # kappa of eq. (23)
   snap_disp_eps: 0.05         # epsilon of eq. (23), as a fraction of rod_length
+  slip_energy: null           # a descent is a snap only if its energy drop exceeds this times
+                              # m g L (rod weight x length) or the mid node moves by more than
+  slip_mid_jump: null         # this many rod lengths during it; otherwise it is a slip: the step
+                              # is accepted and the slip counted (info["slips"]). null (both):
+                              # every descent is a snap. Used by the planar30 scenes, where the
+                              # polygonal rod hops a vertex over a peg (1e-7 J, 0.1 mm).
+  slip_out_of_plane: null     # with the two above: a descent after which (or at the end of its
+                              # step) a node is farther than this many rod lengths from y = 0 is a
+                              # snap however small (the onset of an out-of-plane instability)
+  slip_lookahead_steps: null  # with slip_lookahead_deviation: after a slip, the slip step and this many
+  slip_lookahead_deviation: null  # steps after it are compared with the rod moved on by its trend
+                              # before the slip (X_{k-1} + (j + 1) (X_{k-1} - X_{k-2})); a node farther
+                              # than this [m] from it makes the slip a snap (traj_opt.rollout only:
+                              # greedy's own steps do not apply it, its replay does). null: off
 
 # Optimization / training.
 train:
@@ -443,6 +490,11 @@ train:
   # scripts' --optimizer flag overrides it.
   optimizer: adam
   param: net                  # net (the policy network, float64) | rates (direct rates)
+  dofs: null                  # P: the gripper components training moves (x y z theta phi yaw); the others'
+                              # rates are held at 0 (traj_opt.MaskedRates); null: all
+  rate_scale: null            # net only (task P): the rate is rate_scale * network output, a
+                              # diagonal preconditioner (same commands, same problem):
+                              # {position: a, angle: b} or 6 numbers (x y z theta phi yaw); null = 1
   init: designed              # designed (task.shape_init) | random
   stop_margin: 5.0e-5         # [m] with stop_rms: null, stop at e_fit + stop_margin, e_fit the
                               # target's regular-fit residual (targets/<name>.json)
@@ -452,7 +504,18 @@ train:
   solve_rms: 5.0e-3           # [m] "solved" threshold of the evaluation
   max_penetration: 5.0e-4     # [m] admissible penetration of the rod surface
   penetration_limit: null  # [m] optional rollout rejection limit
-  workspace: reject           # reject | record
+  workspace: reject           # reject | record | project: a command outside the box is an
+                              # infeasible trial | rolled out as it is | clipped to the box and
+                              # rolled out (the gradient through the clip, 0 on a clipped part)
+  count_workspace_failures: true   # a trial rejected for the box counts toward max_failures
+  count_collision_failures: true   # a trial rejected for the gripper collision layer / keepout (before any
+                                   # simulation) counts toward max_failures
+  stability_margin: null     # P: a trial with a step whose free Hessian has an eigenvalue below
+                              # this is infeasible (too close to a fold); null: off
+  stability_penalty: null    # P: {onset, weight}: w dlam sum_k sum over the free-Hessian eigenvalues
+                              # below the onset of ((onset - lambda) / onset)^2; null: off
+  robust_command_step: null  # robustness replays: the step along each direction moves the
+                              # gripper commands by this much (m / rad); null: 1e-6 |xi|
   reject_snap: false          # true: a rollout with a snap flag is infeasible (trajectory objectives)
   # The gripper keepout of the pegs (a target spec's gripper_keepout margin;
   # src/contact.py: gripper_keepout, keepout_penalty).
@@ -468,6 +531,34 @@ train:
     samples: [0.0, 0.5, 1.0]  # points along the clamped edge, fractions of deltaL from the gripper
     offset: 0.0               # [m] moves the penalty's onset outward (e.g. 2-3 eps)
     hard_margin: 0.0          # [m] still rejected: edge within peg + rod radius + hard_margin; null: none
+    # Buffer layer (P, penalty only; contact.keepout_near_penalty): with d the
+    # distance of an edge sample from a peg axis and r_p the peg radius,
+    #   l_near = weight ((f r_p - d) / r_p)^2  for d < f r_p (f = radius_factor),
+    # averaged over the samples, summed over the pegs, times dlam per step:
+    # zero value and slope at d = f r_p, = weight at the peg surface (d = r_p).
+    near:
+      enabled: false
+      radius_factor: 2.0      # f, on the distance from the peg's CENTER
+      weight: 1.0e-5          # [m^2] the task loss's unit
+  # Admissibility of P (scripts/train_path.py admissible), and the trial
+  # rejection of the trackers (path_tracking.track_reference / ffb_track):
+  max_stretch: null           # largest edge elongation |e| / deltaL - 1; null: off
+  max_out_of_plane: null      # [m] largest |y| of any node at any step; null: off
+  max_gripper_out_of_plane: null   # {position: [m], angle: [rad]}: the gripper's |y| and |theta|, |yaw| at every
+                                   # step (admissibility: gripper_in_plane); null: off
+  # Soft planarity of the gripper (P; traj_opt.PlanarPenalty), on the commands only:
+  #   L_plane = sum_k dlam [w_y (y_k - y_0)^2 + w_tilt ((th_k - th_0)^2 + (psi_k - psi_0)^2)
+  #                         + w_phi (phi_k - phi_0)^2]
+  planar_penalty:
+    enabled: false
+    w_y: 1.0                  # [-]
+    w_tilt: 0.04              # [m^2 / rad^2] theta and yaw
+    w_phi: 0.0                # [m^2 / rad^2]
+  # Soft state limits (task P, traj_opt.StatePenalty), h(g) = max(0, g - onset)^2 (value and
+  # slope 0 at the onset), summed over the edges and the steps, x weight x dlam; their gradient
+  # takes the task's adjoint solves.  null: off.
+  penetration_penalty: null   # {onset: [m], weight}: g the rod surface's penetration into a peg
+  stretch_penalty: null       # {onset: [-], weight}: g an edge's elongation |e| / deltaL - 1
   adam:
     lr: 1.0e-4
   lbfgs:

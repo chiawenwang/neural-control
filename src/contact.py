@@ -451,23 +451,60 @@ def keepout_penalty(u6, centers, radii, deltaL, eps, samples=(0.0, 0.5, 1.0), of
     of the keepout radius itself.  The weight and ``dlam`` are the caller's.
     """
     u = np.asarray(u6, dtype=float)
-    ca, sa, cb, sb = np.cos(u[3]), np.sin(u[3]), np.cos(u[4]), np.sin(u[4])
-    sL = np.asarray(samples, dtype=float) * deltaL
-    P = np.array([u[0], u[2]])[None, :] - sL[:, None] * np.array([ca * cb, sb])[None, :]
-    D = P[:, None, :] - np.asarray(centers, dtype=float)[None, :, :]          # (S, n, 2)
-    r = np.linalg.norm(D, axis=-1)
+    D, r = _edge_sample_offsets(u, centers, deltaL, samples)
     clear = r - np.asarray(radii, dtype=float)[None, :]
     d = clear - offset
     active = d < KEEPOUT_ACTIVE_CUTOFF * eps
     h = np.where(active, eps * np.logaddexp(0.0, -d / eps), 0.0)
     sig = 1.0 / (1.0 + np.exp(np.clip(d / eps, -700.0, 700.0)))
     dv_dp = (-h * sig / np.maximum(r, 1e-300))[..., None] * D                  # dvalue/dp_s per peg
-    gp = dv_dp.sum(axis=1)                                                     # (S, 2)
+    grad = _edge_sample_grad(u, dv_dp.sum(axis=1), deltaL, samples)
+    return float(0.5 * np.sum(h * h)), grad, float(clear.min())
+
+
+def keepout_near_penalty(u6, centers, radii, deltaL, factor=2.0, samples=(0.0, 0.5, 1.0)):
+    """Buffer layer around the pegs, one pose of the active gripper: ``(value, grad (6,), dist (n,))``.
+
+    The edge samples ``p_s`` of :func:`keepout_penalty`, at distance
+    ``d_so = |p_s - c_o|`` from the axis of peg ``o`` (radius ``r_o``)::
+
+        value = sum_o mean_s  ((f r_o - d_so) / r_o)^2   for d_so < f r_o (else 0)
+
+    zero with zero slope at ``d = f r_o``, 1 at the peg surface; the quadratic
+    continues inside, so the layer stays smooth where the collision layer
+    takes over.  ``dvalue/dd = -2 (f r_o - d) / r_o^2``.  ``dist`` is each
+    peg's smallest sample distance from its axis.  The weight and ``dlam``
+    are the caller's.
+    """
+    u = np.asarray(u6, dtype=float)
+    D, r = _edge_sample_offsets(u, centers, deltaL, samples)
+    rp = np.asarray(radii, dtype=float)[None, :]
+    gap = np.maximum(float(factor) * rp - r, 0.0) / rp                          # (S, n)
+    n_s = len(samples)
+    dv_dr = -2.0 * gap / rp / n_s
+    dv_dp = (dv_dr / np.maximum(r, 1e-300))[..., None] * D
+    grad = _edge_sample_grad(u, dv_dp.sum(axis=1), deltaL, samples)
+    return float(np.sum(gap * gap) / n_s), grad, r.min(axis=0)
+
+
+def _edge_sample_offsets(u, centers, deltaL, samples):
+    """Offsets ``D`` (S, n, 2) of the clamped edge's x-z samples from the peg axes, and their norms."""
+    ca, sa, cb, sb = np.cos(u[3]), np.sin(u[3]), np.cos(u[4]), np.sin(u[4])
+    sL = np.asarray(samples, dtype=float) * deltaL
+    P = np.array([u[0], u[2]])[None, :] - sL[:, None] * np.array([ca * cb, sb])[None, :]
+    D = P[:, None, :] - np.asarray(centers, dtype=float)[None, :, :]
+    return D, np.linalg.norm(D, axis=-1)
+
+
+def _edge_sample_grad(u, gp, deltaL, samples):
+    """Chain ``dvalue/dp_s`` (S, 2) of the edge samples to the pose (6,): x, z, alpha and beta enter."""
+    ca, sa, cb, sb = np.cos(u[3]), np.sin(u[3]), np.cos(u[4]), np.sin(u[4])
+    sL = np.asarray(samples, dtype=float) * deltaL
     grad = np.zeros(6)
     grad[0], grad[2] = gp[:, 0].sum(), gp[:, 1].sum()
     grad[3] = float(np.sum(gp[:, 0] * sL * sa * cb))
     grad[4] = float(np.sum(gp[:, 0] * sL * ca * sb - gp[:, 1] * sL * cb))
-    return float(0.5 * np.sum(h * h)), grad, float(clear.min())
+    return grad
 
 
 def any_crossed(obstacles, q_prev, q_new):

@@ -1,0 +1,22 @@
+Task: 3D shape formation, target S2 -- S2, 30 cm: thread between both pegs from below (the target shared with S1)
+Trajectory: net (P = 4678), init designed (fit rms 6.17e-16)
+Gradient: state   Optimizer: lbfgs {'history': 10, 'c1': 0.0001, 'c2': 0.9, 'max_ls': 20, 'first_step': 0.1}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Scene: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Snaps: admitted;  state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Initial trajectory: rms 9.37 mm, pegs touched at the end [True, True], onset [31, 88]
+[S2_net_state_lbfgs_s4 it 001] rms=   6.007 mm  rollouts=4  snaps=0  pen=0.002 mm  t=    6.8s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=3.14e-29 keepout=+26.85 mm (edge +26.85 mm)  alpha=0.0521 ls=3
+[S2_net_state_lbfgs_s4 it 002] rms=   2.071 mm  rollouts=5  snaps=0  pen=0.000 mm  t=    8.6s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=4.83e-28 keepout=+25.58 mm (edge +25.58 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 003] rms=   1.097 mm  rollouts=6  snaps=0  pen=0.000 mm  t=   10.3s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=6.07e-28 keepout=+25.47 mm (edge +25.47 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 004] rms=   0.464 mm  rollouts=7  snaps=0  pen=0.000 mm  t=   12.2s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=5.35e-28 keepout=+25.52 mm (edge +25.52 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 005] rms=   0.331 mm  rollouts=8  snaps=0  pen=0.000 mm  t=   14.1s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=3.88e-28 keepout=+25.68 mm (edge +25.68 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 006] rms=   0.259 mm  rollouts=9  snaps=0  pen=0.000 mm  t=   15.9s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=3.04e-28 keepout=+25.80 mm (edge +25.80 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 007] rms=   0.196 mm  rollouts=10  snaps=0  pen=0.000 mm  t=   17.7s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=2.29e-28 keepout=+25.94 mm (edge +25.94 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 008] rms=   0.176 mm  rollouts=11  snaps=0  pen=0.000 mm  t=   19.6s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=2.31e-28 keepout=+25.94 mm (edge +25.94 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 009] rms=   0.112 mm  rollouts=12  snaps=0  pen=0.000 mm  t=   21.3s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=2.58e-28 keepout=+25.88 mm (edge +25.88 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4 it 010] rms=   0.072 mm  rollouts=13  snaps=0  pen=0.000 mm  t=   23.2s  L_pen=0 L_stretch=0 stretch=0.01 %  box: projected +0 (2 trials)  L_bnd=2.74e-28 keepout=+25.84 mm (edge +25.84 mm)  alpha=1 ls=1
+[S2_net_state_lbfgs_s4] stopped: rms 0.0139 mm <= stop_rms 0.05 mm
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S2/S2_net_state_lbfgs_s4_shape.{pdf,svg}  3.50 x 3.00 in (88.9 x 76.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S2/S2_net_state_lbfgs_s4_error.{pdf,svg}  3.50 x 1.47 in (88.9 x 37.3 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S2/S2_net_state_lbfgs_s4_rms.{pdf,svg}  3.50 x 1.77 in (88.9 x 44.9 mm), font: Times New Roman
+[S2_net_state_lbfgs_s4] final rms 0.014 mm (best 0.014 mm), solved True, 10 updates, 14 rollouts, 0 failed, max penetration 0.000 mm, 25s -> /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S2

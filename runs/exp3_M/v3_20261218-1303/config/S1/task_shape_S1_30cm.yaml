@@ -1,0 +1,170 @@
+rod:
+  material: cord_2mm
+  nv: 31
+  dt: 0.01
+  total_time: 1.0
+  rod_length: 0.3
+  max_newton_iter: 200
+  gravity:
+  - 0.0
+  - 0.0
+  - -9.81
+start:
+  u_left:
+  - 0.0
+  - 0.0
+  - 0.25
+  - 0.0
+  - 1.1
+  - 0.0
+  u_right:
+  - 0.28
+  - 0.0
+  - 0.24
+  - -0.20356726006079529
+  - 1.0
+  - -0.2998127788973978
+task:
+  shape_init:
+    seed_base: 1000
+    rms_band:
+    - 0.009
+    - 0.015
+    require_contact: true
+    end_pos: 0.006
+    end_ang: 0.05
+    end_yaw: 0.05
+    bump_pos: 0.006
+    bump_ang: 0.05
+    bump_yaw: 0.05
+  shape_targets:
+    S1:
+      description: 'S1, 30 cm: one straight move from between the pegs onto both (the
+        target shared with S2)'
+      frozen_target: runs/exp1_S/v3_20261217-1217/config/task_shape_S1_30cm_frozen.json
+      allow_snap: false
+      contact_fraction: 0.5
+      touch:
+      - 0
+      - 1
+      start_policy: clear
+      sagged_start: true
+      early_contact_exempt: true
+      du:
+      - -0.06883096595583565
+      - -0.005536697964414333
+      - 0.032320307364906486
+      - 0.5464090833057011
+      - -0.006813650834752827
+      - 0.2322248075659915
+      gripper_keepout: 0.0
+  target_criteria:
+    start_clearance: 0.005
+    free_fraction: 0.3
+    max_penetration: 0.00025
+    e_fit_ratio: 0.4
+    max_bend_strain: null
+peg:
+  enabled: true
+  center_xz:
+  - 0.06253441843743934
+  - 0.28683342567263226
+  center_y: 0.0
+  half_length_y: 0.18
+  radius: 0.015
+  k_contact: 762140.0
+  model: smooth
+  smoothing: 5.0e-05
+  samples_per_edge: 4
+  extra:
+  - center_xz:
+    - 0.155
+    - 0.21314867797725082
+    center_y: 0.0
+workspace:
+  enabled: true
+  position_min_3d:
+  - 0.04
+  - -0.015
+  - 0.1
+  position_max_3d:
+  - 0.3
+  - 0.015
+  - 0.385
+  orientation_limits_3d:
+  - - -1.3
+    - 1.3
+  - - -1.3
+    - 1.3
+  - - -1.3
+    - 1.3
+newton:
+  continuation: true
+  max_substeps: 64
+  stability_check: true
+  snap_rule: true
+  predictor: tangent
+  max_node_step: 0.01
+  snap_kick: 0.0005
+  slip_energy: 0.001
+  slip_mid_jump: 0.0016667
+  slip_out_of_plane: null
+  slip_lookahead_steps: 2
+  slip_lookahead_deviation: 0.005
+train:
+  grad_method: state
+  optimizer: adam
+  param: net
+  rate_scale:
+    position: 1.0
+    angle: 10.0
+  init: designed
+  jac_reg: 0.0
+  reject_snap: true
+  stop_rms: 5.0e-05
+  stop_margin: 1.0e-05
+  epochs: 500
+  max_rollouts: 250
+  max_failures: 20
+  solve_rms: 0.001
+  max_penetration: 0.00025
+  workspace: project
+  count_workspace_failures: false
+  count_collision_failures: false
+  stability_margin: null
+  stability_penalty:
+    onset: 2.2e-05
+    weight: 0.0001
+  robust_command_step: 1.0e-05
+  keepout: penalty
+  keepout_penalty:
+    weight: 1000.0
+    smoothing: 0.001
+    samples:
+    - 0.0
+    - 0.5
+    - 1.0
+    offset: 0.0
+    hard_margin: 0.0
+  penetration_penalty:
+    onset: 0.00015
+    weight: 1000.0
+  stretch_penalty:
+    onset: 0.003
+    weight: 1000.0
+  adam:
+    lr: 3.0e-05
+  lbfgs:
+    history: 10
+    c1: 0.0001
+    c2: 0.9
+    max_ls: 20
+    first_step: 0.1
+greedy:
+  step_cap: 0.005
+  angle_scale: 0.05
+  step_min: 5.0e-05
+  advance_tol: 0.01
+output:
+  experiment_name: shape_S1_30cm
+  save_gif: true

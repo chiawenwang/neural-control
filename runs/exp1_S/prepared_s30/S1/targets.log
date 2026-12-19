@@ -1,0 +1,7 @@
+Rod: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2
+Horizon: 100 steps, nv = 31, 2 peg(s), contact model smooth (delta 5e-05 m)
+Start rod: clearance to the pegs [5.7, 10.4] mm (rod surface)
+[S1] S1, 30 cm: one straight move from between the pegs onto both (the target shared with S2)
+   onset steps [8, 15], final force [0.03, 0.03] N, touching nodes [[8, 9, 10], [21, 22]], max penetration 0.030 mm, snaps none, start->target rms 56.0 mm, free (no pegs) end shape vs target 79.7 mm, straight move to the end pose: 0.0 mm, self clearance 17.7 mm
+   regular target design_terminal_equilibrium: e_fit 0.000 mm (limit 0.40), designed motion vs the regular target 0.000 mm (solve 1 mm); max bending strain 4.81 % at step 0, node 1; workspace: inside
+   criteria: all OK

@@ -1,0 +1,11 @@
+Task: 3D shape formation, target S2 -- S2, 30 cm: thread between both pegs from below (the target shared with S1)
+Trajectory: endpose60aimed (P = 6), init designed + end pose aimed (fit rms 0.00e+00)
+Gradient: state   Optimizer: none {}
+Stop: rms <= 0.05 mm | 500 updates | 250 rollouts | 20 failed rollouts;  workspace: project
+Scene: cord_2mm: R_outer=0.001 m, r_inner=0 m, E=1e+08 Pa, rho=1200 kg/m^3, nu=0.45  ->  EI=7.85e-05 N*m^2, EA=314 N, GJ=5.42e-05 N*m^2; 100 steps, nv = 31, 2 peg(s) in training
+Snaps: admitted;  state penalties pen (onset 0.00015, weight 1000), stretch (onset 0.003, weight 1000)
+Initial trajectory: rms 0.00 mm, pegs touched at the end [True, True], onset [33, 87]
+[S2_endpose60aimed_state_none_s2] stopped: rms 0.0000 mm <= stop_rms 0.05 mm
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S2/S2_endpose60aimed_state_none_s2_shape.{pdf,svg}  3.50 x 3.00 in (88.9 x 76.2 mm), font: Times New Roman
+[tro_style] /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S2/S2_endpose60aimed_state_none_s2_error.{pdf,svg}  3.50 x 1.64 in (89.0 x 41.7 mm), font: Times New Roman
+[S2_endpose60aimed_state_none_s2] final rms 0.000 mm (best 0.000 mm), solved True, 0 updates, 1 rollouts, 0 failed, max penetration 0.005 mm, 2s -> /home/sciarm20/neural-control/runs/exp1_S/v3_20261217-1217/S2

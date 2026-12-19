@@ -1,0 +1,11 @@
+/home/sciarm20/neural-control/src/SimulatorEnv_3D.py:386: UserWarning: right gripper elevation |ph| = 80.287 deg exceeds 80 deg (env.ph_warn_deg): theta and yaw approach the same rotation there. Warned once per end.
+  nodes, theta_b, _ = self.pose_to_boundary(control_vec)
+[check P2] initial rms 0.26 mm, P = 4678, Newton tol 8.73e-10
+   gradient cost: state 62 ms / 200 solves; proxy 62 ms / 200 solves
+   dir 0: fd -1.045267e-08  state -1.045267e-08 (rel err 1.32e-07)  proxy -4.694049e-07 (rel err 4.39e+01)
+   dir 1: fd -6.066151e-07  state -6.066152e-07 (rel err 3.56e-08)  proxy -2.320410e-06 (rel err 2.83e+00)
+   dir 2: fd -1.101073e-07  state -1.101073e-07 (rel err 1.22e-08)  proxy +4.429376e-08 (rel err 1.40e+00)
+   dir 3: fd +1.029842e-07  state +1.029842e-07 (rel err 2.30e-08)  proxy +2.419306e-07 (rel err 1.35e+00)
+   state: median rel err 2.93e-08, max 1.32e-07;  proxy median 2.11e+00
+   proxy vs state per rate: first contact at step 148; median rel diff before 1.4427270082400452, after 7.674e-02, last rate 0.00e+00
+   -> /home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0251/checks/P2/check_P2_net_s3_final.json

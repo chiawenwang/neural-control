@@ -1,0 +1,73 @@
+{
+ "scene": "P1",
+ "seed": 2,
+ "setting": "a",
+ "predictor": "tangent",
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.2",
+  "scipy": "1.18.1"
+ },
+ "iterate": 3,
+ "M": 200,
+ "tol": 8.726646259971649e-07,
+ "train_tol": {
+  "ok": true,
+  "reason": "",
+  "covered": false,
+  "not_covered": [
+   [
+    127,
+    "64 substeps"
+   ],
+   [
+    127,
+    "79 solves"
+   ],
+   [
+    137,
+    "64 substeps"
+   ],
+   [
+    137,
+    "79 solves"
+   ]
+  ],
+  "newton_iterations_bptt_forward": 952,
+  "solves": 356,
+  "fallback_steps": 0,
+  "regularized_iterations": null,
+  "newton_iterations_ours": 1010,
+  "rms": 0.002365817834418624
+ },
+ "tight": {
+  "ok": true,
+  "reason": "",
+  "covered": false,
+  "not_covered": [
+   [
+    127,
+    "64 substeps"
+   ],
+   [
+    127,
+    "79 solves"
+   ],
+   [
+    137,
+    "64 substeps"
+   ],
+   [
+    137,
+    "79 solves"
+   ]
+  ],
+  "newton_iterations_bptt_forward": 1298,
+  "solves": 356,
+  "fallback_steps": 0,
+  "regularized_iterations": null,
+  "newton_iterations_ours": 1352,
+  "rms": 0.002364422128910348
+ },
+ "ok": true
+}

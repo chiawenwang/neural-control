@@ -1,0 +1,301 @@
+{
+ "name": "P2",
+ "description": "P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A",
+ "spec": {
+  "kind": "arc",
+  "center": [
+   -0.074478,
+   0.020122
+  ],
+  "sweep_deg": 24.5125,
+  "timing": "dwell_minjerk",
+  "dwell": [
+   0.097782,
+   0.917402
+  ],
+  "build": "ffb",
+  "gripper_path": [
+   [
+    0.16,
+    -0.08,
+    1.2
+   ],
+   [
+    0.14,
+    -0.05,
+    1.35
+   ],
+   [
+    0.128,
+    0.0,
+    1.45
+   ],
+   [
+    0.128,
+    0.07,
+    1.45
+   ],
+   [
+    0.17,
+    0.06,
+    1.2
+   ]
+  ],
+  "init_polyline": [
+   [
+    0.16,
+    -0.08,
+    1.2
+   ],
+   [
+    0.128,
+    0.0,
+    1.45
+   ],
+   [
+    0.128,
+    0.07,
+    1.45
+   ],
+   [
+    0.17,
+    0.06,
+    1.2
+   ]
+  ],
+  "init_polyline_until": 0.5,
+  "touch": [
+   0
+  ],
+  "gripper_keepout": 0.0,
+  "description": "P2, planar 30 cm: the gripper threads up between pegs A and B and over B while the mid node follows an arc with dwell; the rod ends on A"
+ },
+ "build": "ffb",
+ "require_touch": [
+  0
+ ],
+ "N": 200,
+ "nv": 31,
+ "mid_node": 15,
+ "m0": [
+  0.04848401032592292,
+  0.0,
+  -0.13856336304202493
+ ],
+ "config": "/home/sciarm20/neural-control/runs/exp2_P/planar30_paper_20261217-0251/config/task_path_P2_planar30.yaml",
+ "contact_model": "smooth",
+ "smoothing": 5e-05,
+ "tracker": {
+  "damping": 0.03,
+  "angle_scale": 0.1,
+  "max_step": 0.01,
+  "alphas": [
+   1.0,
+   0.5,
+   0.25
+  ],
+  "dofs": [
+   "x",
+   "z",
+   "phi"
+  ],
+  "ffb_cap": 0.003,
+  "max_stretch": 0.005,
+  "max_out_of_plane": null,
+  "rms_on_sine": 1.8200413145124355e-05,
+  "max_on_sine": 9.484048337592951e-05,
+  "held": 0,
+  "rejected": {
+   "newton": 0,
+   "unstable": 0,
+   "error": 0,
+   "snap": 0,
+   "tunnel": 0,
+   "gripper_keepout": 0,
+   "stretch": 0,
+   "out_of_plane": 0
+  },
+  "time": 3.9742445945739746
+ },
+ "designed_rms_vs_ref": 1.8200413145124355e-05,
+ "start_clearance": [
+  0.04800858313868277,
+  0.05417834423809101
+ ],
+ "onset_step": [
+  150,
+  null
+ ],
+ "contact_fraction": 0.25,
+ "contact_fraction_per_peg": [
+  0.25
+ ],
+ "contact_transitions": 1,
+ "touching_at_end": true,
+ "final_force": [
+  0.1702434759627355,
+  0.0
+ ],
+ "max_force": 0.1702536845221058,
+ "max_penetration": 9.546956610886545e-05,
+ "max_strain": 0.000323728016611291,
+ "max_abs_twist": 0.0,
+ "min_self_clearance": 0.017746607036378884,
+ "mid_clearance": 0.007406797841676801,
+ "snap_steps": [],
+ "max_substeps": 1,
+ "newton_iterations": 280,
+ "rollout_time": 6.84529972076416,
+ "u_final": [
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  -1.2,
+  0.0,
+  0.16130178317074345,
+  0.0,
+  0.06417432450093802,
+  0.0,
+  1.1615258679187628,
+  0.0
+ ],
+ "path_length": 0.08588572663704816,
+ "ref_vs_sine_rms": 0.0,
+ "ref_vs_sine_max": 0.0,
+ "free_rod_vs_ref_rms": 0.002309955232320312,
+ "regular": null,
+ "fit_params": null,
+ "e_fit": 1.8200413145124355e-05,
+ "e_fit_max": 9.484048337592951e-05,
+ "designed_error": 1.8200413145124355e-05,
+ "max_bend_strain": 0.032348944965844166,
+ "max_bend_strain_step": 199,
+ "max_bend_strain_node": 13,
+ "workspace": "worst at step 0: x = 0.1600 outside [-0.3000, 0.4000] by 0.0000; 0 of 200 steps outside (first None), components []",
+ "max_stretch": 0.000323728016611291,
+ "max_out_of_plane": 0.0,
+ "start_out_of_plane": 0.0,
+ "contact_interval": [
+  [
+   0.755,
+   1.0
+  ],
+  null
+ ],
+ "keepout": {
+  "min_keepout": 0.0181144336177467,
+  "loss_bnd": 2.9859923616690237e-21,
+  "min_center_distance": [
+   0.0600847036156687,
+   0.0341144336177467
+  ],
+  "near_fraction": [
+   0.0,
+   0.0
+  ],
+  "loss_parts": {
+   "collision": 2.9859923616690237e-21,
+   "near": 0.0
+  }
+ },
+ "phi_range": [
+  1.1615258679187628,
+  1.5
+ ],
+ "max_gripper_step": 0.003882679908888093,
+ "criteria_values": {
+  "start_clearance": {
+   "value": 0.04800858313868277,
+   "limit": 0.005
+  },
+  "no_contact_first_fraction": {
+   "value": [
+    150
+   ],
+   "limit": 50
+  },
+  "required_pegs_touch_at_end": {
+   "value": [
+    true
+   ],
+   "limit": true
+  },
+  "contact_fraction": {
+   "value": 0.25,
+   "limit": 0.2
+  },
+  "mid_node_off_pegs": {
+   "value": 0.007406797841676801,
+   "limit": 0.005
+  },
+  "max_penetration": {
+   "value": 9.546956610886545e-05,
+   "limit": 0.00025
+  },
+  "no_cap_contact": {
+   "value": false,
+   "limit": false
+  },
+  "no_self_contact": {
+   "value": 0.017746607036378884,
+   "limit": 0.0
+  },
+  "no_snap": {
+   "value": [],
+   "limit": []
+  },
+  "in_workspace": {
+   "value": 0.0,
+   "limit": 0.0
+  },
+  "e_fit": {
+   "value": 1.8200413145124355e-05,
+   "limit": 0.0002
+  },
+  "designed_tracks_ref": {
+   "value": 1.8200413145124355e-05,
+   "limit": 0.001
+  },
+  "max_bend_strain": {
+   "value": 0.032348944965844166,
+   "limit": null
+  },
+  "max_stretch": {
+   "value": 0.000323728016611291,
+   "limit": 0.005
+  },
+  "max_out_of_plane": {
+   "value": 0.0,
+   "limit": null
+  },
+  "gripper_keepout_clear": {
+   "value": 0.0181144336177467,
+   "limit": 0.0
+  },
+  "start_in_plane": {
+   "value": 0.0,
+   "limit": 1e-09
+  }
+ },
+ "criteria": {
+  "start_clearance": true,
+  "no_contact_first_fraction": true,
+  "required_pegs_touch_at_end": true,
+  "contact_fraction": true,
+  "mid_node_off_pegs": true,
+  "max_penetration": true,
+  "no_cap_contact": true,
+  "no_self_contact": true,
+  "no_snap": true,
+  "in_workspace": true,
+  "e_fit": true,
+  "designed_tracks_ref": true,
+  "max_bend_strain": true,
+  "max_stretch": true,
+  "max_out_of_plane": true,
+  "gripper_keepout_clear": true,
+  "start_in_plane": true
+ },
+ "criteria_ok": true
+}

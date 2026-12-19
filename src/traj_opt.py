@@ -48,6 +48,7 @@ import numpy as np
 
 import newton
 from implicit_grad_tools import multistep_adjoint_gradient, step_pull, N_ADJOINT_SOLVES
+from SimulatorEnv_3D import boundary_jacobian
 
 OPTIMIZERS = ("adam", "lbfgs", "none")
 #: How the state gradient is computed: ``reverse`` after the rollout from the
@@ -99,12 +100,18 @@ class NetRates:
     ``numpy.random.default_rng(seed)``.  The input of the rate of step k
     (k = 0..M-1) is ``lambda = k / M``: the rate is integrated into the
     command before the step is solved (:func:`commands`).
+
+    ``scale`` (k,): the rate is ``scale * network(lambda)`` (``train.rate_scale``;
+    None = 1).  A rescaling of the output, i.e. a diagonal preconditioner of
+    the parameters: the commands it can represent and the problem are the
+    same, but a unit step in the last layer moves e.g. the angles 10x more.
     """
 
     kind = "net"
 
-    def __init__(self, M, k, hidden=64, seed=0):
+    def __init__(self, M, k, hidden=64, seed=0, scale=None):
         self.M, self.k, self.h = int(M), int(k), int(hidden)
+        self.scale = None if scale is None else np.asarray(scale, dtype=float).reshape(self.k)
         h = self.h
         self.shapes = [(h, 1), (h,), (h, h), (h,), (k, h), (k,)]
         self.sizes = [int(np.prod(s)) for s in self.shapes]
@@ -134,8 +141,11 @@ class NetRates:
         h2 = np.tanh(h1 @ W2.T + b2)
         return h1, h2, h2 @ W3.T + b3
 
+    def _scaled(self, r):
+        return r if self.scale is None else r * self.scale
+
     def rates(self, xi):
-        return self._forward(xi)[2]
+        return self._scaled(self._forward(xi)[2])
 
     def _forward_one(self, xi, k):
         W1, b1, W2, b2, W3, b3 = self.unpack(xi)
@@ -146,7 +156,7 @@ class NetRates:
 
     def rate_at(self, xi, k):
         """The rate of step k alone (input ``lambda = k / M``); O(P) work, no M-sized array."""
-        return self._forward_one(xi, k)[4]
+        return self._scaled(self._forward_one(xi, k)[4])
 
     def rate_jacobian(self, xi, k):
         """``d r(lambda_k) / d xi``, shape (k, P): the network's Jacobian at one input."""
@@ -163,13 +173,14 @@ class NetRates:
             (eye[:, :, None] * h2[None, None, :]).reshape(nk, nk * h),    # W3 (k, h)
             eye,                                                          # b3
         ]
-        return np.concatenate(parts, axis=1)
+        J = np.concatenate(parts, axis=1)
+        return J if self.scale is None else self.scale[:, None] * J
 
     def vjp(self, xi, G):
         """``dL/dxi`` from ``G = dL/d(rates)`` (M, k): backpropagation through the MLP."""
         W1, b1, W2, b2, W3, b3 = self.unpack(xi)
         h1, h2, _ = self._forward(xi)
-        G = np.asarray(G, dtype=float)
+        G = self._scaled(np.asarray(G, dtype=float))
         dW3, db3 = G.T @ h2, G.sum(0)
         dz2 = (G @ W3) * (1.0 - h2 * h2)
         dW2, db2 = dz2.T @ h1, dz2.sum(0)
@@ -235,7 +246,8 @@ class NetRates:
         W2[channels, channels] = 1
         b2[channels] = 0
         features = np.tanh(np.tanh(self.lam * gains - gains * centers))
-        coefficients = np.linalg.lstsq(np.c_[features, np.ones(self.M)], R, rcond=1e-13)[0]
+        coefficients = np.linalg.lstsq(np.c_[features, np.ones(self.M)],
+                                       R if self.scale is None else R / self.scale, rcond=1e-13)[0]
         W3[:] = 0
         W3[:, channels] = coefficients[:-1].T
         b3[:] = coefficients[-1]
@@ -295,14 +307,63 @@ class EndPose:
         return np.asarray(u_end, dtype=float)[self.k_end:] - self.U_base[-1, self.k_end:]
 
 
-def make_parameterization(kind, M, k, hidden=64, seed=0, U_base=None, u0=None, window=20):
+class MaskedRates:
+    """A parameterization whose rates are 0 outside ``mask`` (``train.dofs``: the planar
+    scenes move the gripper in x, z, phi only, as the trackers do, so the controlled end
+    stays in the plane by construction).  The rates, their Jacobian and the
+    vector-Jacobian product are the wrapped ones times the mask, so a masked component
+    never moves and has no gradient; everything else is the wrapped parameterization's."""
+
+    def __init__(self, inner, mask):
+        self.inner, self.mask = inner, np.asarray(mask, dtype=float)
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+    def rates(self, xi):
+        return self.inner.rates(xi) * self.mask
+
+    def rate_at(self, xi, k):
+        return self.inner.rate_at(xi, k) * self.mask
+
+    def rate_jacobian(self, xi, k):
+        return self.inner.rate_jacobian(xi, k) * self.mask[:, None]
+
+    def vjp(self, xi, G):
+        return self.inner.vjp(xi, np.asarray(G, dtype=float) * self.mask)
+
+
+def masked(param, mask):
+    """``param`` restricted to ``mask`` (k,) of bools; ``param`` itself when nothing is masked."""
+    return param if mask is None or np.all(mask) else MaskedRates(param, mask)
+
+
+def make_parameterization(kind, M, k, hidden=64, seed=0, U_base=None, u0=None, window=20, rate_scale=None,
+                          mask=None):
     if kind == "rates":
-        return DirectRates(M, k)
+        return masked(DirectRates(M, k), mask)
     if kind == "net":
-        return NetRates(M, k, hidden=hidden, seed=seed)
+        return masked(NetRates(M, k, hidden=hidden, seed=seed, scale=rate_scale_vector(rate_scale, k)), mask)
     if kind == "endpose":
-        return EndPose(M, k, U_base, u0, window)
+        return masked(EndPose(M, k, U_base, u0, window), mask)
     raise ValueError(f"parameterization must be one of {PARAMETERIZATIONS}, got {kind!r}")
+
+
+def rate_scale_vector(spec, k):
+    """``train.rate_scale`` as a (k,) vector or None: null; a list of k numbers; or a
+    mapping ``{position: a, angle: b}`` (the end's x, y, z / theta, phi, yaw; default 1)."""
+    if spec is None:
+        return None
+    if isinstance(spec, dict):
+        bad = set(spec) - {"position", "angle"}
+        if bad:
+            raise ValueError(f"train.rate_scale takes position / angle, got {sorted(bad)}")
+        v = np.repeat([float(spec.get("position", 1.0)), float(spec.get("angle", 1.0))], 3)
+    else:
+        v = np.asarray(spec, dtype=float).reshape(-1)
+    if v.size != k or not np.all(v > 0):
+        raise ValueError(f"train.rate_scale must give {k} positive numbers, got {spec!r}")
+    return v
 
 
 # ===================================================================== rollout
@@ -314,17 +375,32 @@ def commands(u0, R, k_end, dlam):
     return U
 
 
-def commands_running(u0, param, xi, k_end, dlam, M):
+def commands_running(u0, param, xi, k_end, dlam, M, bounds=None):
     """The commands of :func:`commands` made one step at a time, ``u_k = u_{k-1} + dlam r_k``
     with ``r_k = param.rate_at(xi, k)``: the arithmetic of :class:`OnlineGradient` (its
     commands bit for bit), which differs from :func:`commands` (cumsum of ``param.rates``)
-    by rounding.  The evaluation of an online run replays these."""
+    by rounding.  The evaluation of an online run replays these.  ``bounds``: each
+    command projected onto the workspace box (:func:`project_commands`)."""
     U = np.empty((int(M), len(u0)))
     u = np.asarray(u0, dtype=float).copy()
     for k in range(int(M)):
         u[k_end:] += dlam * param.rate_at(xi, k)
         U[k] = u
-    return U
+    return U if bounds is None else project_commands(U, k_end, bounds)[0]
+
+
+def project_commands(U, k_end, bounds):
+    """``(U_p, free)``: the gripper commands clipped to the workspace box ``(lo, hi)``
+    (``train.workspace: project``), and ``free`` (M, k) True where a component is
+    inside (its gradient passes; a clipped one has none).  The projection is per
+    command: the commands themselves still integrate the rates unclipped, so a
+    component comes back from the bound as soon as its unclipped value does."""
+    U = np.asarray(U, dtype=float)
+    lo, hi = bounds
+    V = U[:, k_end:]
+    Up = U.copy()
+    Up[:, k_end:] = np.clip(V, lo, hi)
+    return Up, (V >= lo) & (V <= hi)
 
 
 class BoundaryPenalty:
@@ -366,6 +442,88 @@ class BoundaryPenalty:
             L += lb
             dmin = min(dmin, d)
         return L, B, dmin
+
+
+class NearPenalty(BoundaryPenalty):
+    """The buffer layer of the keepout (``train.keepout_penalty.near``), per step k::
+
+        l_near(u_k) = w_near dlam sum_o mean_s ((f r_o - d_so) / r_o)^2,  d_so < f r_o
+
+    (contact.keepout_near_penalty; ``radii`` are the peg radii r_o themselves).
+    The interface of :class:`BoundaryPenalty`; its ``dmin`` is inf (the
+    collision layer's clearance is the one reported).
+    """
+
+    def __init__(self, centers, radii, deltaL, factor, weight, dlam, samples=(0.0, 0.5, 1.0)):
+        super().__init__(centers, radii, deltaL, 1.0, weight, dlam, samples)
+        self.factor = float(factor)
+
+    def __call__(self, u6):
+        from contact import keepout_near_penalty
+        v, g, _ = keepout_near_penalty(u6, self.centers, self.radii, self.deltaL, self.factor, self.samples)
+        c = self.weight * self.dlam
+        return c * v, c * g, np.inf
+
+    def report(self, V):
+        """Per peg over the gripper commands ``V`` (M, 6): the smallest edge-sample distance
+        from the axis [m] and the fraction of steps with a sample inside ``f r_o``."""
+        from contact import keepout_near_penalty
+        dist = np.array([keepout_near_penalty(v, self.centers, self.radii, self.deltaL, self.factor,
+                                              self.samples)[2] for v in np.asarray(V)])
+        inside = dist < self.factor * self.radii[None, :]
+        return {"min_center_distance": dist.min(axis=0).tolist(),
+                "near_fraction": inside.mean(axis=0).tolist()}
+
+
+class PlanarPenalty:
+    """Soft planarity of the active gripper (``train.planar_penalty``), per step k::
+
+        l_plane(u_k) = dlam [w_y (y_k - y_0)^2 + w_tilt ((th_k - th_0)^2 + (psi_k - psi_0)^2)
+                             + w_phi (phi_k - phi_0)^2]
+
+    about its start pose ``u_ref`` (6,); commands only, so the gradient
+    ``2 dlam w (u_k - u_ref)`` joins dL/du_k directly (no adjoint).  The
+    interface of :class:`BoundaryPenalty` (``dmin`` inf).
+    """
+
+    def __init__(self, u_ref, w_y, w_tilt, w_phi, dlam):
+        self.u_ref = np.asarray(u_ref, dtype=float).reshape(6)
+        self.w = np.array([0.0, float(w_y), 0.0, float(w_tilt), float(w_phi), float(w_tilt)])
+        self.dlam = float(dlam)
+
+    def __call__(self, u6):
+        d = np.asarray(u6, dtype=float) - self.u_ref
+        return float(self.dlam * np.sum(self.w * d * d)), 2.0 * self.dlam * self.w * d, np.inf
+
+    sequence = BoundaryPenalty.sequence
+
+
+class CommandPenalty:
+    """A sum of command-only losses, ``L_add = sum of terms`` (paper eq. 14), with the
+    interface of :class:`BoundaryPenalty`: the keepout's collision layer, its
+    buffer layer and the planarity (``terms`` a dict name -> term; None entries are
+    dropped).  ``dmin`` is the collision layer's.  ``parts(V)`` gives each term's
+    share over the commands ``V``."""
+
+    def __init__(self, terms):
+        self.terms = {k: t for k, t in terms.items() if t is not None}
+
+    def __call__(self, u6):
+        L, g, dmin = 0.0, np.zeros(6), np.inf
+        for t in self.terms.values():
+            lt, gt, dt = t(u6)
+            L, g, dmin = L + lt, g + gt, min(dmin, dt)
+        return L, g, dmin
+
+    sequence = BoundaryPenalty.sequence
+
+    def parts(self, V):
+        return {k: float(t.sequence(np.asarray(V))[0]) for k, t in self.terms.items()}
+
+
+def edge_stretch(X, deltaL):
+    """Largest edge elongation ``|e| / deltaL - 1`` of the node array ``X`` (n, 3)."""
+    return float(np.max(np.linalg.norm(np.diff(X, axis=0), axis=1)) / deltaL - 1.0)
 
 
 def workspace_violation(U, k_end, bounds):
@@ -414,7 +572,7 @@ def self_clearance(X, r_rod, skip=2):
 
 
 def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
-            on_step=None, keep_q="all"):
+            on_step=None, keep_q="all", stability_margin=None, min_eig=False):
     """Execute the commands ``U`` from ``checkpoint``; stop at the first failed step.
 
     ``U`` is an (M, n_u) array, or any sequence with ``len`` whose items are
@@ -438,6 +596,19 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     changes what is computed.
     ``reject_snap``: a step flagged as a snap-through fails the rollout
     (trajectory objectives: the rod must stay on the initial branch).
+    ``stability_margin`` (``train.stability_margin``): a step whose free
+    Hessian ``J_ff`` has an eigenvalue below it (Cholesky of ``J_ff - mu I``
+    fails) fails the rollout -- the state is stable but too close to a fold,
+    where a tiny change of the commands can make the rod jump without a
+    descent.  ``min_eig``: report the smallest eigenvalue of ``J_ff`` over the
+    steps (``min_stiffness_eig``, its step ``min_stiffness_step``, 1-based).
+    Slip lookahead (``newton.slip_lookahead_steps`` / ``slip_lookahead_deviation``):
+    after a step with a slip (a descent below ``newton.slip_*``), the slip step
+    and the next ``slip_lookahead_steps`` are compared with the rod moved on
+    by its trend before the slip, ``X_{k-1} + (j + 1) (X_{k-1} - X_{k-2})``;
+    a node farther than ``slip_lookahead_deviation`` [m] from it makes the
+    slip a snap at its own step (``slip_snaps``; with ``reject_snap`` the
+    rollout fails where the deviation is found).
     Returns a dict; ``ok`` is False with ``reason`` on a failed rollout.
     """
     env.set_state(checkpoint)
@@ -445,12 +616,25 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
     pegs = pegs_of(env)
     nseg = env.nv - 1
     out = {"ok": True, "reason": "", "steps": 0, "J_list": [] if keep_J == "none" else [None] * M,
-           "snaps": 0, "snap_steps": [],
+           "snaps": 0, "snap_steps": [], "slips": 0, "max_slip_energy": 0.0, "max_slip_mid_jump": 0.0,
            "max_substeps": 0, "newton_iterations": 0, "unstable": 0, "max_penetration": 0.0,
-           "max_strain": 0.0, "max_abs_twist": 0.0, "end_contact": False,
+           "max_strain": 0.0, "max_stretch": 0.0, "max_out_of_plane": 0.0,
+           "max_abs_twist": 0.0, "end_contact": False,
            "min_self_clearance": np.inf,
            "onset": [None] * len(pegs), "q_list": []}
     out.update(max_dalpha_ref=0.0, max_drefTwist=0.0, descents=0, descent_failed=0, step_reason="")
+    ncfg = getattr(env, "newton_cfg", None) or {}
+    look_steps, look_dev = ncfg.get("slip_lookahead_steps"), ncfg.get("slip_lookahead_deviation")
+    lookahead = look_steps is not None and look_dev is not None
+    if lookahead:
+        look_steps, look_dev = int(look_steps), float(look_dev)
+        X_prev = env.positions(checkpoint["q"])
+        X_prev2 = X_prev                          # no trend before the first step
+        watches = []                              # (slip step, X_{k-1}, X_{k-1} - X_{k-2})
+        out.update(slip_snaps=0, slip_snap_steps=[], max_slip_deviation=0.0)
+    if min_eig:
+        out.update(min_stiffness_eig=np.inf, min_stiffness_step=None)
+    fi = env.free_index
     energy = env.energy
     frame_prev = _frame_diag(energy)
     if record:
@@ -518,6 +702,10 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         frame_prev = frame_now
         descents = [s for s in (info.get("snaps") or []) if s.get("kind") == "descent"]
         out["descents"] += len(descents)
+        for s in info.get("slips") or []:          # descents below newton.slip_*: accepted, counted
+            out["slips"] += 1
+            out["max_slip_energy"] = max(out["max_slip_energy"], float(s.get("energy_drop", 0.0)))
+            out["max_slip_mid_jump"] = max(out["max_slip_mid_jump"], float(s.get("mid_jump", 0.0)))
         q = info["q"]
         q_prev = out["q_list"][-1] if out["q_list"] else checkpoint["q"]
         hit = [j for j, peg in enumerate(pegs) if tunneled(peg, q_prev, q)]
@@ -539,6 +727,45 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
             if reject_snap:
                 out.update(ok=False, reason=f"snap at step {k} ({info.get('snap_by')})")
                 break
+        if lookahead:
+            X_now = env.positions(q)
+            if info.get("slips"):
+                watches.append((k, X_prev, X_prev - X_prev2))
+            found = None
+            for w in list(watches):
+                k0, base, trend = w
+                dev = float(np.linalg.norm(X_now - (base + (k - k0 + 1) * trend), axis=1).max())
+                out["max_slip_deviation"] = max(out["max_slip_deviation"], dev)
+                if dev > look_dev:
+                    watches.remove(w)
+                    out["snaps"] += 1
+                    out["snap_steps"].append(k0)
+                    out["slip_snaps"] += 1
+                    out["slip_snap_steps"].append(k0)
+                    if record:
+                        out["rec"]["snap"][k0] = True
+                    found = found or (k0, dev)
+                elif k - k0 >= look_steps:
+                    watches.remove(w)
+            if found is not None and reject_snap:
+                out.update(ok=False, reason=f"snap at step {found[0]} (slip lookahead: node "
+                                            f"{found[1] * 1e3:.2f} mm off its trend at step {k})")
+                break
+            X_prev2, X_prev = X_prev, X_now
+        if (stability_margin or min_eig) and info.get("J") is not None:
+            J_ff = info["J"][np.ix_(fi, fi)]
+            J_ff = 0.5 * (J_ff + J_ff.T)
+            if min_eig:
+                lam = float(np.linalg.eigvalsh(J_ff)[0])
+                if lam < out["min_stiffness_eig"]:
+                    out.update(min_stiffness_eig=lam, min_stiffness_step=k + 1)
+            if stability_margin:
+                try:
+                    np.linalg.cholesky(J_ff - float(stability_margin) * np.eye(len(fi)))
+                except np.linalg.LinAlgError:
+                    out.update(ok=False, reason=f"stability margin at step {k}",
+                               step_reason=f"step {k + 1}: an eigenvalue of J_ff below {stability_margin:g}")
+                    break
         if keep_q == "all" or not out["q_list"]:
             out["q_list"].append(q)
         else:
@@ -550,6 +777,8 @@ def rollout(env, checkpoint, U, keep_J="last", record=False, reject_snap=False,
         X = env.positions(q)
         strain = np.abs(np.linalg.norm(np.diff(X, axis=0), axis=1) / env.deltaL - 1.0).max()
         out["max_strain"] = max(out["max_strain"], float(strain))
+        out["max_stretch"] = max(out["max_stretch"], edge_stretch(X, env.deltaL))
+        out["max_out_of_plane"] = max(out["max_out_of_plane"], float(np.abs(X[:, 1]).max()))
         clear = self_clearance(X, getattr(env, "R_outer", 0.0))
         out["min_self_clearance"] = min(out["min_self_clearance"], clear)
         Phi = float(env.energy.total_twist(q))       # theta^{ne-1} - theta^0 + sum refTwist
@@ -706,6 +935,184 @@ class MidTracking:
         return float(dlam * (d @ d)), full[env.free_index], extra
 
 
+class StatePenalty:
+    """Soft limits on the rod's states (``train.penetration_penalty``,
+    ``train.stretch_penalty``), each ``h(g) = max(0, g - g0)^2`` above its
+    onset ``g0`` (value and slope 0 there)::
+
+        L_pen     = dlam sum_k w_pen sum_pegs sum_i h(delta_i(q_k))
+        L_stretch = dlam sum_k w_str sum_i h(eps_i(q_k))
+
+    ``delta_i`` the penetration of edge i's surface into a peg at the edge's
+    point closest to the axis (axis distance in xz minus ``radius + r_rod``,
+    the cylinder of contact.PegObstacle; exact per edge, where the contact's
+    quadrature points can miss up to ~0.05 mm between them), ``eps_i =
+    |e_i| / deltaL - 1`` the elongation of edge i.  Functions of the state: their gradient over the
+    free DOFs takes the task's adjoint solves (rows added to ``A``, or to
+    ``w_k a_k`` online).  Unlike the mid node they also see the clamped nodes
+    (the edges at the clamps), which the pose sets directly: that part,
+    ``d``, joins the command gradient as ``B(u_k)^T d_k``.
+    ``penetration`` / ``stretch``: ``{onset, weight}`` or None (off).
+    """
+
+    def __init__(self, pegs, nv, deltaL, penetration=None, stretch=None):
+        self.pegs, self.nv, self.deltaL = list(pegs), int(nv), float(deltaL)
+        self.terms = {name: (float(s["onset"]), float(s["weight"]))
+                      for name, s in (("pen", penetration), ("stretch", stretch)) if s is not None}
+        if "pen" in self.terms and not all(hasattr(p, "r_eff") for p in self.pegs):
+            raise ValueError("penetration_penalty needs cylinder pegs along y (contact.PegObstacle)")
+
+    def state_terms(self, q):
+        """``({name: sum h}, {name: d sum h / dx})`` over the ``3 nv`` positions, unweighted."""
+        val, grad = {}, {}
+        X = np.asarray(q[:3 * self.nv], dtype=float).reshape(self.nv, 3)
+        if "pen" in self.terms:
+            g0 = self.terms["pen"][0]
+            v, G = 0.0, np.zeros((self.nv, 3))
+            xz = [0, 2]
+            for peg in self.pegs:
+                a = X[:-1, xz] - [peg.cx, peg.cz]
+                e = X[1:, xz] - X[:-1, xz]
+                t = np.clip(-np.sum(a * e, 1) / np.maximum(np.sum(e * e, 1), 1e-300), 0.0, 1.0)
+                r = a + t[:, None] * e                                 # axis -> closest point
+                rho = np.linalg.norm(r, axis=1)
+                ex = np.maximum(peg.r_eff - rho - g0, 0.0)
+                if not ex.any():
+                    continue
+                v += float(ex @ ex)
+                f = (-2.0 * ex / np.maximum(rho, 1e-300))[:, None] * r  # dh/dr (t fixed: envelope)
+                G[:-1, xz] += (1.0 - t)[:, None] * f
+                G[1:, xz] += t[:, None] * f
+            val["pen"], grad["pen"] = v, G.reshape(-1)
+        if "stretch" in self.terms:
+            g0 = self.terms["stretch"][0]
+            E = np.diff(X, axis=0)
+            n = np.linalg.norm(E, axis=1)
+            ex = np.maximum(n / self.deltaL - 1.0 - g0, 0.0)
+            t = (2.0 * ex / (self.deltaL * n))[:, None] * E          # d h_i / d x_{i+1}
+            G = np.zeros((self.nv, 3))
+            G[1:] += t
+            G[:-1] -= t
+            val["stretch"], grad["stretch"] = float(ex @ ex), G.reshape(-1)
+        return val, grad
+
+    def step_terms(self, env, q, dlam):
+        """Step k's share: ``({name: dlam w sum h}, its gradient over the free DOFs, over the fixed)``."""
+        val, grad = self.state_terms(q)
+        full = np.zeros(env.n_dof)
+        parts = {}
+        for name, (_, w) in self.terms.items():
+            parts[name] = dlam * w * val[name]
+            full[:3 * self.nv] += dlam * w * grad[name]
+        return parts, full[env.free_index], full[env.fixed_index]
+
+    def __call__(self, env, Q, dlam):
+        """Over the states ``Q``: ``({name: L}, A, D)``, ``A`` (M, n_free) the rows to add to the
+        task's, ``D`` (M, n_fixed) the direct part on the clamped DOFs."""
+        parts = dict.fromkeys(self.terms, 0.0)
+        A = np.zeros((len(Q), len(env.free_index)))
+        D = np.zeros((len(Q), len(env.fixed_index)))
+        for k, q in enumerate(Q):
+            p, A[k], D[k] = self.step_terms(env, q, dlam)
+            for name, v in p.items():
+                parts[name] += v
+        return parts, A, D
+
+    @staticmethod
+    def direct(D, U, deltaL):
+        """``B(u_k)^T d_k`` for every step: (M, 12)."""
+        return np.array([boundary_jacobian(u, deltaL).T @ d if np.any(d) else np.zeros(len(u))
+                         for u, d in zip(U, D)])
+
+
+class StabilityPenalty:
+    """Soft stability margin (``train.stability_penalty``): per step k, every
+    eigenvalue of the free Hessian below the onset counts::
+
+        L_stab = w dlam sum_k sum_{i: lambda_i < onset} ((onset - lambda_i) / onset)^2
+
+    ``lambda_i`` the eigenvalues of the symmetric part of ``J_ff`` (``J`` is
+    not exactly symmetric: the carried frames).  A sum over the whole spectrum
+    below the onset, not the smallest eigenvalue alone: in-plane and
+    out-of-plane modes take turns at the bottom, and a symmetric spectral
+    function stays differentiable where they cross.  Value and slope are 0 at
+    the onset.  Each step is first screened by a Cholesky factorization of
+    ``sym(J_ff) - onset I``; only when it fails are the eigenpairs below the
+    onset computed (LAPACK, selected by value, not the whole spectrum).
+
+    Gradient: ``d lambda_i / dq_j = v_i^T (dJ_ff / dq_j) v_i`` for every DOF j
+    (free and clamped), by central differences of the assembled Hessian, one
+    pair of assemblies per DOF serving every mode of the step (2 n_dof
+    assemblies, ~0.5 s at nv = 31, only on a step with an eigenvalue below the
+    onset).  The one-direction shortcut ``(J(q + h w) - J(q - h w))^T w / 2h``
+    would need ``J`` to be exactly the Jacobian of the residual; the assembled
+    DER Hessian is not (its asymmetric part, ~0.02 N/m in the position rows),
+    and along twist-heavy directions that shortcut is off by up to 10 %.  The
+    free part goes through the state adjoint, the clamped part into the
+    command gradient as ``B(u_k)^T d_k`` (as :class:`StatePenalty`).
+    """
+
+    def __init__(self, onset, weight, h=1.0e-5):
+        self.onset, self.weight, self.h = float(onset), float(weight), float(h)
+
+    def modes(self, J_ff):
+        """``(lambda, V)``: the eigenpairs of ``sym(J_ff)`` below the onset (empty if none)."""
+        from scipy.linalg import eigh
+        A = 0.5 * (J_ff + J_ff.T)
+        try:
+            np.linalg.cholesky(A - self.onset * np.eye(len(A)))
+            return np.zeros(0), np.zeros((len(A), 0))
+        except np.linalg.LinAlgError:
+            pass
+        return eigh(A, subset_by_value=(-np.inf, self.onset))
+
+    def value(self, J_ff):
+        """``sum_i h(lambda_i)``, unweighted."""
+        lam = self.modes(J_ff)[0]
+        return float(np.sum(((self.onset - lam) / self.onset) ** 2))
+
+    def terms(self, J, q, free_index, hess):
+        """``(sum_i h, d sum_i h / dq over every DOF, lambda)``, unweighted; ``hess(x)`` the
+        full Hessian at ``x`` (the model ``J`` came from)."""
+        lam, V = self.modes(J[np.ix_(free_index, free_index)])
+        grad = np.zeros(len(q))
+        if lam.size:
+            c = -2.0 * (self.onset - lam) / self.onset ** 2          # d h / d lambda_i
+            ix = np.ix_(free_index, free_index)
+            for j in range(len(q)):
+                e = np.zeros(len(q))
+                e[j] = self.h
+                dJ = hess(q + e)[ix] - hess(q - e)[ix]
+                grad[j] = c @ np.einsum("ai,ab,bi->i", V, dJ, V) / (2.0 * self.h)
+        return float(np.sum(((self.onset - lam) / self.onset) ** 2)), grad, lam
+
+    def step_terms(self, env, q, J, dlam):
+        """Step k's share: ``(dlam w sum h, its gradient over the free DOFs, over the fixed)``."""
+        from newton import _grad_and_hessian
+        hess = lambda x: _grad_and_hessian(x, env.energy, env.W, env.obstacles, env.n_pos)[1]  # noqa: E731
+        v, g, _ = self.terms(J, np.asarray(q, dtype=float), env.free_index, hess)
+        c = dlam * self.weight
+        return c * v, c * g[env.free_index], c * g[env.fixed_index]
+
+
+def stability_penalty(train_cfg):
+    """:class:`StabilityPenalty` of ``train.stability_penalty``, or None."""
+    s = train_cfg.get("stability_penalty") or {}
+    if not s or not s.get("enabled", True) or not s.get("weight"):
+        return None
+    return StabilityPenalty(s["onset"], s["weight"], s.get("fd_step", 1.0e-5))
+
+
+def state_penalty(env, train_cfg):
+    """:class:`StatePenalty` of ``train.penetration_penalty`` / ``train.stretch_penalty``, or None."""
+    spec = {}
+    for key, name in (("penetration_penalty", "penetration"), ("stretch_penalty", "stretch")):
+        s = train_cfg.get(key) or {}
+        if s.get("enabled", True) and s.get("weight"):
+            spec[name] = s
+    return StatePenalty(pegs_of(env), env.nv, env.deltaL, **spec) if spec else None
+
+
 # ===================================================================== online gradient
 
 class OnlineGradient:
@@ -727,7 +1134,14 @@ class OnlineGradient:
     so that ``dL/dxi = zeta_M``, or ``dL/dr_j = dlam (Pi_M - Pi_{j-1})``.
     A ``boundary`` (:class:`BoundaryPenalty`) adds its term when command k is
     made, ``L_bnd += l_b(u_k)`` and, with ``g_k = dl_b/du_k``, ``zeta += g_k J_k``
-    or ``Pi_run += g_k`` (before step k's ``Pi_k`` is stored).
+    or ``Pi_run += g_k`` (before step k's ``Pi_k`` is stored).  A
+    ``state_penalty`` (:class:`StatePenalty`) adds its step terms to the
+    objective's source ``w_k a_k`` (one pull for both), its clamped-DOF part
+    as ``B(u_k)^T d_k`` next to the pull, and its values to ``L_state``.
+    ``bounds`` (``train.workspace: project``): command k is the unclipped
+    ``u_k`` clipped to the box, ``J_k`` stays the unclipped one, and every
+    term of step k (pull, direct part, boundary) is masked by ``free_k``
+    (the clip's derivative, 0 on a clipped component).
     Between steps only ``u_k``, ``J_k``, ``zeta`` (or ``Pi``) and the current
     step's equilibrium and factor are held; ``record=False`` keeps nothing
     that grows with M except the direct rates' ``Pi`` (M x k, the size of
@@ -735,7 +1149,8 @@ class OnlineGradient:
     with a source, the uid of the factor the pull used.
     """
 
-    def __init__(self, env, param, xi, u0, k_end, objective, dlam, M, record=True, boundary=None):
+    def __init__(self, env, param, xi, u0, k_end, objective, dlam, M, record=True, boundary=None,
+                 state_penalty=None, bounds=None, stability_penalty=None):
         self.env, self.param, self.xi = env, param, np.asarray(xi, dtype=float)
         self.u0, self.k_end = np.asarray(u0, dtype=float), int(k_end)
         self.objective, self.dlam, self.M, self.record = objective, float(dlam), int(M), record
@@ -748,6 +1163,13 @@ class OnlineGradient:
         self.L = 0.0
         self.boundary = boundary
         self.L_bnd, self.min_keepout = 0.0, np.inf
+        self.state_penalty = state_penalty
+        self.L_state = {} if state_penalty is None else dict.fromkeys(state_penalty.terms, 0.0)
+        self.stability_penalty = stability_penalty
+        if stability_penalty is not None:
+            self.L_state["stab"] = 0.0
+        self.bounds = bounds
+        self._free = None                     # step k's clip mask (bounds), from __getitem__ to __call__
         self.extra = {}
         self.uid_log = []
         self.U = [] if record else None       # the commands, only when recording
@@ -760,7 +1182,7 @@ class OnlineGradient:
 
     def preview_commands(self):
         """All the commands at once, without rolling out (:func:`commands_running`, the same arithmetic)."""
-        return commands_running(self.u0, self.param, self.xi, self.k_end, self.dlam, self.M)
+        return commands_running(self.u0, self.param, self.xi, self.k_end, self.dlam, self.M, self.bounds)
 
     def __getitem__(self, k):
         if k != self._next:
@@ -772,17 +1194,24 @@ class OnlineGradient:
             t = time.perf_counter()
             self.J += self.dlam * self.param.rate_jacobian(self.xi, k)
             self.t_grad += time.perf_counter() - t
+        self._u = u                              # unclipped: the next command integrates from it
+        if self.bounds is not None:
+            v = u[self.k_end:]
+            self._free = (v >= self.bounds[0]) & (v <= self.bounds[1])
+            u = u.copy()
+            u[self.k_end:] = np.clip(v, *self.bounds)
         if self.boundary is not None:            # after J: J_k already includes step k
             t = time.perf_counter()
             lb, gb, dmin = self.boundary(u[self.k_end:])
             self.L_bnd += lb
             self.min_keepout = min(self.min_keepout, dmin)
+            if self._free is not None:
+                gb = gb * self._free
             if self.prefix:
                 self.Pi_run = self.Pi_run + gb
             else:
                 self.zeta += gb @ self.J
             self.t_grad += time.perf_counter() - t
-        self._u = u
         if self.record:
             self.U.append(u)
         return u
@@ -802,6 +1231,26 @@ class OnlineGradient:
         for key, v in extra.items():
             if key == "shape" or self.record:
                 self.extra.setdefault(key, []).append(v)
+        direct = None
+        if self.state_penalty is not None:
+            parts, ap, direct = self.state_penalty.step_terms(env, info["q"], self.dlam)
+            for name, v in parts.items():
+                self.L_state[name] += v
+            wa = ap if wa is None else wa + ap
+        if self.stability_penalty is not None:
+            ls, sa, sd = self.stability_penalty.step_terms(env, info["q"], info["J"], self.dlam)
+            self.L_state["stab"] += ls
+            if ls:
+                wa = sa if wa is None else wa + sa
+                direct = sd if direct is None else direct + sd
+        if direct is not None and np.any(direct):
+            pi = (boundary_jacobian(u_k, env.deltaL).T @ direct)[self.k_end:]
+            if self._free is not None:
+                pi = pi * self._free
+            if self.prefix:
+                self.Pi_run = self.Pi_run + pi
+            else:
+                self.zeta += pi @ self.J
         if wa is not None and np.any(wa):
             factor = info.get("factor")
             if factor is None:
@@ -810,6 +1259,8 @@ class OnlineGradient:
                     f"newton.stability_check: true and a stable state)")
             pi = step_pull(info["J"], env.free_index, env.fixed_index, wa, u_k, env.deltaL,
                            factor=factor)[self.k_end:]
+            if self._free is not None:
+                pi = pi * self._free
             if self.record:
                 self.uid_log.append((k, factor.uid))
             if self.prefix:
@@ -825,7 +1276,8 @@ class OnlineGradient:
             return self.zeta.copy()
         Pi = np.asarray(self.Pi)
         before = np.vstack([np.zeros((1, Pi.shape[1])), Pi[:-1]])          # Pi_{j-1}
-        return (self.dlam * (Pi[-1][None, :] - before)).reshape(-1)
+        G = self.dlam * (Pi[-1][None, :] - before)
+        return (G * getattr(self.param, "mask", 1.0)).reshape(-1)
 
     def extras(self):
         """The objective's extra quantities, in the shape ``__call__`` gives them."""
@@ -835,6 +1287,8 @@ class OnlineGradient:
         if "mid" in self.extra:
             out["mids"] = np.asarray(self.extra["mid"])
             out["err"] = np.asarray(self.extra["err"])
+        if self.state_penalty is not None or self.stability_penalty is not None:
+            out["state_parts"] = dict(self.L_state)
         return out
 
 
@@ -868,12 +1322,28 @@ class Evaluator:
     admissible evaluation); the threshold also needs the edge clear of
     ``env.gripper_keepout`` at every command (contact.gripper_keepout, the
     evaluation's ``keepout_clear``), checked only once ``rms <= stop_rms``.
+
+    ``workspace``: ``reject`` makes a command outside the box an infeasible
+    trial (no rollout); ``project`` clips the commands to the box
+    (:func:`project_commands`) and rolls out those, the gradient masked by the
+    clip (``ws_projected``: how far the unclipped ones went); ``record``
+    rolls out the commands as they are.  ``count_ws_failures=False``: a
+    rejected trial is counted in ``n_ws_rejected``, not in ``n_failures``
+    (``max_failures``); ``n_ws_projected`` counts the projected ones.
+    ``count_collision_failures=False``: likewise a trial whose gripper enters
+    the collision layer (or the keepout), rejected before any simulation, is
+    counted in ``n_collision_rejected`` only -- ``max_failures`` then counts
+    the simulated failures (snap, Newton, instability, tunneling, ...).
+    ``stability_margin``: a trial with a step closer to a fold than that is
+    infeasible (:func:`rollout`).
+    ``keep_xi``: ``xi_log[idx]`` keeps the parameters of every evaluation
+    (recording only; off by default).
     """
 
     LOG_KEYS = ("loss", "rms", "loss_task", "loss_bnd", "min_keepout", "min_keepout_edge", "gnorm", "ok",
                 "reason", "time", "rollouts", "snaps", "max_substeps", "newton_iterations", "max_penetration",
-                "max_strain",
-                "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact", "onset",
+                "max_strain", "max_stretch", "max_out_of_plane", "slips", "loss_pen", "loss_stretch", "loss_stab",
+                "max_abs_twist", "min_self_clearance", "ws_violation", "ws_projected", "end_contact", "onset",
                 "final_touching",
                 "final_force", "kind", "steps", "t_total", "t_mech", "t_grad", "counters",
                 "max_dalpha_ref", "max_drefTwist", "descents", "descent_failed", "step_reason",
@@ -883,7 +1353,9 @@ class Evaluator:
                  grad_method="state", jac_reg=0.0, ws_bounds=None, workspace="reject",
                  stop_rms=0.0, max_rollouts=500, max_failures=20, verbose=True, tag="",
                  objective=None, reject_snap=False, grad_impl="reverse", online_record=True,
-                 log_path=None, boundary=None):
+                 log_path=None, boundary=None, state_penalty=None, count_ws_failures=True,
+                 stability_margin=None, stability_penalty=None, count_collision_failures=True,
+                 keep_xi=False):
         if grad_impl not in GRAD_IMPLS:
             raise ValueError(f"grad_impl must be one of {GRAD_IMPLS}, got {grad_impl!r}")
         if grad_impl == "online":
@@ -903,8 +1375,17 @@ class Evaluator:
         self.objective = objective if objective is not None else TerminalShape(target_shape, nodes)
         self.reject_snap = bool(reject_snap)
         self.boundary = boundary
+        self.state_penalty = state_penalty
         self.grad_method, self.jac_reg = grad_method, float(jac_reg)
         self.ws_bounds, self.workspace = ws_bounds, workspace
+        if workspace == "project" and ws_bounds is None:
+            raise ValueError("workspace: project needs the workspace box")
+        self.count_ws_failures = bool(count_ws_failures)
+        self.stability_margin = stability_margin
+        self.stability_penalty = stability_penalty
+        self.n_ws_rejected = self.n_ws_projected = 0
+        self.count_collision_failures = bool(count_collision_failures)
+        self.n_collision_rejected = 0
         self.stop_rms = float(stop_rms)
         self.max_rollouts, self.max_failures = int(max_rollouts), int(max_failures)
         self.verbose, self.tag = verbose, tag
@@ -915,6 +1396,8 @@ class Evaluator:
         self.best = None                 # lowest-loss admissible evaluation
         self.threshold_eval = None
         self.grad_time = []
+        # keep_xi: the parameters of every evaluation, by its index (experiment 3: the accepted iterates)
+        self.xi_log = {} if keep_xi else None
         # recording only: what the optimizer is evaluating (init / ls / step),
         # and a JSON-lines file with one record per evaluation and per iterate
         self.kind = "eval"
@@ -937,26 +1420,66 @@ class Evaluator:
         if self.workspace == "reject" and ws > 1e-12:
             return U, {"ok": False, "reason": f"workspace (+{ws:.3g})", "skipped": True,
                        "ws_violation": ws, "steps": 0}
+        free = None
+        if self.workspace == "project" and ws > 0.0:
+            U, free = project_commands(U, self.k_end, self.ws_bounds)
         keep = "all" if (self.grad_method == "proxy" or self.objective.per_step) else "last"
+        # the stability penalty during the rollout: each step's Hessians under that step's frames
+        stab = None if self.stability_penalty is None else {"L": 0.0, "A": {}, "D": {}}
+
+        def collect(k, info, u_k):
+            ls, sa, sd = self.stability_penalty.step_terms(self.env, info["q"], info["J"], self.dlam)
+            stab["L"] += ls
+            if ls:
+                stab["A"][k], stab["D"][k] = sa, sd
         res = rollout(self.env, self.checkpoint, U, keep_J=keep, record=record,
-                      reject_snap=self.reject_snap)
-        res["ws_violation"] = ws
+                      reject_snap=self.reject_snap, stability_margin=self.stability_margin,
+                      on_step=None if stab is None else collect)
+        if stab is not None:
+            res["stab"] = stab
+        if self.workspace == "project":
+            res.update(ws_violation=0.0, ws_projected=ws, ws_free=free)
+        else:
+            res["ws_violation"] = ws
         return U, res
 
     def gradient(self, xi, U, res):
         """``dL/dxi`` of an admissible rollout (state or proxy)."""
         t = time.time()
         L, a, extra = self.objective(self.env, res, self.dlam)
+        D = None
+        if self.state_penalty is not None:        # its rows join the task's: the same adjoint solves
+            parts, A, D = self.state_penalty(self.env, res["q_list"], self.dlam)
+            a = a + A
+            extra = dict(extra, state_parts=parts)
+        if self.stability_penalty is not None:    # rows made during the rollout (rollout_xi)
+            stab = res["stab"]
+            a = np.array(a, dtype=float, copy=True)
+            D = np.zeros((len(a), len(self.env.fixed_index))) if D is None else D
+            for k, row in stab["A"].items():
+                a[k] += row
+                D[k] += stab["D"][k]
+            extra = dict(extra, state_parts=dict(extra.get("state_parts", {}), stab=stab["L"]))
         g_seq = multistep_adjoint_gradient(
             U, res["J_list"], self.env.free_index, self.env.fixed_index, self.env.deltaL, a,
             jac_reg=self.jac_reg, grad_method=self.grad_method)
         g_seq = g_seq[:, self.k_end:]
+        free = res.get("ws_free")                 # workspace: project -- the clip's derivative
+        if free is not None:
+            g_seq = g_seq * free
         if self.grad_method == "state":           # dL/dr_j = dlam * sum_{k>=j} p_k
             G = self.dlam * np.cumsum(g_seq[::-1], axis=0)[::-1]
         else:                                     # proxy: dL/dr_j = dlam * q_j
             G = self.dlam * g_seq
+        if D is not None:                         # the clamped nodes' part, dL/du_k directly (both methods)
+            Dm = StatePenalty.direct(D, U, self.env.deltaL)[:, self.k_end:]
+            if free is not None:
+                Dm = Dm * free
+            G = G + self.dlam * np.cumsum(Dm[::-1], axis=0)[::-1]
         if self.boundary is not None:             # no mechanics: dlam * sum_{k>=j} dl_b/du_k for both
             L_b, B, dmin = self.boundary.sequence(U[:, self.k_end:])
+            if free is not None:
+                B = B * free
             G = G + self.dlam * np.cumsum(B[::-1], axis=0)[::-1]
             extra = dict(extra, loss_bnd=L_b, min_keepout=dmin)
         g = self.param.vjp(xi, G)
@@ -976,14 +1499,20 @@ class Evaluator:
         ws = _stream_workspace_violation(self.param, xi, self.u0, self.k_end, self.dlam, self.M,
                                          self.ws_bounds)
         acc = OnlineGradient(self.env, self.param, xi, self.u0, self.k_end, self.objective,
-                             self.dlam, self.M, record=record, boundary=self.boundary)
+                             self.dlam, self.M, record=record, boundary=self.boundary,
+                             state_penalty=self.state_penalty,
+                             bounds=self.ws_bounds if self.workspace == "project" and ws > 0.0 else None,
+                             stability_penalty=self.stability_penalty)
         if self.workspace == "reject" and ws > 1e-12:
             return acc, {"ok": False, "reason": f"workspace (+{ws:.3g})", "skipped": True,
                          "ws_violation": ws, "steps": 0}
         res = rollout(self.env, self.checkpoint, acc, keep_J="none", record=record,
                       reject_snap=self.reject_snap, on_step=acc,
-                      keep_q="all" if record else "last")
-        res["ws_violation"] = ws
+                      keep_q="all" if record else "last", stability_margin=self.stability_margin)
+        if self.workspace == "project":
+            res.update(ws_violation=0.0, ws_projected=ws)
+        else:
+            res["ws_violation"] = ws
         return acc, res
 
     def __call__(self, xi):
@@ -1010,10 +1539,19 @@ class Evaluator:
             U, res = None, {"ok": False, "reason": f"adjoint: {exc}"[:160], "steps": 0}
         if not res.get("skipped"):
             self.n_rollouts += 1
+        if res.get("ws_projected", 0.0) > 0.0:
+            self.n_ws_projected += 1
+        ws_rejected = bool(res.get("skipped")) and res["reason"].startswith("workspace")
+        col_rejected = bool(res.get("skipped")) and res["reason"] in ("gripper_collision", "gripper_keepout")
+        uncounted = ((ws_rejected and not self.count_ws_failures)
+                     or (col_rejected and not self.count_collision_failures))
         self.n_evals += 1
         ev = {"xi": xi, "U": U, "ok": res["ok"], "reason": res["reason"], "loss": np.inf,
               "g": None, "rms": np.nan, "res": res, "idx": self.n_evals - 1,
-              "loss_task": np.nan, "loss_bnd": np.nan, "min_keepout": np.nan, "min_keepout_edge": np.nan}
+              "loss_task": np.nan, "loss_bnd": np.nan, "min_keepout": np.nan, "min_keepout_edge": np.nan,
+              "loss_pen": np.nan, "loss_stretch": np.nan, "loss_stab": np.nan}
+        if self.xi_log is not None:
+            self.xi_log[ev["idx"]] = xi
         if res["ok"]:
             try:
                 if acc is not None:
@@ -1030,9 +1568,11 @@ class Evaluator:
                 ev.update(ok=False, reason=res["reason"])
         if res["ok"]:
             L_bnd, dmin = extra.pop("loss_bnd", 0.0), extra.pop("min_keepout", np.inf)
-            total = L + L_bnd if self.boundary is not None else L
+            parts = extra.pop("state_parts", {})
+            total = L + sum(parts.values()) + (L_bnd if self.boundary is not None else 0.0)
             ev.update(loss=total, loss_task=L, loss_bnd=L_bnd, min_keepout=dmin, g=g,
-                      rms=float(np.sqrt(L)), **extra)
+                      rms=float(np.sqrt(L)), loss_pen=parts.get("pen", np.nan),
+                      loss_stretch=parts.get("stretch", np.nan), loss_stab=parts.get("stab", np.nan), **extra)
             if self.boundary is not None:            # the commands: reverse U, online acc.U or a preview
                 from contact import keepout_clearance
                 cmds = U if U is not None else acc.preview_commands()
@@ -1041,12 +1581,15 @@ class Evaluator:
             if self.best is None or total < self.best["loss"]:
                 self.best = ev
         else:
-            self.n_failures += 1
+            self.n_ws_rejected += ws_rejected
+            self.n_collision_rejected += col_rejected
+            if not uncounted:
+                self.n_failures += 1
         t_grad = float(sum(self.grad_time[n_grad:]))
         ev["timing"] = {"t_total": time.perf_counter() - t_start, "t_grad": t_grad}
         ev["counters"] = {k: v - counters0.get(k, 0) for k, v in newton.COUNTERS.items()}
         self._record(ev)
-        if not res["ok"] and self.n_failures >= self.max_failures:
+        if not res["ok"] and not uncounted and self.n_failures >= self.max_failures:
             self._halt(f"{self.n_failures} failed rollouts (last: {res['reason']})")
         clear = True
         if res["ok"] and self.boundary is not None and ev["rms"] <= self.stop_rms:
@@ -1066,7 +1609,7 @@ class Evaluator:
         lg = self.log
         lg["loss"].append(ev["loss"])
         lg["rms"].append(ev["rms"])
-        for k in ("loss_task", "loss_bnd", "min_keepout", "min_keepout_edge"):
+        for k in ("loss_task", "loss_bnd", "min_keepout", "min_keepout_edge", "loss_pen", "loss_stretch", "loss_stab"):
             lg[k].append(ev[k])
         lg["gnorm"].append(np.nan if ev["g"] is None else float(np.linalg.norm(ev["g"])))
         lg["ok"].append(bool(ev["ok"]))
@@ -1074,7 +1617,8 @@ class Evaluator:
         lg["time"].append(time.time() - self.t0)
         lg["rollouts"].append(self.n_rollouts)
         for k in ("snaps", "max_substeps", "newton_iterations", "max_penetration", "max_strain",
-                  "max_abs_twist", "min_self_clearance", "ws_violation", "end_contact"):
+                  "max_stretch", "max_out_of_plane", "slips",
+                  "max_abs_twist", "min_self_clearance", "ws_violation", "ws_projected", "end_contact"):
             lg[k].append(res.get(k, np.nan))
         lg["onset"].append([(-1 if o is None else o) for o in res.get("onset", [])])
         lg["final_touching"].append(res.get("final_touching", []))
@@ -1324,14 +1868,34 @@ def _say(ev_fn, tag, it, e, failed=False, extra=""):
         return
     if failed:
         print(f"[{tag} it {it:03d}] FAILED rollout ({e['reason']}); failures {ev_fn.n_failures}"
-              f"/{ev_fn.max_failures}, rollouts {ev_fn.n_rollouts}", flush=True)
+              f"/{ev_fn.max_failures}, rollouts {ev_fn.n_rollouts}"
+              + (f", out of the box {ev_fn.n_ws_rejected} (not counted)"
+                 if not getattr(ev_fn, "count_ws_failures", True) else "")
+              + (f", gripper collision {ev_fn.n_collision_rejected} (not counted)"
+                 if not getattr(ev_fn, "count_collision_failures", True) else ""), flush=True)
         return
     if getattr(ev_fn, "boundary", None) is not None:
         extra = (f"L_bnd={e['loss_bnd']:.3g} keepout={e['min_keepout'] * 1e3:+.2f} mm "
                  f"(edge {e['min_keepout_edge'] * 1e3:+.2f} mm)  " + extra)
+    if getattr(ev_fn, "workspace", None) == "project":
+        extra = (f"box: projected +{e['res'].get('ws_projected', 0.0):.2g} "
+                 f"({ev_fn.n_ws_projected} trials)  " + extra)
+    if getattr(ev_fn, "stability_penalty", None) is not None:
+        extra = f"L_stab={e['loss_stab']:.3g}  " + extra
+    if getattr(ev_fn, "state_penalty", None) is not None:
+        extra = (f"L_pen={e['loss_pen']:.3g} L_stretch={e['loss_stretch']:.3g} "
+                 f"stretch={e['res'].get('max_stretch', np.nan) * 100:.2f} %  " + extra)
     print(f"[{tag} it {it:03d}] rms={e['rms'] * 1e3:8.3f} mm  rollouts={ev_fn.n_rollouts}  "
           f"snaps={e['res']['snaps']}  pen={e['res']['max_penetration'] * 1e3:.3f} mm  "
           f"t={time.time() - ev_fn.t0:7.1f}s  {extra}", flush=True)
+
+
+def save_iterates(path, ev_fn, iters):
+    """``xi`` of the accepted iterates (an Evaluator with ``keep_xi``), with their eval index, loss, rms."""
+    np.savez_compressed(path, xi=np.array([ev_fn.xi_log[it["eval"]] for it in iters]),
+                        eval=np.array([it["eval"] for it in iters], int),
+                        loss=np.array([it["loss"] for it in iters], float),
+                        rms=np.array([it["rms"] for it in iters], float))
 
 
 def optimize(ev_fn, xi0, optimizer, max_iters, opt_cfg, tag=""):
