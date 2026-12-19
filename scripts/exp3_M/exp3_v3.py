@@ -1013,7 +1013,8 @@ def d_report(out):
         r = _load(f)
         rows.append({"part": "memory", "scene": r["scene"], "seed": 0, "setting": r["setting"], "M": r["M"], "N": r["N"],
                      "impl": r["impl"], "ok": r["ok"], "covered": r.get("covered"), "over_cap": r.get("over_cap"),
-                     "not_covered": r.get("not_covered"), "peak_MiB": r["tracemalloc"]["peak_total"] / 2 ** 20,
+                     "not_covered": r.get("not_covered"), "reason": r.get("reason"),
+                     "peak_MiB": r["tracemalloc"]["peak_total"] / 2 ** 20,
                      "time_s": r["time"], "rel_diff": r.get("rel_diff"), "newton_iterations": r.get("newton_iterations")})
     for f in sorted((out / "raw" / "D" / "time").glob("*.json")):
         r = _load(f)
@@ -1047,12 +1048,15 @@ def d_report(out):
                              f"{X._median_range([r['fd_bptt_relerr_med'] for r in c], '{:.1e}')} | "
                              f"{X._median_range([r['fd_ours_relerr_med'] for r in c], '{:.1e}')} |")
         nc = [r for r in acc if r.get("covered") is False]
-        L += ["", "Not covered: " + ("; ".join(f"{r['scene']} s{r['seed']} {r['setting']} {r['tolerance']}: {r['not_covered'][:2]}"
-                                               for r in nc) if nc else "none")]
+        L += ["", "No BPTT gradient: " + ("; ".join(
+            f"{r['scene']} s{r['seed']} {r['setting']} {'training' if r['tolerance'] == 'train_tol' else 'x1e-3'}: "
+            + (", ".join(f"step {k} {why}" for k, why in r["not_covered"][:2]) if r["not_covered"] else f"rollout failed ({r['reason']})")
+            for r in nc) if nc else "none")]
     mem = [r for r in rows if r["part"] == "memory"]
     if mem:
         L += ["", "Peak memory (seed 0, tracemalloc after the setup, MiB) and wall time of that run (s):", "",
-              "n.c.: not covered (a step with substeps, a descent, ...: memory of the whole forward tape, no gradient).", "",
+              "n.c.: not covered (a step with substeps, a descent, ...: memory of the whole forward tape, no gradient); "
+              "failed: the rollout failed at that step (memory up to there).", "",
               "| scene | N | M | setting | rollout only | ours (online) | BPTT | BPTT, Hessians reassembled | BPTT vs ours |",
               "|---|---|---|---|---|---|---|---|---|"]
         keys = sorted({(r["scene"], r["N"], r["M"], r["setting"]) for r in mem},
@@ -1061,7 +1065,9 @@ def d_report(out):
             by = {r["impl"]: r for r in mem if (r["scene"], r["N"], r["M"], r["setting"]) == k}
             cell = lambda i: ("" if i not in by else
                               f"> {by[i]['peak_MiB']:.0f} (stopped at the tape cap)" if by[i].get("over_cap") else
-                              f"{by[i]['peak_MiB']:.1f} ({by[i]['time_s']:.1f})" + ("" if by[i].get("covered", True) else " n.c."))
+                              f"{by[i]['peak_MiB']:.1f} ({by[i]['time_s']:.1f})"
+                              + (f" failed ({by[i]['reason']})" if not by[i]["ok"] else
+                                 " n.c." if by[i].get("covered") is False else ""))
             L.append(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {cell('mech')} | {cell('online')} | {cell('bptt')} | "
                      f"{cell('bptt_iterates')} | {X._fmt((by.get('bptt') or {}).get('rel_diff'), '{:.1e}')} |")
     tm = [r for r in rows if r["part"] == "time"]
