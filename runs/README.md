@@ -23,6 +23,7 @@ adds a boundary loss) and experiment 3 **v1**.
 | `exp2_P/v2_20261201-0528/` | 2 | batch v2, keepout as a boundary loss | **main results** (Fig. 8, 9) | df2f40f (dirty) | 4218be2, fe1c22d |
 | `exp3_M/v1_20261202-0124/` | 3, homotopy step count M on S1, P1 | C refinement, D peak memory, E timing; reads the v2 configs/inits of exp1/exp2 | Fig. 10 | df2f40f (dirty; `config/git.diff`) | ce05a8b |
 | `exp3_M/v2_20261217-1516/` | 3, homotopy step count M on S1, P1 of the v3 batches | C refinement, D peak memory, E timing; reads runs/exp1_S/v3_20261217-1217 and runs/exp2_P/v3_20261217-0214 (P1 at ours' trained motion) | v3 data | 2e3db82 (C), a6feb5c (D, E) | 4afbb86 |
+| `exp3_M/v3_20261218-1303/` | 3, performance of the state-based gradient on S1, S2, P1, P2 of the v3 batches | A bias along the training (rerun of ours with the iterates), B refinement in mid-training, C memory against M and N, D vanilla BPTT | v3 data | 7438024 (train), 8c48363 (A, B), 82bf190 (C, D), 07b15c9 (D rest, timing) | (this commit) |
 | `archive/n31/` | early n31 S1/S2/P1/P2 | targets and initializations of the first nv = 31 scenes | no | — | 57a4811 |
 
 Each batch has `summary.md` (or `README.md` + `summary.md` for exp3), `config/`
@@ -36,6 +37,7 @@ New batches (launchers print the directory):
 | `bash scripts/exp2_P/run_exp2.sh` / `run_exp2_v2.sh` | `runs/exp2_P/v1_<stamp>` / `runs/exp2_P/v2_<stamp>` |
 | `bash scripts/exp3_M/run_exp3_v1.sh all` | `runs/exp3_M/v1_<stamp>` |
 | `bash scripts/exp3_M/run_exp3_v2.sh all` (S1, P1 of the v3 batches) | `runs/exp3_M/v2_<stamp>` |
+| `bash scripts/exp3_M/run_exp3_v3.sh train`, then `AB`, `C`, `D`, `Dtime` DIR | `runs/exp3_M/v3_<stamp>` |
 
 Removed on 2026-12-02 (still in the git history, tag `pre-reorg-2026-12`):
 `exp0_original_2008` (2008 reduced model, 1 m rod), `exp2_P_smoke`,

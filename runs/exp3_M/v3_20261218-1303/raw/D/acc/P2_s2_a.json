@@ -1,0 +1,165 @@
+{
+ "scene": "P2",
+ "seed": 2,
+ "setting": "a",
+ "predictor": "tangent",
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.2",
+  "scipy": "1.18.1"
+ },
+ "iterate": 9,
+ "M": 200,
+ "tol": 8.726646259971649e-07,
+ "train_tol": {
+  "ok": true,
+  "reason": "",
+  "covered": true,
+  "not_covered": [],
+  "newton_iterations_bptt_forward": 329,
+  "solves": 200,
+  "fallback_steps": 0,
+  "regularized_iterations": 0,
+  "newton_iterations_ours": 329,
+  "rms": 0.009893734559750256,
+  "gnorm_exact": 0.01199876255490873,
+  "rel_diff": 3.1677920297266143e-06,
+  "cos": 0.9999999999951703,
+  "angle_deg": 0.0001780727055358888,
+  "inner_sign": 1,
+  "gnorm_bptt": 0.011998769910474518,
+  "carry_max": 0.00030746204533555713,
+  "carry_median": 5.560063297257025e-08,
+  "source_max": 0.0001979504460012643,
+  "carry_over_source": 1.5532273432391932
+ },
+ "tight": {
+  "ok": true,
+  "reason": "",
+  "covered": true,
+  "not_covered": [],
+  "newton_iterations_bptt_forward": 546,
+  "solves": 200,
+  "fallback_steps": 0,
+  "regularized_iterations": 0,
+  "newton_iterations_ours": 546,
+  "rms": 0.009893747716548797,
+  "gnorm_exact": 0.011998771457137002,
+  "rel_diff": 3.0002323680145586e-09,
+  "cos": 1.0000000000000002,
+  "angle_deg": 0.0,
+  "inner_sign": 1,
+  "gnorm_bptt": 0.011998771491353711,
+  "carry_max": 5.054453046524839e-07,
+  "carry_median": 2.4824768105024427e-15,
+  "source_max": 0.0001979504461055824,
+  "carry_over_source": 0.0025533931071965886,
+  "dirs": [
+   {
+    "dir": 0,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": -2.8346246858557307e-06,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": -2.8346244150816185e-06,
+    "exact_relerr": 9.552379670440608e-08,
+    "exact_err_over_gnorm": 2.2566819710855843e-11,
+    "bptt": -2.8346245649843257e-06,
+    "bptt_relerr": 4.264106132451028e-08,
+    "bptt_err_over_gnorm": 1.0073648414200709e-11
+   },
+   {
+    "dir": 1,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": -2.3634758179161188e-05,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": -2.363475903703518e-05,
+    "exact_relerr": 3.62971343600879e-08,
+    "exact_err_over_gnorm": 7.149681917534376e-11,
+    "bptt": -2.363475873705605e-05,
+    "bptt_relerr": 2.3604847502486946e-08,
+    "bptt_err_over_gnorm": 4.64959987420557e-11
+   },
+   {
+    "dir": 2,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": -0.00017744738584600257,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": -0.00017744738560991608,
+    "exact_relerr": 1.330459085695062e-09,
+    "exact_err_over_gnorm": 1.9675888283647956e-11,
+    "bptt": -0.00017744738592860007,
+    "bptt_relerr": 4.654760207490584e-10,
+    "bptt_err_over_gnorm": 6.883830011345883e-12
+   },
+   {
+    "dir": 3,
+    "h": 1e-06,
+    "ok_p": true,
+    "ok_m": true,
+    "reason_p": "",
+    "reason_m": "",
+    "fd": 1.0940709492882061e-05,
+    "same_branch": true,
+    "branch_checks_p": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "branch_checks_m": {
+     "snaps": true,
+     "onset": true,
+     "rms": true
+    },
+    "exact": 1.094070925082574e-05,
+    "exact_relerr": 2.212437144878685e-08,
+    "exact_err_over_gnorm": 2.017342538763111e-11,
+    "bptt": 1.0940709566230371e-05,
+    "bptt_relerr": 6.704163920579155e-09,
+    "bptt_err_over_gnorm": 6.112984992650177e-12
+   }
+  ]
+ },
+ "ok": true
+}

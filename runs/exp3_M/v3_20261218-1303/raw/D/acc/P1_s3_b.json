@@ -1,0 +1,72 @@
+{
+ "scene": "P1",
+ "seed": 3,
+ "setting": "b",
+ "predictor": "none",
+ "versions": {
+  "python": "3.14.7",
+  "numpy": "2.5.2",
+  "scipy": "1.18.1"
+ },
+ "iterate": 3,
+ "M": 200,
+ "tol": 8.726646259971649e-07,
+ "train_tol": {
+  "ok": true,
+  "reason": "",
+  "covered": false,
+  "not_covered": [
+   [
+    134,
+    "64 substeps"
+   ],
+   [
+    134,
+    "81 solves"
+   ],
+   [
+    145,
+    "64 substeps"
+   ],
+   [
+    145,
+    "105 solves"
+   ],
+   [
+    161,
+    "64 substeps"
+   ],
+   [
+    161,
+    "78 solves"
+   ],
+   [
+    186,
+    "64 substeps"
+   ],
+   [
+    186,
+    "95 solves"
+   ]
+  ],
+  "newton_iterations_bptt_forward": 2210,
+  "solves": 555,
+  "fallback_steps": 0,
+  "regularized_iterations": null,
+  "newton_iterations_ours": 2303,
+  "rms": 0.006857310202020958
+ },
+ "tight": {
+  "ok": false,
+  "reason": "unstable at step 134",
+  "covered": false,
+  "not_covered": [],
+  "newton_iterations_bptt_forward": null,
+  "solves": null,
+  "fallback_steps": null,
+  "regularized_iterations": null,
+  "newton_iterations_ours": 2832,
+  "rms": 0.006854806124698182
+ },
+ "ok": true
+}
