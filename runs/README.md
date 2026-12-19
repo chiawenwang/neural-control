@@ -23,7 +23,7 @@ adds a boundary loss) and experiment 3 **v1**.
 | `exp2_P/v2_20261201-0528/` | 2 | batch v2, keepout as a boundary loss | **main results** (Fig. 8, 9) | df2f40f (dirty) | 4218be2, fe1c22d |
 | `exp3_M/v1_20261202-0124/` | 3, homotopy step count M on S1, P1 | C refinement, D peak memory, E timing; reads the v2 configs/inits of exp1/exp2 | Fig. 10 | df2f40f (dirty; `config/git.diff`) | ce05a8b |
 | `exp3_M/v2_20261217-1516/` | 3, homotopy step count M on S1, P1 of the v3 batches | C refinement, D peak memory, E timing; reads runs/exp1_S/v3_20261217-1217 and runs/exp2_P/v3_20261217-0214 (P1 at ours' trained motion) | v3 data | 2e3db82 (C), a6feb5c (D, E) | 4afbb86 |
-| `exp3_M/v3_20261218-1303/` | 3, performance of the state-based gradient on S1, S2, P1, P2 of the v3 batches | A bias along the training (rerun of ours with the iterates), B refinement in mid-training, C memory against M and N, D vanilla BPTT | v3 data | 7438024 (train), 8c48363 (A, B), 82bf190 (C, D), 07b15c9 (D rest, timing) | (this commit) |
+| `exp3_M/v3_20261218-1303/` | 3, performance of the state-based gradient on S1, S2, P1, P2 of the v3 batches | A bias along the training (rerun of ours with the iterates), B refinement in mid-training, C memory against M and N, D vanilla BPTT | v3 data | 7438024 (train), 8c48363 (A, B), 82bf190 (C, D), 07b15c9 (D rest, timing) | 4153f42 (A, B), 6d78d40 (C, D) |
 | `archive/n31/` | early n31 S1/S2/P1/P2 | targets and initializations of the first nv = 31 scenes | no | — | 57a4811 |
 
 Each batch has `summary.md` (or `README.md` + `summary.md` for exp3), `config/`
