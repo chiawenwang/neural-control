@@ -41,18 +41,31 @@ from contact import get_contact_forces
 from SimulatorEnv_3D import boundary_jacobian
 
 DIRH_STEP = 1e-6
+#: the tape's bytes are capped (a full tape at N = 121 without the prediction outgrew the machine's RAM);
+#: past the cap the rollout stops with TapeLimit and the run is reported as needing more than the cap
+TAPE_CAP_BYTES = int(float(__import__("os").environ.get("EXP3_TAPE_CAP_GIB", "3")) * 2 ** 30)
+
+
+class TapeLimit(MemoryError):
+    """The tape outgrew TAPE_CAP_BYTES (a MemoryError: traj_opt.rollout does not catch it)."""
 REG_TOL = 1e-6               # |s - alpha J^-1 f| / |s| above this: regularized (below: rounding of tiny steps)
 
 
 class Tape:
-    def __init__(self, store_hessians=True):
+    def __init__(self, store_hessians=True, cap=None):
         self.store_hessians = bool(store_hessians)
+        self.cap = TAPE_CAP_BYTES if cap is None else int(cap)
+        self.nbytes = 0
         self.active = False
         self.solves = []                     # {"frame", "its": [(q, J, f)] or [(q,)]}
         self.steps = []                      # per env.step: first solve, count, substeps, snaps
 
     def item(self, q, J, f):
-        return (q.copy(), J, f.copy()) if self.store_hessians else (q.copy(),)
+        it = (q.copy(), J, f.copy()) if self.store_hessians else (q.copy(),)
+        self.nbytes += sum(a.nbytes for a in it)
+        if self.nbytes > self.cap:
+            raise TapeLimit(f"tape over {self.cap / 2 ** 30:g} GiB at solve {len(self.solves)}")
+        return it
 
 
 _TAPE = [None]
@@ -170,7 +183,7 @@ def coverage(env, tape, res):
     return bad
 
 
-def newton_step(J, f, s, fr):
+def newton_step(J, f, s, fr, q=None):
     """``(alpha, c, ok)`` of the iteration ``s = x_i - x_{i+1} = alpha (J_ff + c I)^{-1} f``.
 
     c = 0 (no regularization) when ``s`` is parallel to J_ff^{-1} f; else (c, alpha) by least
@@ -178,7 +191,9 @@ def newton_step(J, f, s, fr):
     Jff = J[np.ix_(fr, fr)]
     dq = np.linalg.solve(Jff, f[fr])
     al = float(s @ dq / (dq @ dq))
-    if np.linalg.norm(s - al * dq) <= REG_TOL * max(np.linalg.norm(s), 1e-300):
+    # a last step of 1e-12 is a difference of states of 1e-1: its rounding (~eps |q|) is part of the misfit
+    rounding = 0.0 if q is None else 64 * np.finfo(float).eps * np.linalg.norm(q[fr])
+    if np.linalg.norm(s - al * dq) <= REG_TOL * max(np.linalg.norm(s), 1e-300) + rounding:
         return al, 0.0, True
     A = np.column_stack([s, -f[fr]])
     (c, al), *_ = np.linalg.lstsq(A, -Jff @ s, rcond=None)
@@ -213,7 +228,7 @@ def back_step(env, tape, res, k, la, za):
     for i in range(len(its) - 2, -1, -1):
         q = its[i][0]
         J, f = (its[i][1], its[i][2]) if full else hessian_residual(env, q)
-        al, c, ok = newton_step(J, f, q[fr] - its[i + 1][0][fr], fr)
+        al, c, ok = newton_step(J, f, q[fr] - its[i + 1][0][fr], fr, q)
         regularized += c != 0.0
         unfit += not ok
         A = J[np.ix_(fr, fr)] + c * np.eye(len(fr)) if c else J[np.ix_(fr, fr)]

@@ -590,22 +590,38 @@ def d_acc_job(out, scene, seed, setting):
     X.write_json(f, rec)
 
 
+def mem_available():
+    """MemAvailable of /proc/meminfo [bytes]."""
+    for line in open("/proc/meminfo"):
+        if line.startswith("MemAvailable:"):
+            return int(line.split()[1]) * 1024
+    return None
+
+
 def bptt_memory(sc, M, store_hessians):
     import gc
     import time as _t
     import tracemalloc
     import exp3_bptt as BP
+    avail, need = mem_available(), BP.TAPE_CAP_BYTES + 2 * 2 ** 30
+    if store_hessians and avail is not None and avail < need:
+        raise SystemExit(f"only {avail / 2 ** 30:.1f} GiB available, a BPTT tape may take {BP.TAPE_CAP_BYTES / 2 ** 30:g} "
+                         "GiB (+2 GiB margin): close other programs or set EXP3_TAPE_CAP_GIB")
     sc.set_M(M)
     gc.collect()
     tracemalloc.start()
     base = tracemalloc.get_traced_memory()[0]
     tracemalloc.reset_peak()
     t = _t.perf_counter()
-    g, res, info = BP.bptt(sc, sc.xi, store_hessians)
+    try:
+        g, res, info = BP.bptt(sc, sc.xi, store_hessians)
+    except BP.TapeLimit as exc:              # the tape is gone with the exception's frames
+        g, res, info = None, {"ok": False, "reason": str(exc), "over_cap": True}, {}
     elapsed = _t.perf_counter() - t
     peak = tracemalloc.get_traced_memory()[1] - base
     tracemalloc.stop()
-    return {"ok": res["ok"], "reason": res.get("reason", ""), "covered": g is not None,
+    return {"ok": res["ok"], "reason": res.get("reason", ""), "over_cap": bool(res.get("over_cap")),
+            "tape_cap_bytes": BP.TAPE_CAP_BYTES, "covered": g is not None,
             "not_covered": info.get("not_covered", [])[:20], "time": elapsed,
             "tracemalloc": {"peak_total": peak}, "newton_iterations": info.get("newton_iterations")}, g
 
@@ -996,7 +1012,8 @@ def d_report(out):
     for f in sorted((out / "raw" / "D" / "mem").glob("*.json")):
         r = _load(f)
         rows.append({"part": "memory", "scene": r["scene"], "seed": 0, "setting": r["setting"], "M": r["M"], "N": r["N"],
-                     "impl": r["impl"], "ok": r["ok"], "covered": r.get("covered"), "peak_MiB": r["tracemalloc"]["peak_total"] / 2 ** 20,
+                     "impl": r["impl"], "ok": r["ok"], "covered": r.get("covered"), "over_cap": r.get("over_cap"),
+                     "not_covered": r.get("not_covered"), "peak_MiB": r["tracemalloc"]["peak_total"] / 2 ** 20,
                      "time_s": r["time"], "rel_diff": r.get("rel_diff"), "newton_iterations": r.get("newton_iterations")})
     for f in sorted((out / "raw" / "D" / "time").glob("*.json")):
         r = _load(f)
@@ -1035,14 +1052,16 @@ def d_report(out):
     mem = [r for r in rows if r["part"] == "memory"]
     if mem:
         L += ["", "Peak memory (seed 0, tracemalloc after the setup, MiB) and wall time of that run (s):", "",
+              "n.c.: not covered (a step with substeps, a descent, ...: memory of the whole forward tape, no gradient).", "",
               "| scene | N | M | setting | rollout only | ours (online) | BPTT | BPTT, Hessians reassembled | BPTT vs ours |",
               "|---|---|---|---|---|---|---|---|---|"]
         keys = sorted({(r["scene"], r["N"], r["M"], r["setting"]) for r in mem},
                       key=lambda k: (D_SCENES.index(k[0]), k[1], k[3], k[2]))
         for k in keys:
             by = {r["impl"]: r for r in mem if (r["scene"], r["N"], r["M"], r["setting"]) == k}
-            cell = lambda i: (f"{by[i]['peak_MiB']:.1f} ({by[i]['time_s']:.1f})" + ("" if by[i].get("covered", True) else " n.c.")
-                              if i in by else "")
+            cell = lambda i: ("" if i not in by else
+                              f"> {by[i]['peak_MiB']:.0f} (stopped at the tape cap)" if by[i].get("over_cap") else
+                              f"{by[i]['peak_MiB']:.1f} ({by[i]['time_s']:.1f})" + ("" if by[i].get("covered", True) else " n.c."))
             L.append(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {cell('mech')} | {cell('online')} | {cell('bptt')} | "
                      f"{cell('bptt_iterates')} | {X._fmt((by.get('bptt') or {}).get('rel_diff'), '{:.1e}')} |")
     tm = [r for r in rows if r["part"] == "time"]
